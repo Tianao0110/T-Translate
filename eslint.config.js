@@ -23,6 +23,7 @@ export default [
       'extension/dist/**', // esbuild artifact (extension/scripts/build.mjs)
       'extension/dist-firefox/**', // same, --target firefox
       'tmp/**', // per-task scratch files, gitignored
+      '.claude/**', // local agent state, including session worktrees (whole repo copies)
       '*.old',
       '*.backup.*',
     ],
