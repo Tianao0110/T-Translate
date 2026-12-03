@@ -23,7 +23,7 @@
 
 T-Translate is a Windows desktop translator: select text in any program and translate it, translate a screenshot, lay a transparent window over a video or game for live translation, turn whatever your computer is playing into captions, and translate PDFs, Word files and e-books end to end.
 
-Privacy comes first: the app ships with its own local model, so one model file in a folder gives you offline translation; every API key is stored with Windows system encryption and never leaves this computer; offline mode sends no network request at all.
+Privacy comes first: the app has a built-in local model engine, so one downloaded model file in a folder gives you offline translation; every API key is stored with Windows system encryption and never leaves this computer; offline mode sends no network request at all.
 
 ## Features
 
@@ -36,11 +36,11 @@ Privacy comes first: the app ships with its own local model, so one model file i
 | **Browser extension** | T-Caption comes with the installer: web videos in Chrome / Edge get bilingual captions, recognized on this computer |
 | **Document translation** | PDF, Word, EPUB, TXT, Markdown, SRT, VTT, CSV, JSON; paragraph by paragraph, resumable |
 | **Typing help** | In the main window: grey hints finish your English words and phrases, misspellings are underlined, and one click fixes spelling and grammar |
-| **Local model** | Ships with Qwen3-1.7B: drop the file into a folder and it translates and summarizes, no other software needed |
+| **Local model** | Built-in model engine: drop in Qwen3-1.7B and it translates and summarizes; PLaMo and Hy-MT3 are translation-only options; no other software needed |
 | **AI actions** | Summaries of long text, paragraph explanations, an explain mode in the floating window; custom actions can be imported |
 | **Glossary and style library** | Your term choices are kept automatically; rewrite a translation in the tone of a reference text |
 | **Read aloud** | System voices, local neural voice packs or an external server; listen captions can be read line by line |
-| **134 languages** | Everything Google Translate supports, plus your own additions |
+| **133 languages** | All major languages, plus your own additions |
 | **11 translation providers** | Built-in model, LM Studio, Ollama, OpenAI, Claude, Gemini, DeepSeek, DeepL, Google, Microsoft, Baidu |
 | **Three privacy modes** | Standard / Incognito / Offline, one click apart |
 
@@ -56,7 +56,7 @@ Select any text, a small icon appears next to it, and one click gives you the tr
 
 ### Screenshot translate
 
-Press Alt+Q and box a screen region to recognize and translate. The local engine ships with Chinese, English, Japanese and the Latin-script languages; Korean, Cyrillic, Devanagari, Arabic and more come as downloadable language packs. When one engine cannot read a capture, the next one takes over.
+Press Alt+Q and box a screen region to recognize and translate. The local engine ships with Chinese, English, Japanese and the Latin-script languages; Korean, Cyrillic, Devanagari, Arabic and more come as downloadable language packs. When one engine cannot read a capture, the next one takes over. With GPU acceleration on and the built-in vision model in place, complex captures such as tables and formulas go to that model. Pin the result on screen and the translation sits over the original text.
 
 <p align="center">
   <img src="docs/screenshots/screenshot-ocr.png" width="600" alt="Screenshot translate">
@@ -72,7 +72,7 @@ A transparent window over the content you want to read; press Space to translate
 
 ### Listen mode
 
-Switch the floating window to "Listen" and the sound your computer is playing turns into captions, translated sentence by sentence. Recognition runs on this computer and the audio only passes through memory. Listen to a single program (Windows 11), and captions are saved as SRT when you stop.
+Switch the floating window to "Listen" and the sound your computer is playing turns into captions, translated sentence by sentence. Recognition runs on this computer and the audio only passes through memory. Listen to a single program (Windows 11), and captions are saved as SRT when you stop. For music or noisy audio, add the high-accuracy model for better final captions.
 
 <p align="center">
   <img src="docs/screenshots/Listen.png" width="600" alt="Listen mode">
@@ -80,7 +80,7 @@ Switch the floating window to "Listen" and the sound your computer is playing tu
 
 ### Document translation
 
-Drop in a file and it is translated along its original paragraphs: headings go into the outline, tables are translated row by row, and Word and Markdown exports keep both. PDFs can be checked against the original page, and with GPU acceleration on, an optional layout model keeps formula and figure text out. Parallel translation, OCR for scanned pages, glossary integration, and resumable progress. Every paragraph can be explained by AI, explained paragraphs can be digested into a summary, and a term check compares the result against your glossary. Right-click a PDF, Word or TXT file in Explorer to open it directly.
+Drop in a file and it is translated along its original paragraphs: headings go into the outline, tables are translated row by row, and Word and Markdown exports keep both. PDFs can be checked against the original page, and with GPU acceleration on, an optional layout model keeps formula and figure text out. Parallel translation, OCR for scanned pages, glossary integration, and resumable progress. Every paragraph can be explained by AI, the whole document can be summarized in one click, and a term check compares the result against your glossary. Right-click a PDF, Word or TXT file in Explorer to open it directly.
 
 <p align="center">
   <img src="docs/screenshots/document-translate.png" width="600" alt="Document translation">
@@ -123,7 +123,7 @@ git clone https://github.com/Tianao0110/T-Translate.git
 cd T-Translate
 npm install
 npm run ocr:models      # fetch the local OCR base models (one-time, ~19MB)
-npm run llama:runtime   # fetch the pinned llama.cpp runtime (one-time, ~34MB)
+npm run llama:runtime   # fetch the pinned llama.cpp runtime (one-time, ~38MB)
 npm start               # dev mode
 npm run dist            # build the installer
 ```
