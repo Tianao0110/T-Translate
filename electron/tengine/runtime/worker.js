@@ -12,8 +12,9 @@
 //                                                    with options.media 'audio' + options.audioFamily; info.vision /
 //                                                    info.audio says which)
 //     {type:'generate', reqId, system?, user?, translate?, prompt?, maxTokens?, sampler?}
-//                                                   (translate {from, to, text} feeds templates that take the
-//                                                    languages as fields, PLaMo's)
+//                                                   (translate {from, to, text, glossary?, context?} feeds
+//                                                    templates that take fields: PLaMo's, Hy-MT3's glossary
+//                                                    and context)
 //     {type:'generate', reqId, prompt, compose:{fragment, minProb}, maxTokens?}
 //                                                -> {type:'done', reqId, ok, result|error}, no tokens; result.text
 //                                                   starts with the fragment, result.stopPiece names a refused pick

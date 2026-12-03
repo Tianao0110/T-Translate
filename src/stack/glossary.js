@@ -61,7 +61,7 @@ export function termAppliesTo(term, sourceText) {
   return isUsableTerm(term) && termRegex(term.source).test(String(sourceText || ''));
 }
 
-// Terms handed to a model that reads a glossary in its prompt (PLaMo): the
+// Terms handed to a model that reads a glossary in its prompt (PLaMo, Hy-MT3): the
 // ones occurring in the text, a plural or possessive ending included, longest
 // first, at most MAX_PROMPT_TERMS.
 export const MAX_PROMPT_TERMS = 20;

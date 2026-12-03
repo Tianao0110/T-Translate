@@ -217,8 +217,19 @@ function renderChatml({ system, user, opener = null, closer = null }) {
 }
 
 // Hy-MT2 / Hy-MT3: no system role, the instruction goes ahead of the text.
-function renderHunyuan({ system, user }) {
-  return `<｜hy_begin▁of▁sentence｜><｜hy_User｜>${system ? `${system}\n\n` : ''}${user}<｜hy_Assistant｜>`;
+// translate = { context?: string, glossary?: [{source, target}] } puts the
+// preceding lines and Hy-MT3's reference-translation block ahead of it.
+const HY_MARK = '<｜hy_';
+
+function renderHunyuan({ system, user, translate = null }) {
+  const ctx = typeof translate?.context === 'string' && translate.context.trim() && !translate.context.includes(HY_MARK)
+    ? `[Background Information]\n${translate.context}\n\n`
+    : '';
+  const terms = (translate?.glossary || []).filter((g) => g?.source && g?.target && !`${g.source}${g.target}`.includes(HY_MARK));
+  const glossary = terms.length
+    ? `Reference the following translations:\n${terms.map((g) => `${g.source} translates to ${g.target}`).join('\n')}\n\n`
+    : '';
+  return `<｜hy_begin▁of▁sentence｜><｜hy_User｜>${ctx}${glossary}${system ? `${system}\n\n` : ''}${user}<｜hy_Assistant｜>`;
 }
 
 // PLaMo translation models (PFML): the languages are fields, there is no
@@ -453,7 +464,7 @@ function openSession(binding, {
 
   function buildPrompt({ system = '', user = '', translate = null }) {
     if (family === 'plamo') return renderPlamo({ user, translate });
-    if (family === 'hunyuan') return renderHunyuan({ system, user });
+    if (family === 'hunyuan') return renderHunyuan({ system, user, translate });
     if (family === 'qwen3') return renderChatml({ system, user, opener: thinkOpener, closer: thinkCloser });
     const messages = [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content: user }];
     const viaModel = family === 'model' ? applyModelTemplate(messages) : null;

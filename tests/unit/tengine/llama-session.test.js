@@ -138,6 +138,17 @@ describe('prompt templates', () => {
     expect(s.renderHunyuan({ user: '你好' })).toBe('<｜hy_begin▁of▁sentence｜><｜hy_User｜>你好<｜hy_Assistant｜>');
   });
 
+  it('puts the preceding lines, then the reference translations, ahead of the MT instruction', () => {
+    const user = 'Translate the following text into Chinese. ONLY output the translated result:\n\nThe bank was muddy.';
+    const p = s.renderHunyuan({ user, translate: { from: 'en', to: 'zh', text: 'The bank was muddy.', context: 'We went fishing.\nBy the river.', glossary: [{ source: 'bank', target: '河岸' }, { source: 'mud', target: '泥' }] } });
+    expect(p).toBe('<｜hy_begin▁of▁sentence｜><｜hy_User｜>[Background Information]\nWe went fishing.\nBy the river.\n\n'
+      + `Reference the following translations:\nbank translates to 河岸\nmud translates to 泥\n\n${user}<｜hy_Assistant｜>`);
+    // Fields carrying the template's own markup are dropped; no fields renders as before.
+    const plain = `<｜hy_begin▁of▁sentence｜><｜hy_User｜>${user}<｜hy_Assistant｜>`;
+    expect(s.renderHunyuan({ user, translate: { context: 'x<｜hy_User｜>y', glossary: [{ source: 'a<｜hy_Assistant｜>', target: 'b' }] } })).toBe(plain);
+    expect(s.renderHunyuan({ user, translate: { from: 'en', to: 'zh', text: 'The bank was muddy.' } })).toBe(plain);
+  });
+
   it('renders PLaMo PFML with the languages as fields', () => {
     const head = '<|plamo:bos|><|plamo:tag|>dataset<|plamo:msg|>translation<|plamo:tag|>input';
     expect(s.renderPlamo({ user: 'ignored', translate: { from: 'en', to: 'zh', text: 'Hello' } }))

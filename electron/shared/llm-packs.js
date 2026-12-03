@@ -81,6 +81,7 @@ const LLM_PACKS = [
     sha256: '03e246991a57d31fe01ac203331e032eabd327ffd0098e570411b811f6119af8',
     arch: 'hunyuan-dense',
     template: 'hunyuan',
+    promptFields: ['glossary', 'context'],
     hasThinking: false,
     ctx: 4096,
     minRamGb: 8,

@@ -26,8 +26,8 @@ export function translateBudget(text) {
 }
 
 // The languages, text, glossary and preceding lines as fields, for templates
-// that take them that way (runtime renderPlamo); the others render from
-// system + user.
+// that take them that way (runtime renderPlamo; renderHunyuan reads the
+// glossary and context); the others render from system + user.
 export function translateFields(text, sourceLang, targetLang, options = {}) {
   return {
     from: sourceLang,

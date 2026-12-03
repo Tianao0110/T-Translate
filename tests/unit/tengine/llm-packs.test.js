@@ -75,6 +75,7 @@ describe('llm packs whitelist', () => {
   it('keeps the translation-only models out of the general role', () => {
     const mt = packs.packsForRole(packs.LLM_ROLE_MT);
     expect(mt.map((p) => p.id)).toEqual(['plamo-3-translate-2b', 'hy-mt3-1.8b', 'hy-mt2-1.8b']);
+    expect(mt.map((p) => p.promptFields || [])).toEqual([['glossary', 'context'], ['glossary', 'context'], []]);
     expect(packs.packsForRole(packs.LLM_ROLE_GENERAL).every((p) => p.role !== packs.LLM_ROLE_MT)).toBe(true);
   });
 

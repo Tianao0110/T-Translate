@@ -66,7 +66,7 @@ function buildMTPrompt(toneTemplate, targetLang) {
   };
 }
 
-// Preceding source lines for a model that reads context (PLaMo): the last
+// Preceding source lines for a model that reads context (PLaMo, Hy-MT3): the last
 // two, 300 characters in all; a single longer line keeps its tail. Listen,
 // browser captions and documents send them as `options.context`.
 const MAX_CONTEXT_LINES = 2;
