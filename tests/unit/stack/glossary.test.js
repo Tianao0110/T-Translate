@@ -6,6 +6,8 @@
 //   language (zh -> en output had "fine-tuning" replaced with "微调");
 // - matching was a plain substring, so "prompt" turned "prompts" into "提示词s";
 // - a cache hit skipped the glossary pass entirely;
+// - a target containing its source ("API" -> "API 接口") doubled when the
+//   model had already used it ("API 接口接口");
 // - the selection window, the floating window and listen captions never sent
 //   glossary terms, so the glossary silently did nothing there.
 
@@ -42,6 +44,18 @@ describe('term matching', () => {
     const terms = [{ source: 'rate limit', target: '速率限制' }, { source: 'rate limiting', target: '限流' }];
     expect(applyGlossary('开启 rate limiting', terms).text).toBe('开启 限流');
     expect(applyGlossary('cost', [{ source: 'cost', target: '$& 成本 $1' }]).text).toBe('$& 成本 $1');
+  });
+
+  it('leaves a term alone where its target, which contains it, is already there', () => {
+    const terms = [{ source: 'API', target: 'API 接口' }];
+    expect(applyGlossary('调用API接口', terms)).toEqual({ text: '调用API接口', replacements: [] });
+    expect(applyGlossary('调用 api 接口', terms).text).toBe('调用 api 接口');
+    expect(applyGlossary('调用API，再看API接口', terms).text).toBe('调用API 接口，再看API接口');
+    // Spacing at a change of script is ignored both ways, and a second pass changes nothing.
+    expect(applyGlossary('调用API 接口', [{ source: 'API', target: 'API接口' }]).text).toBe('调用API 接口');
+    const once = applyGlossary('The transformer reads it.', [{ source: 'transformer', target: 'Transformer 模型' }]).text;
+    expect(once).toBe('The Transformer 模型 reads it.');
+    expect(applyGlossary(once, [{ source: 'transformer', target: 'Transformer 模型' }]).text).toBe(once);
   });
 
   it('termAppliesTo uses the same matcher', () => {

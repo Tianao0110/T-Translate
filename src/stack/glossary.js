@@ -22,6 +22,25 @@ export function termRegex(source) {
   return new RegExp(`${head}${escaped}${tail}`, 'gi');
 }
 
+// Where the target already stands in the text, case and spacing between
+// words or at a change of script aside. A source match inside one is kept.
+function targetSpans(text, target) {
+  const t = target.trim();
+  let pattern = '';
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (/\s/.test(ch)) {
+      if (!pattern.endsWith('\\s*')) pattern += '\\s*';
+      continue;
+    }
+    const prev = t[i - 1];
+    if (prev && !/\s/.test(prev) && WORD_CHAR.test(prev) !== WORD_CHAR.test(ch)) pattern += '\\s*';
+    pattern += ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+  if (!pattern) return [];
+  return [...text.matchAll(new RegExp(pattern, 'gi'))].map((m) => [m.index, m.index + m[0].length]);
+}
+
 /**
  * @param {string} translatedText
  * @param {Array<{source: string, target: string}>} glossaryTerms
@@ -42,7 +61,11 @@ export function applyGlossary(translatedText, glossaryTerms) {
     if (!term.source || !term.target) continue;
     if (term.source.length < MIN_TERM_LENGTH) continue;
 
-    const replaced = result.replace(termRegex(term.source), () => term.target);
+    let spans = null;
+    const replaced = result.replace(termRegex(term.source), (match, offset) => {
+      if (!spans) spans = targetSpans(result, term.target);
+      return spans.some(([start, end]) => offset >= start && offset + match.length <= end) ? match : term.target;
+    });
     if (replaced !== result) {
       result = replaced;
       replacements.push({ from: term.source, to: term.target });
