@@ -48,7 +48,7 @@ Privacy comes first: the app has a built-in local model engine, so one downloade
 
 ### Select to translate
 
-Select any text, a small icon appears next to it, and one click gives you the translation card. When the selection is code, an error or a formula, the card explains what it means instead. Drag a card to pin it, up to 8 at once; with CapsLock direct mode on, you do not even click the icon.
+Select text and click the small icon next to it to get a translation card. For code, errors and formulas, the card explains what they mean. Drag a card to pin it, up to 8 at once. Turn on CapsLock direct mode and the translation shows up without clicking the icon.
 
 <p align="center">
   <img src="docs/screenshots/selection-translate.png" width="600" alt="Select to translate">
@@ -56,7 +56,7 @@ Select any text, a small icon appears next to it, and one click gives you the tr
 
 ### Screenshot translate
 
-Press Alt+Q and box a screen region to recognize and translate. The local engine ships with Chinese, English, Japanese and the Latin-script languages; Korean, Cyrillic, Devanagari, Arabic and more come as downloadable language packs. When one engine cannot read a capture, the next one takes over. With GPU acceleration on and the built-in vision model in place, complex captures such as tables and formulas go to that model. Pin the result on screen and the translation sits over the original text.
+Press Alt+Q and box a screen region. The translation is laid over each original sentence in place. Click once to go back to the original, and copy any text you need. The capture stays on screen as a pin: double-click to tuck it to the screen edge or bring it back, scroll to zoom, right-click to close.
 
 <p align="center">
   <img src="docs/screenshots/screenshot-ocr.png" width="600" alt="Screenshot translate">
@@ -64,7 +64,7 @@ Press Alt+Q and box a screen region to recognize and translate. The local engine
 
 ### Floating window
 
-A transparent window over the content you want to read; press Space to translate what is underneath. Translations can sit scattered at their original positions (interfaces, comics) or merge into one passage (articles). Auto refresh keeps translating live captions without ever taking focus; click-through sends your clicks to the program below.
+A transparent window sits over what you want to read. Press Space to translate the text underneath. Translations can sit at their original positions or merge into one passage. Auto refresh keeps translating, which suits live captions, and never takes focus. With click-through on, your clicks go to the program below.
 
 <p align="center">
   <img src="docs/screenshots/floating-window.png" width="600" alt="Floating window">
@@ -72,7 +72,7 @@ A transparent window over the content you want to read; press Space to translate
 
 ### Listen mode
 
-Switch the floating window to "Listen" and the sound your computer is playing turns into captions, translated sentence by sentence. Recognition runs on this computer and the audio only passes through memory. Listen to a single program (Windows 11), and captions are saved as SRT when you stop. For music or noisy audio, add the high-accuracy model for better final captions.
+Switch the floating window to "Listen" and the sound your computer plays becomes live captions, translated sentence by sentence. You can listen to a single program (Windows 11). Captions are saved as SRT when you stop.
 
 <p align="center">
   <img src="docs/screenshots/Listen.png" width="600" alt="Listen mode">
@@ -80,7 +80,7 @@ Switch the floating window to "Listen" and the sound your computer is playing tu
 
 ### Document translation
 
-Drop in a file and it is translated along its original paragraphs: headings go into the outline, tables are translated row by row, and Word and Markdown exports keep both. PDFs can be checked against the original page, and with GPU acceleration on, an optional layout model keeps formula and figure text out. Parallel translation, OCR for scanned pages, glossary integration, and resumable progress. Every paragraph can be explained by AI, the whole document can be summarized in one click, and a term check compares the result against your glossary. Right-click a PDF, Word or TXT file in Explorer to open it directly.
+Drop in a file and it is translated paragraph by paragraph, with the original and the translation shown together. Headings go into the outline. Close it halfway and it picks up where it left off next time. Word and Markdown exports keep headings and tables. PDFs can be checked against the original page, and scanned PDFs work too. AI can explain any paragraph or summarize the whole document in one click. Right-click a PDF, Word or TXT file in Explorer to open it directly.
 
 <p align="center">
   <img src="docs/screenshots/document-translate.png" width="600" alt="Document translation">
@@ -88,7 +88,7 @@ Drop in a file and it is translated along its original paragraphs: headings go i
 
 ### Privacy modes
 
-Standard has everything on; Incognito saves nothing; Offline never touches the network, uses only local sources and engines, and does not even decrypt online API keys. A migration pack carries settings, glossary and favorites to another computer.
+Standard has everything on. Incognito saves nothing. Offline never goes online and uses only local translation and recognition. A migration pack carries your settings, glossary and favorites to another computer.
 
 <p align="center">
   <img src="docs/screenshots/privacy-mode.png" width="600" alt="Privacy modes">
@@ -104,7 +104,7 @@ Built-in model, LM Studio, Ollama, OpenAI, Claude, Gemini, DeepSeek, DeepL, Goog
 
 ### Read aloud
 
-Translations can be read aloud: system voices need no download, neural voice packs synthesize locally and sound more natural, and the external service takes any OpenAI-compatible speech endpoint. Listen captions can be read line by line, with capture paused while speaking.
+Translations can be read aloud. System voices need no download, neural voice packs sound more natural, and you can connect your own speech service. Listen captions can be read line by line, and capture pauses while speaking.
 
 <p align="center">
   <img src="docs/screenshots/tts.png" width="600" alt="Read aloud">
