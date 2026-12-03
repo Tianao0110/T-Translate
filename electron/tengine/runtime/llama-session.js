@@ -216,7 +216,7 @@ function renderChatml({ system, user, opener = null, closer = null }) {
   return `${system ? `<|im_start|>system\n${system}<|im_end|>\n` : ''}<|im_start|>user\n${user}<|im_end|>\n<|im_start|>assistant\n${prefill}`;
 }
 
-// Hy-MT2: no system role, the instruction goes ahead of the text.
+// Hy-MT2 / Hy-MT3: no system role, the instruction goes ahead of the text.
 function renderHunyuan({ system, user }) {
   return `<｜hy_begin▁of▁sentence｜><｜hy_User｜>${system ? `${system}\n\n` : ''}${user}<｜hy_Assistant｜>`;
 }

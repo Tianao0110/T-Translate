@@ -428,10 +428,10 @@ The exclamation mark next to the model name lists every text model the app suppo
 - Official: https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF/resolve/main/plamo-3-translate-2b-Q4_K_M.gguf
 - Mirror: https://hf-mirror.com/pfnet/plamo-3-translate-2b-GGUF/resolve/main/plamo-3-translate-2b-Q4_K_M.gguf
 
-**Hy-MT2-1.8B** (translation only): translates well and fast, but cannot summarize or explain. File `Hy-MT2-1.8B-Q8_0.gguf`, about 1.9 GB, needs 8 GB of RAM.
+**Hy-MT3-1.8B** (translation only): fast, supports more than 100 languages, cannot summarize or explain. File `Hy-MT3-1.8B-Q8_0.gguf`, about 1.9 GB, needs 8 GB of RAM.
 
-- Official: https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/resolve/main/Hy-MT2-1.8B-Q8_0.gguf
-- Mirror: https://hf-mirror.com/tencent/Hy-MT2-1.8B-GGUF/resolve/main/Hy-MT2-1.8B-Q8_0.gguf
+- Official: https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/main/Hy-MT3-1.8B-Q8_0.gguf
+- Mirror: https://hf-mirror.com/tencent/Hy-MT3-1.8B-GGUF/resolve/main/Hy-MT3-1.8B-Q8_0.gguf
 
 **PaddleOCR-VL-1.6** (built-in vision model): both files are needed, the main model about 0.9 GB and the image encoder about 0.9 GB. Usable only with GPU acceleration on. After placing them, click "Re-detect" under Settings → OCR → Vision models.
 

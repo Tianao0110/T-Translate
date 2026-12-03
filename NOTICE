@@ -79,7 +79,8 @@ Not bundled and not re-hosted: the app links to the official download, the user 
 | Model                                              | License    |
 | -------------------------------------------------- | ---------- |
 | Qwen3-1.7B（阿里巴巴 Qwen 团队，官方 GGUF Q8_0）   | Apache-2.0 |
-| Hy-MT2-1.8B（腾讯混元，官方 GGUF Q8_0）            | Apache-2.0 |
+| Hy-MT3-1.8B（腾讯混元，官方 GGUF Q8_0）            | Apache-2.0 |
+| Hy-MT2-1.8B（腾讯混元，官方 GGUF Q8_0，已归档）    | Apache-2.0 |
 
 完整依赖树各包的协议以其 node_modules/<pkg>/LICENSE 为准。
 For the full dependency tree, each package's own LICENSE file governs.

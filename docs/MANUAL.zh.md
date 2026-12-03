@@ -428,10 +428,10 @@ T-Caption 插件在浏览器里给网页视频显示字幕，识别和翻译都�
 - 官方：https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF/resolve/main/plamo-3-translate-2b-Q4_K_M.gguf
 - 国内镜像：https://hf-mirror.com/pfnet/plamo-3-translate-2b-GGUF/resolve/main/plamo-3-translate-2b-Q4_K_M.gguf
 
-**Hy-MT2-1.8B**（仅翻译）：只做翻译，速度和质量都好，但不能总结、讲解。文件 `Hy-MT2-1.8B-Q8_0.gguf`，约 1.9 GB，需要 8 GB 内存。
+**Hy-MT3-1.8B**（仅翻译）：只做翻译，速度快，支持 100 多种语言，不能总结、讲解。文件 `Hy-MT3-1.8B-Q8_0.gguf`，约 1.9 GB，需要 8 GB 内存。
 
-- 官方：https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/resolve/main/Hy-MT2-1.8B-Q8_0.gguf
-- 国内镜像：https://hf-mirror.com/tencent/Hy-MT2-1.8B-GGUF/resolve/main/Hy-MT2-1.8B-Q8_0.gguf
+- 官方：https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/main/Hy-MT3-1.8B-Q8_0.gguf
+- 国内镜像：https://hf-mirror.com/tencent/Hy-MT3-1.8B-GGUF/resolve/main/Hy-MT3-1.8B-Q8_0.gguf
 
 **PaddleOCR-VL-1.6**（内置视觉模型）：两个文件都要放，主模型约 0.9 GB，图像编码器约 0.9 GB。只在显卡加速打开时可用。放好后到 设置 → OCR 识别 → 视觉大模型 点「重新检测」。
 
