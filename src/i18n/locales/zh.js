@@ -612,7 +612,7 @@ const zh = {
       enabled: "显卡加速已开启",
       disabled: "显卡加速已关闭",
       failed: "没能用上显卡：{{reason}}",
-      engineNames: { ocr: "本地 OCR", tts: "神经语音朗读", asr: "听译识别（标准）", llm: "本地模型", "llm-vision": "内置视觉模型", "llm-asr": "听译识别（高精度）", voice: "GPT-SoVITS 音色" },
+      engineNames: { ocr: "本地 OCR", tts: "神经语音朗读", asr: "听译识别", llm: "本地模型", "llm-vision": "内置视觉模型" },
       reasons: { int8: "int8 量化模型，显卡上反而慢 3 到 6 倍" },
       state: {
         gpu: "显卡（WebGPU）",
@@ -888,7 +888,7 @@ const zh = {
       search: "搜索音色…", all: "全部", female: "女声", male: "男声", featured: "常用", other: "其他",
       preview: "试听这一枚", foot: "选中即生效 · ▶ 试听这一枚", noMatch: "没有匹配的音色"
     },
-    sliders: { label: "语速 · 音调 · 音量", pitchUnsupported: "不支持", pitchHint: "音调只对系统语音生效" }
+    sliders: { label: "语速 · 音调 · 音量", labelNoRate: "音调 · 音量", pitchUnsupported: "不支持", pitchHint: "音调只对系统语音生效" }
   },
   tts: {
     description: "配置文本朗读功能和语音参数",
@@ -966,16 +966,17 @@ const zh = {
       removed: "语音包已卸载",
       removeFailed: "语音包卸载失败",
       removeConfirm: "确定卸载该语音包？卸载后朗读回落到系统语音",
+      removeConfirmWithBase: "确定卸载这个音色？它用的底座没有别的音色在用，会一起卸载",
+      downloadWithBase: "这个音色需要底座一起下载（约 {{size}} MB），要一起下载安装吗？",
+      needsBase: "缺少底座",
       phase: { downloading: "下载中", verifying: "校验中", extracting: "解压中", done: "完成", error: "失败" },
       names: {
         "tts-kokoro-zh-en": "Kokoro（中/英）",
-        "tts-melo-zh-en": "MeloTTS（中英混说）",
-        "gsv-base": "GPT-SoVITS 底座"
+        "tts-melo-zh-en": "MeloTTS（中英混说）"
       },
       desc: {
         "tts-kokoro-zh-en": "中文 100 个音色，英文 3 个女声",
-        "tts-melo-zh-en": "单一女声，中英夹杂最自然",
-        "gsv-base": "GPT-SoVITS 音色共用的模型和词典，放进来的音色要靠它"
+        "tts-melo-zh-en": "单一女声，中英夹杂最自然"
       }
     }
   },

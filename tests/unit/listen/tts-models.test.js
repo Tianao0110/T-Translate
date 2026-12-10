@@ -119,9 +119,25 @@ describe('listVoicePacks with GPT-SoVITS voices', () => {
     const [p] = listVoicePacks([root]);
     expect(p.engine).toBe('gpt-sovits');
     expect(p.paths.sdec).toBe(path.join(root, 'gsv-gove', 's.onnx'));
-    expect(p.base).toMatchObject({ id: 'gsv-base', engine: 'gpt-sovits' });
+    expect(p.base.ids).toEqual(['gsv-base']);
     expect(p.base.paths.frontend).toBe(path.join(root, 'gsv-base', 'frontend'));
     expect(listBasePacks([root]).has('gsv-base')).toBe(true);
+  });
+
+  it('merges a base split over several packs', () => {
+    writePack('gsv-base', { type: 'tts-base', engine: 'gpt-sovits', files: { bert: 'bert.onnx', frontend: 'frontend' } }, ['bert.onnx', 'frontend/zh/misc.json']);
+    writePack('gsv-g2pw', { type: 'tts-base', engine: 'gpt-sovits', files: { g2pw: 'g2pw.onnx' } }, ['g2pw.onnx']);
+    writeVoice('gsv-gove', { base: ['gsv-base', 'gsv-g2pw'] });
+    const [p] = listVoicePacks([root]);
+    expect(p.base.ids).toEqual(['gsv-base', 'gsv-g2pw']);
+    expect(p.base.paths.g2pw).toBe(path.join(root, 'gsv-g2pw', 'g2pw.onnx'));
+    expect(p.base.paths.bert).toBe(path.join(root, 'gsv-base', 'bert.onnx'));
+  });
+
+  it('skips a voice when one of its base packs is missing', () => {
+    writePack('gsv-base', { type: 'tts-base', engine: 'gpt-sovits', files: { bert: 'bert.onnx', frontend: 'frontend' } }, ['bert.onnx', 'frontend/zh/misc.json']);
+    writeVoice('gsv-gove', { base: ['gsv-base', 'gsv-g2pw'] });
+    expect(listVoicePacks([root])).toEqual([]);
   });
 
   it('skips a voice whose base pack is missing or incomplete', () => {

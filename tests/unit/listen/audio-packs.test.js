@@ -3,7 +3,7 @@
 // filtering (audio has no bundled base to keep compatible).
 
 import { describe, it, expect } from 'vitest';
-import { computePackList, ASR_TYPES, TTS_TYPES, TTS_VOICE_TYPE } from '../../../electron/shared/audio-packs.js';
+import { computePackList, withVoiceRequirements, ASR_TYPES, TTS_TYPES, TTS_VOICE_TYPE } from '../../../electron/shared/audio-packs.js';
 
 const manifest = {
   packs: [
@@ -100,5 +100,31 @@ describe('link-only packs', () => {
       expect(manualPackById(m.id)).toBe(m);
     }
     expect(manualPackById('nope')).toBeNull();
+  });
+});
+
+describe('withVoiceRequirements', () => {
+  const list = [
+    { id: 'gsv-base', type: 'tts-base', status: 'not-installed', size: 300 },
+    { id: 'gsv-g2pw', type: 'tts-base', status: 'installed', size: 200 },
+    { id: 'gsv-gove', type: 'tts-voice', status: 'not-installed', base: ['gsv-base', 'gsv-g2pw'], size: 250 },
+    { id: 'tts-kokoro-zh-en', type: 'tts-voice', status: 'installed', size: 340 },
+  ];
+
+  it('drops base packs and tells a voice what it still has to download', () => {
+    const out = withVoiceRequirements(list);
+    expect(out.map((p) => p.id)).toEqual(['gsv-gove', 'tts-kokoro-zh-en']);
+    expect(out[0].requires).toEqual({ ids: ['gsv-base', 'gsv-g2pw'], missing: ['gsv-base'], size: 300, removesWith: ['gsv-g2pw'] });
+    expect(out[1].requires).toBeUndefined();
+  });
+
+  it('keeps a base another installed voice still uses', () => {
+    const both = [
+      ...list.map((p) => (p.type === 'tts-base' ? { ...p, status: 'installed' } : p)),
+      { id: 'gsv-other', type: 'tts-voice', status: 'orphaned', base: 'gsv-g2pw' },
+    ];
+    const gove = withVoiceRequirements(both).find((p) => p.id === 'gsv-gove');
+    expect(gove.requires.missing).toEqual([]);
+    expect(gove.requires.removesWith).toEqual(['gsv-base']);
   });
 });

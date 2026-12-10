@@ -1,11 +1,12 @@
 // Neural voice pack manager: the TTS twin of audio-pack-manager, sharing the
 // audio-models manifest and the model-pack-core machinery but bound to the
-// tts-models root and to the worker's TTS engine for eviction.
+// tts-models root and to the worker's TTS engine for eviction. Base packs a
+// voice depends on stay out of the list and install / uninstall with it.
 
 const { net } = require('electron');
 const { store } = require('../state');
 const { isOfflineMode } = require('../security/privacy-gate');
-const { computePackList, TTS_TYPES } = require('../shared/audio-packs');
+const { computePackList, withVoiceRequirements, TTS_TYPES } = require('../shared/audio-packs');
 const { listInstalledPacks } = require('../listen/asr-models');
 const { packRoots } = require('../packs/pack-roots');
 const engineManager = require('../listen/audio-engine-manager');
@@ -47,10 +48,52 @@ const manager = createPackManager({
   deps: { fetch: (...args) => net.fetch(...args) },
 });
 
+const INSTALLED_STATES = ['installed', 'orphaned'];
+
+// The settings page's list: voices only, each with what it still needs.
+async function listPacks(options) {
+  const r = await manager.listPacks(options);
+  return { ...r, packs: withVoiceRequirements(r.packs) };
+}
+
+// A voice brings its missing base packs first; one progress stream covers
+// them all, weighted by size, under the voice's id.
+async function downloadPack(packId, onProgress = () => {}) {
+  const { packs } = await manager.listPacks();
+  const voice = withVoiceRequirements(packs).find((p) => p.id === packId);
+  if (!voice?.requires) return manager.downloadPack(packId, onProgress);
+  const steps = [...voice.requires.missing, ...(INSTALLED_STATES.includes(voice.status) ? [] : [packId])];
+  const sizeOf = (id) => packs.find((p) => p.id === id)?.size || 1;
+  const total = steps.reduce((sum, id) => sum + sizeOf(id), 0);
+  let done = 0;
+  let last = null;
+  for (const id of steps) {
+    const w = sizeOf(id);
+    last = await manager.downloadPack(id, (pct, phase) => {
+      if (pct < 0) return;
+      onProgress(Math.min(99, Math.round(((done + (w * pct) / 100) / total) * 100)), phase === 'done' ? 'downloading' : phase);
+    });
+    done += w;
+  }
+  onProgress(100, 'done');
+  return { success: true, packId, version: last?.version || voice.version };
+}
+
+// A voice takes along the base packs no other installed voice uses.
+async function removePack(packId) {
+  const installed = computePackList(listAllInstalled(), null, TTS_TYPES);
+  const voice = withVoiceRequirements(installed).find((p) => p.id === packId);
+  const r = await manager.removePack(packId);
+  if (r?.success) {
+    for (const id of voice?.requires?.removesWith || []) await manager.removePack(id);
+  }
+  return r;
+}
+
 module.exports = {
   packsRoot,
   packsRoots,
-  listPacks: manager.listPacks,
-  downloadPack: manager.downloadPack,
-  removePack: manager.removePack,
+  listPacks,
+  downloadPack,
+  removePack,
 };

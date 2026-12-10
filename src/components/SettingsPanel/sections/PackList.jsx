@@ -54,7 +54,12 @@ const PackList = ({ bridge, prefix, notify, confirm, onChanged, onPacks, filter,
     return () => cleanup?.();
   }, [bridge, loadPacks]);
 
-  const handleDownload = useCallback(async (packId) => {
+  const handleDownload = useCallback(async (pack) => {
+    const packId = pack.id;
+    // A voice whose base packs are missing asks once; they download with it.
+    const baseMissing = pack.requires?.missing?.length > 0;
+    const baseMB = Math.round((pack.requires?.size || 0) / 1024 / 1024);
+    if (baseMissing && !(await confirm(t(`${prefix}.downloadWithBase`, { size: baseMB }), { danger: false }))) return;
     setBusyPackId(packId);
     try {
       const result = await bridge?.downloadPack?.(packId);
@@ -73,11 +78,16 @@ const PackList = ({ bridge, prefix, notify, confirm, onChanged, onPacks, filter,
       setBusyPackId(null);
       setPackProgress(null);
     }
-  }, [bridge, prefix, notify, t, loadPacks, onChanged]);
+  }, [bridge, prefix, notify, t, confirm, loadPacks, onChanged]);
 
-  const handleRemove = useCallback(async (packId) => {
-    // A pack may carry its own question; the generic one otherwise.
-    if (!(await confirm(t(`${prefix}.removeConfirmFor.${packId}`, t(`${prefix}.removeConfirm`))))) return;
+  const handleRemove = useCallback(async (pack) => {
+    const packId = pack.id;
+    // A pack may carry its own question; the generic one otherwise. A voice
+    // whose base goes with it says so.
+    const question = pack.requires?.removesWith?.length
+      ? t(`${prefix}.removeConfirmWithBase`)
+      : t(`${prefix}.removeConfirmFor.${packId}`, t(`${prefix}.removeConfirm`));
+    if (!(await confirm(question))) return;
     try {
       const result = await bridge?.removePack?.(packId);
       if (result?.success) {
@@ -92,8 +102,11 @@ const PackList = ({ bridge, prefix, notify, confirm, onChanged, onPacks, filter,
     }
   }, [bridge, prefix, notify, t, confirm, loadPacks, onChanged]);
 
-  const statusBadge = (status) => {
-    switch (status) {
+  const statusBadge = (pack) => {
+    if (pack.requires?.missing?.length && pack.status !== 'not-installed') {
+      return <span className="engine-badge download">{t(`${prefix}.needsBase`)}</span>;
+    }
+    switch (pack.status) {
       case 'installed':
       case 'orphaned':
         return <span className="engine-badge installed">{t(`${prefix}.installed`)}</span>;
@@ -109,6 +122,8 @@ const PackList = ({ bridge, prefix, notify, confirm, onChanged, onPacks, filter,
     const progress = packProgress?.packId === pack.id ? packProgress : null;
     const sizeMB = pack.size ? (pack.size / 1024 / 1024).toFixed(1) : null;
     const installed = ['installed', 'update-available', 'orphaned'].includes(pack.status);
+    const needsBase = installed && pack.requires?.missing?.length > 0;
+    const canDownload = (pack.file && (pack.status === 'not-installed' || pack.status === 'update-available')) || needsBase;
     // Per-pack description first (voice packs differ by pack), type-level as
     // the fallback (ASR packs are described by role).
     const desc = t(`${prefix}.desc.${pack.id}`, t(`${prefix}.desc.${pack.type}`, ''));
@@ -118,7 +133,7 @@ const PackList = ({ bridge, prefix, notify, confirm, onChanged, onPacks, filter,
         <div className="pack-info">
           <div className="pack-header">
             <span className="pack-name">{t(`${prefix}.names.${pack.id}`, pack.model || pack.id)}</span>
-            {statusBadge(pack.status)}
+            {statusBadge(pack)}
             {sizeMB && <span className="engine-size">{sizeMB} MB</span>}
           </div>
           {desc && <p className="setting-hint">{desc}</p>}
@@ -161,11 +176,11 @@ const PackList = ({ bridge, prefix, notify, confirm, onChanged, onPacks, filter,
               <RefreshCw size={12} className={packsLoading ? 'spinning' : ''} /> {t(`${prefix}.manualRecheck`)}
             </button>
           )}
-          {pack.file && (pack.status === 'not-installed' || pack.status === 'update-available') && (
+          {canDownload && (
             <button
               className="btn-small download"
               disabled={busyPackId !== null}
-              onClick={() => handleDownload(pack.id)}
+              onClick={() => handleDownload(pack)}
               title={pack.status === 'update-available' ? t(`${prefix}.update`) : t(`${prefix}.download`)}
             >
               {busy
@@ -177,7 +192,7 @@ const PackList = ({ bridge, prefix, notify, confirm, onChanged, onPacks, filter,
             <button
               className="btn-small uninstall"
               disabled={busyPackId !== null}
-              onClick={() => handleRemove(pack.id)}
+              onClick={() => handleRemove(pack)}
               title={t(`${prefix}.uninstall`)}
             >
               <Trash2 size={12} />

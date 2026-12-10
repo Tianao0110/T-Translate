@@ -1,8 +1,9 @@
 // Installed neural voice packs: the read side of tts-pack-manager, free of
 // engine / manager requires. A pack.json `files` map names the model and its
 // G2P data; every referenced path must exist before the pack counts as usable.
-// A GPT-SoVITS voice also needs its base pack (pack.json `base`), resolved
-// here and attached as `base`.
+// A GPT-SoVITS voice also needs its base packs (pack.json `base`: one id or a
+// list, each pack holding part of the shared models), resolved here and
+// attached as `base` with their files merged.
 
 const nodeFs = require('fs');
 const nodePath = require('path');
@@ -15,8 +16,10 @@ const REQUIRED = {
   vits: ['model', 'tokens'],
   'gpt-sovits': ['enc', 'fsdec', 'sdec', 'vits', 'ref', 'spec', 'sv'],
 };
+// Roles the merged base packs must resolve, per engine that needs a base.
 const BASE_REQUIRED = { 'gpt-sovits': ['bert', 'g2pw', 'frontend'] };
 const ENGINES = new Set(Object.keys(REQUIRED));
+const toList = (v) => (Array.isArray(v) ? v : v ? [v] : []);
 
 // Pace correction for packs installed before the manifest carried speedScale.
 const DEFAULT_SPEED_SCALE = { vits: { zh: 0.9, en: 1 } };
@@ -57,7 +60,7 @@ function listBasePacks(roots, { fs = nodeFs, path = nodePath } = {}) {
   for (const root of [...roots].reverse()) {
     for (const pack of listInstalledPacks(root, { fs, path })) {
       if (pack.type !== TTS_BASE_TYPE || !BASE_REQUIRED[pack.engine]) continue;
-      const paths = resolveFiles(pack, BASE_REQUIRED[pack.engine], { fs, path });
+      const paths = resolveFiles(pack, [], { fs, path });
       if (paths) byId.set(pack.id, { id: pack.id, version: pack.version, engine: pack.engine, dir: pack.dir, paths });
     }
   }
@@ -76,8 +79,15 @@ function listVoicePacks(roots, { fs = nodeFs, path = nodePath } = {}) {
       if (!ENGINES.has(pack.engine)) continue;
       const paths = resolveFiles(pack, REQUIRED[pack.engine], { fs, path });
       if (!paths) continue;
-      const base = BASE_REQUIRED[pack.engine] ? bases.get(pack.base) : null;
-      if (BASE_REQUIRED[pack.engine] && (!base || base.engine !== pack.engine)) continue;
+      let base = null;
+      if (BASE_REQUIRED[pack.engine]) {
+        const ids = toList(pack.base);
+        const parts = ids.map((id) => bases.get(id));
+        if (!ids.length || parts.some((b) => !b || b.engine !== pack.engine)) continue;
+        const merged = Object.assign({}, ...parts.map((b) => b.paths));
+        if (!BASE_REQUIRED[pack.engine].every((role) => merged[role])) continue;
+        base = { ids, paths: merged };
+      }
       byId.set(pack.id, {
         id: pack.id,
         version: pack.version,

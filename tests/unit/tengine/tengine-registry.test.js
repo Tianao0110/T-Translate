@@ -30,6 +30,12 @@ describe('tengine registry', () => {
   it('lists OCR, both voice engines and the three built-in models as GPU-capable, standard listen as CPU-only', () => {
     expect(gpuCapableIds().sort()).toEqual(['llm', 'llm-asr', 'llm-vision', 'ocr', 'tts', 'voice']);
     expect(engineById('voice')).toMatchObject({ host: 'voice', runtime: 'onnxruntime-node', note: 'gpt-sovits' });
+  });
+
+  it('folds same-job engines into one settings line onto a row that exists', () => {
+    expect(engineById('voice').shownAs).toBe('tts');
+    expect(engineById('llm-asr').shownAs).toBe('asr');
+    for (const e of ENGINES.filter((x) => x.shownAs)) expect(engineById(e.shownAs)).not.toBeNull();
     expect(engineById('asr').gpu).toBe(false);
     expect(engineById('nope')).toBeNull();
   });

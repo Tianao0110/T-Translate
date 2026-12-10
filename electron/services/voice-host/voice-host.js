@@ -11,7 +11,7 @@
 //   {type:'unload'}                           drop the voice's sessions
 //   {type:'set-provider', provider}           drops the voice, the next load uses it
 //   {type:'shutdown'}
-// pack: {id, base:{dir, bert, g2pw, frontend}, voice:{enc, fsdec, sdec, vits, ref, spec, sv}}
+// pack: {id, base:{ids, bert, g2pw, frontend}, voice:{enc, fsdec, sdec, vits, ref, spec, sv}}
 // (host -> main):
 //   {type:'ready'}
 //   {type:'result', id, ok, value?, error?:{message, code}}

@@ -830,6 +830,8 @@ function getTtsVoices() {
           packId: pack.id,
           engine: pack.engine,
           label: typeof group.label === 'string' ? group.label : '',
+          // Whether the speed setting reaches this voice.
+          speed: !VOICE_HOST_ENGINES.has(pack.engine),
           sid,
           lang: group.lang || pack.languages[0] || '',
           gender: group.gender || '',
@@ -927,7 +929,7 @@ function ttsPackPayload(pack) {
 function voicePackPayload(pack) {
   const { bert, g2pw, frontend } = pack.base.paths;
   const { enc, fsdec, sdec, vits, ref, spec, sv } = pack.paths;
-  return { id: pack.id, base: { id: pack.base.id, bert, g2pw, frontend }, voice: { enc, fsdec, sdec, vits, ref, spec, sv } };
+  return { id: pack.id, base: { ids: pack.base.ids, bert, g2pw, frontend }, voice: { enc, fsdec, sdec, vits, ref, spec, sv } };
 }
 
 // Same TTS_CHUNK stream as the worker path; resolves once the request is handed over.

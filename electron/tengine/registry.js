@@ -3,7 +3,9 @@
 // GPU, and when it cannot, why, in a form the settings page can show. The
 // GPU switch, its confirmation dialog, the per-engine status rows, the
 // self-tests and the T-Engine status snapshot all read this; adding an
-// engine means adding a row, not touching the UI.
+// engine means adding a row, not touching the UI. `shownAs` folds an engine
+// into another engine's line on the settings page (one job, one line); its
+// GPU switch and self-test stay its own.
 //
 // Backend choice and the measured numbers: docs/T-ENGINE.md §10.
 // Plain data, no requires.
@@ -36,6 +38,7 @@ const ENGINES = [
     runtime: 'onnxruntime-node',
     gpu: true,
     note: 'gpt-sovits',
+    shownAs: 'tts',
   },
   {
     id: 'asr',
@@ -74,6 +77,7 @@ const ENGINES = [
     gpu: true,
     backend: 'vulkan',
     note: 'qwen3-asr',
+    shownAs: 'asr',
   },
 ];
 

@@ -612,7 +612,7 @@ const en = {
       enabled: "GPU acceleration on",
       disabled: "GPU acceleration off",
       failed: "Couldn't use the GPU: {{reason}}",
-      engineNames: { ocr: "Local OCR", tts: "Neural read-aloud", asr: "Listen recognition (standard)", llm: "Local model", "llm-vision": "Built-in vision model", "llm-asr": "Listen recognition (high accuracy)", voice: "GPT-SoVITS voices" },
+      engineNames: { ocr: "Local OCR", tts: "Neural read-aloud", asr: "Listen recognition", llm: "Local model", "llm-vision": "Built-in vision model" },
       reasons: { int8: "int8 quantized models run 3–6x slower on the GPU" },
       state: {
         gpu: "GPU (WebGPU)",
@@ -888,7 +888,7 @@ const en = {
       search: "Search voices…", all: "All", female: "Female", male: "Male", featured: "Featured", other: "Other",
       preview: "Preview this voice", foot: "Applies on click · ▶ previews a voice", noMatch: "No matching voice"
     },
-    sliders: { label: "Rate · Pitch · Volume", pitchUnsupported: "n/a", pitchHint: "Pitch only applies to system voices" }
+    sliders: { label: "Rate · Pitch · Volume", labelNoRate: "Pitch · Volume", pitchUnsupported: "n/a", pitchHint: "Pitch only applies to system voices" }
   },
   tts: {
     description: "Configure text-to-speech settings",
@@ -966,16 +966,17 @@ const en = {
       removed: "Voice pack uninstalled",
       removeFailed: "Uninstall failed",
       removeConfirm: "Uninstall this voice pack? Speech falls back to system voices",
+      removeConfirmWithBase: "Uninstall this voice? No other voice uses its base, so the base goes too",
+      downloadWithBase: "This voice needs its base as well (about {{size}} MB). Download and install both?",
+      needsBase: "Base missing",
       phase: { downloading: "Downloading", verifying: "Verifying", extracting: "Extracting", done: "Done", error: "Failed" },
       names: {
         "tts-kokoro-zh-en": "Kokoro (zh/en)",
-        "tts-melo-zh-en": "MeloTTS (mixed zh/en)",
-        "gsv-base": "GPT-SoVITS base"
+        "tts-melo-zh-en": "MeloTTS (mixed zh/en)"
       },
       desc: {
         "tts-kokoro-zh-en": "100 Chinese voices, 3 English female voices",
-        "tts-melo-zh-en": "One female voice, best for mixed zh/en",
-        "gsv-base": "Models and dictionaries shared by GPT-SoVITS voices. Voices you add need it."
+        "tts-melo-zh-en": "One female voice, best for mixed zh/en"
       }
     }
   },

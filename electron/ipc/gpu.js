@@ -91,6 +91,7 @@ function register(ctx) {
       provider: GPU_PROVIDER,
       engines: GPU_ENGINES.map((e) => ({
         id: e.id,
+        shownAs: e.shownAs || e.id,
         gpu: e.gpu,
         backend: e.backend || GPU_PROVIDER,
         reason: e.reason || null,

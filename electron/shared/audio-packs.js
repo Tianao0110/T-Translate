@@ -104,6 +104,28 @@ function computePackList(installedPacks, manifest, types = KNOWN_TYPES) {
   return result;
 }
 
+const INSTALLED_STATES = ['installed', 'update-available', 'orphaned'];
+const toList = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+
+// The TTS list as the settings page shows it: base packs drop out (they come
+// and go with their voices), and a voice that names base packs (`base`, one
+// id or a list) carries `requires`: { ids, missing, size (bytes still to
+// download), removesWith (installed bases no other installed voice uses) }.
+function withVoiceRequirements(list) {
+  const byId = new Map((list || []).map((p) => [p.id, p]));
+  const installed = (id) => INSTALLED_STATES.includes(byId.get(id)?.status);
+  const voices = (list || []).filter((p) => p.type !== TTS_BASE_TYPE);
+  return voices.map((p) => {
+    const ids = toList(p.base);
+    if (!ids.length) return p;
+    const missing = ids.filter((id) => !installed(id));
+    const others = voices.filter((v) => v.id !== p.id && installed(v.id));
+    const removesWith = ids.filter((id) => installed(id) && !others.some((v) => toList(v.base).includes(id)));
+    const size = missing.reduce((sum, id) => sum + (byId.get(id)?.size || 0), 0);
+    return { ...p, requires: { ids, missing, size, removesWith } };
+  });
+}
+
 module.exports = {
   ASR_BASE_TYPE,
   ASR_DRAFT_TYPE,
@@ -114,4 +136,5 @@ module.exports = {
   MANUAL_PACKS,
   manualPackById,
   computePackList,
+  withVoiceRequirements,
 };

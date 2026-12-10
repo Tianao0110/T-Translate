@@ -8,6 +8,7 @@ import { Play, Square, RefreshCw, Zap, Cpu, Sparkles, Globe } from 'lucide-react
 import ttsManager, { DEFAULT_TTS_CONFIG, TTS_STATUS } from '../../../tts/index.js';
 import stackClient from '../../../translation/stack-client.js';
 import VoicePicker from './VoicePicker.jsx';
+import { pickVoice } from '../../../tts/tts-voice-pick.js';
 import createLogger from '../../../core/logger.js';
 const logger = createLogger('TTSSection');
 
@@ -55,6 +56,10 @@ const TTSSection = ({ settings, updateSetting, notify }) => {
   const isEndpoint = effective === 'endpoint';
   // sherpa voices and the OpenAI speech route have no pitch input.
   const noPitch = isNeural || isEndpoint;
+  // The speed slider goes when no voice that would read (each language's
+  // choice, or its automatic pick) takes a speed.
+  const readers = isNeural ? ['zh', 'en'].map((lang) => pickVoice(voices, { voiceByLang, lang })).filter(Boolean) : [];
+  const noRate = readers.length > 0 && readers.every((v) => v.speed === false);
 
   const loadVoices = useCallback(async () => {
     setIsLoadingVoices(true);
@@ -475,15 +480,17 @@ const TTSSection = ({ settings, updateSetting, notify }) => {
           )}
 
           <div className="setting-group">
-            <label className="setting-label">{t('audio.sliders.label')}</label>
+            <label className="setting-label">{t(noRate ? 'audio.sliders.labelNoRate' : 'audio.sliders.label')}</label>
             <div className="sliders">
-              <div className="sl">
-                <div className="sl-head"><span>{t('tts.rate')}</span><span className="tts-slider-value">{ttsConfig.rate.toFixed(1)}x</span></div>
-                <input type="range" className="setting-range" min="0.5" max="2" step="0.1"
-                  value={ttsConfig.rate}
-                  onChange={(e) => updateTTSConfig('rate', parseFloat(e.target.value))}
-                />
-              </div>
+              {!noRate && (
+                <div className="sl">
+                  <div className="sl-head"><span>{t('tts.rate')}</span><span className="tts-slider-value">{ttsConfig.rate.toFixed(1)}x</span></div>
+                  <input type="range" className="setting-range" min="0.5" max="2" step="0.1"
+                    value={ttsConfig.rate}
+                    onChange={(e) => updateTTSConfig('rate', parseFloat(e.target.value))}
+                  />
+                </div>
+              )}
               <div className={`sl ${noPitch ? 'off' : ''}`}>
                 <div className="sl-head"><span>{t('tts.pitch')}</span><span className="tts-slider-value">{noPitch ? t('audio.sliders.pitchUnsupported') : ttsConfig.pitch.toFixed(1)}</span></div>
                 <input type="range" className="setting-range" min="0.5" max="2" step="0.1"

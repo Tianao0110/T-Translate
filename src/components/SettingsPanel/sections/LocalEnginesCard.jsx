@@ -1,14 +1,25 @@
-// Every local engine on one card: the GPU switch, then a row per engine with
+// Every local engine on one card: the GPU switch, then a line per job with
 // what it runs on (electron/ipc/gpu.js) and how its host is doing
 // (electron/tengine). Both tables come from the same engine registry, so the
-// rows line up by id. Enabling the GPU runs the engines' self-tests. While the
-// card is open the host snapshot is read every second, for the working mark.
+// rows line up by id; engines doing the same job (registry `shownAs`) share
+// one line, which speaks for the one in use. Enabling the GPU runs the
+// engines' self-tests. While the card is open the host snapshot is read every
+// second, for the working mark.
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Switch } from './shared.jsx';
 
 const STATUS_POLL_MS = 1000;
+
+// The engine a shared line shows: the one working or up, else the one that
+// ran last, else the first.
+function shownMember(members) {
+  const live = members.find((m) => m.h?.working) || members.find((m) => m.h?.host?.running);
+  if (live) return live;
+  const ran = members.filter((m) => m.h?.host?.lastExit?.at).sort((a, b) => b.h.host.lastExit.at - a.h.host.lastExit.at);
+  return ran[0] || members[0];
+}
 
 const LocalEnginesCard = ({ notify, confirm }) => {
   const { t } = useTranslation();
@@ -96,6 +107,12 @@ const LocalEnginesCard = ({ notify, confirm }) => {
   const hostById = new Map((engines || []).map((e) => [e.id, e]));
   const ids = [...new Set([...gpuById.keys(), ...hostById.keys()])];
   if (!showGpu && ids.length === 0) return null;
+  const lines = new Map(); // line id -> [{ g, h }]
+  for (const id of ids) {
+    const line = gpuById.get(id)?.shownAs || hostById.get(id)?.shownAs || id;
+    if (!lines.has(line)) lines.set(line, []);
+    lines.get(line).push({ g: gpuById.get(id), h: hostById.get(id) });
+  }
 
   return (
     <div className="setting-group wide">
@@ -110,13 +127,12 @@ const LocalEnginesCard = ({ notify, confirm }) => {
             </span>
           </>
         )}
-        {ids.map((id) => {
-          const g = gpuById.get(id);
-          const h = hostById.get(id);
+        {[...lines].map(([line, members]) => {
+          const { g, h } = shownMember(members);
           const d = g ? deviceBadge(g) : null;
           return (
-            <React.Fragment key={id}>
-              <span className="storage-label">{t(`llm.gpu.engineNames.${id}`)}</span>
+            <React.Fragment key={line}>
+              <span className="storage-label">{t(`llm.gpu.engineNames.${line}`)}</span>
               {showGpu && (
                 <span className="storage-value">
                   {d && <span className={`engine-badge ${d.cls}`}>{d.text}</span>}
