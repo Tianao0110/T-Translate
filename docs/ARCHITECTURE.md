@@ -8,7 +8,7 @@ T-Translate 是一个 Windows 桌面翻译工具（Electron 42 + React 18 + Vite
 | --- | --- |
 | 框架 | Electron 42 + React 18，Vite 7 构建渲染端，esbuild 打包主进程翻译栈 |
 | 状态 | Zustand + Immer；主窗口状态经 DPAPI 加密的历史保险库持久化 |
-| 引擎宿主 | T-Engine（`electron/tengine/`）：每个原生运行时一个 utilityProcess——onnxruntime-node（OCR）、sherpa-onnx（听译 / 朗读）、llama.cpp（内置模型与听译高精度档，koffi FFI） |
+| 引擎宿主 | T-Engine（`electron/tengine/`）：每个原生运行时一个 utilityProcess——onnxruntime-node（OCR；GPT-SoVITS 音色另一个宿主）、sherpa-onnx（听译 / 朗读）、llama.cpp（内置模型与听译高精度档，koffi FFI） |
 | 翻译源 | 内置模型、LM Studio / Ollama、OpenAI / Claude / Gemini / DeepSeek / DeepL / Google / Microsoft / 百度 |
 | OCR | PP-OCRv6 本地、Windows OCR、内置视觉模型（PaddleOCR-VL）、LLM Vision、OCR.space / Google Vision / Azure / 百度；PDF 版面分析 PP-DocLayoutV3（显卡加速开着时） |
 | 安全 | Electron safeStorage（DPAPI）+ 访问审计；主进程单点隐私门 |
@@ -69,7 +69,7 @@ t-translate/
 │   ├── platform/               # 数据目录、日志、崩溃守卫、开机自启、右键打开、更新器、Win32 与多屏辅助、Windows 打字预测
 │   ├── policy/                 # engine-policy：内置模型健康 / 驻留策略的纯函数
 │   ├── tengine/                # T-Engine：引擎适配层与 llama.cpp 运行时绑定（见 T-ENGINE.md）
-│   └── services/               # 各引擎的 utilityProcess 宿主：audio-engine（audio-worker 分发 + asr-session / capture / tts / io）、ocr-host、llm-host
+│   └── services/               # 各引擎的 utilityProcess 宿主：audio-engine（audio-worker 分发 + asr-session / capture / tts / io）、voice-host（GPT-SoVITS 音色）、ocr-host、llm-host
 │
 ├── src/                        # 渲染进程代码
 │   ├── main.jsx                # 应用入口
@@ -232,9 +232,9 @@ API 密钥解密照常（无痕不等于离线）。
 ```
 electron/tengine/registry.js          引擎表：宿主、运行时、能否上显卡与原因
 electron/tengine/host-manager.js      宿主框架：按需拉起、请求配对、崩溃重生与退避、事件流
-electron/tengine/engines/{ocr,audio,llm}.js  三个适配器：把各宿主的协议翻成 load / health / setProvider / status
+electron/tengine/engines/{ocr,audio,voice,llm}.js  四个适配器：把各宿主的协议翻成 load / health / setProvider / status
 electron/tengine/runtime/             llama.cpp 的 koffi 绑定、会话、图像与音频（mtmd）、worker 线程
-electron/services/{ocr-host,audio-engine,llm-host}/  三个宿主进程本体
+electron/services/{ocr-host,audio-engine,voice-host,llm-host}/  四个宿主进程本体
 electron/ipc/tengine.js               tengine:status 快照、tengine:event 事件流
 electron/ipc/gpu.js                   「显卡加速」开关：逐引擎自检，失败的留在 CPU
 electron/policy/engine-policy.js      内置模型的策略表（停滞、性能下降、思考泄漏）
@@ -248,7 +248,7 @@ T-Engine 只报事实，不改产品行为；用哪个引擎、什么时候降�
 
 ### 听译与朗读
 
-`electron/listen/`（会话管理、逐句翻译、字幕自动保存、包定位与下载、WASAPI 捕获）、`electron/tts/`（语音包）、`electron/services/audio-engine/`（worker：捕获、VAD、两个识别引擎、语音合成、静音闸门）。音频在 worker 内进 VAD，不落盘；高精度档的定稿段经主进程交给 T-Engine 语音槽（`llm-asr` 宿主），只走内存里的进程消息；渲染端只收文字和电平数。VAD 调参、切分、内存与延迟口径、载卸时序、语音包与闸门的取舍全部在 [design/listen.md](design/listen.md)。
+`electron/listen/`（会话管理、逐句翻译、字幕自动保存、包定位与下载、WASAPI 捕获）、`electron/tts/`（语音包）、`electron/services/audio-engine/`（worker：捕获、VAD、两个识别引擎、语音合成、静音闸门）、`electron/services/voice-host/`（GPT-SoVITS 音色，朗读按包的引擎分流过去）。音频在 worker 内进 VAD，不落盘；高精度档的定稿段经主进程交给 T-Engine 语音槽（`llm-asr` 宿主），只走内存里的进程消息；渲染端只收文字和电平数。VAD 调参、切分、内存与延迟口径、载卸时序、语音包与闸门的取舍全部在 [design/listen.md](design/listen.md)。
 
 ### 划词与截图
 
