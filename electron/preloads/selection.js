@@ -72,6 +72,20 @@ contextBridge.exposeInMainWorld("electron", {
     set: (key, value) => ipcRenderer.invoke("store-set", key, value),
   },
 
+  // Read-aloud only (tts/neural.js): no capture, recognition or pack management.
+  audioEngine: {
+    ttsStatus: () => ipcRenderer.invoke("audio-engine:tts-status"),
+    ttsVoices: () => ipcRenderer.invoke("audio-engine:tts-voices"),
+    ttsGenerate: (req) => ipcRenderer.invoke("audio-engine:tts-generate", req),
+    ttsCancel: (req) => ipcRenderer.send("audio-engine:tts-cancel", req),
+    onTtsChunk: (cb) => {
+      const handler = (event, data) => cb(data);
+      ipcRenderer.on("audio-engine:tts-chunk", handler);
+      return () => ipcRenderer.removeListener("audio-engine:tts-chunk", handler);
+    },
+    setTtsPlaying: (on) => ipcRenderer.send("audio-engine:tts-playing", { on: !!on }),
+  },
+
   // No secureStorage here: this window never sees a decrypted key.
 
   // Main-process translation stack (same bridge as the main-window preload;
