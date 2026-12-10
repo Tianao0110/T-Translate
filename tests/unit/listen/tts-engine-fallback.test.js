@@ -246,4 +246,30 @@ describe('TTSManager engine fallback', () => {
     // the user's choice survives so the engine comes back with its pack
     expect(ttsManager.config.engine).toBe('neural');
   });
+
+  it('comes back to the configured engine once its pack is installed, without a restart', async () => {
+    await ttsManager.init({ enabled: true, engine: 'neural' });
+    await ttsManager.getVoices();
+    expect(ttsManager.currentEngineId).toBe('web-speech');
+    const voice = { id: 'gsv-gove:0', packId: 'gsv-gove', sid: 0, lang: 'zh', gender: 'm', n: 1, featured: false, preferMixed: false, languages: ['zh', 'en'], engine: 'gpt-sovits', label: 'Gove', speed: false };
+    window.electron = {
+      audioEngine: {
+        ttsStatus: vi.fn(async () => ({ available: true, packs: [], loaded: '' })),
+        ttsVoices: vi.fn(async () => [voice]),
+        ttsGenerate: vi.fn(async () => ({ success: true })),
+        ttsCancel: vi.fn(),
+        onTtsChunk: vi.fn(() => () => {}),
+      },
+    };
+    const voices = await ttsManager.getVoices();
+    expect(ttsManager.currentEngineId).toBe('neural');
+    expect(voices.map((v) => v.id)).toEqual(['gsv-gove:0']);
+
+    // The last pack removed: back to the system voices, config untouched.
+    window.electron.audioEngine.ttsStatus = vi.fn(async () => ({ available: false, packs: [], loaded: '' }));
+    const after = await ttsManager.getVoices();
+    expect(ttsManager.currentEngineId).toBe('web-speech');
+    expect(after.map((v) => v.name)).toEqual(['Stub Voice']);
+    expect(ttsManager.config.engine).toBe('neural');
+  });
 });

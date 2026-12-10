@@ -29,7 +29,9 @@ function hostOf(url) {
   }
 }
 
-const TTSSection = ({ settings, updateSetting, notify }) => {
+// packsVersion: bumped by the host page whenever a voice pack is installed
+// or removed below, so engines and voices are read again.
+const TTSSection = ({ settings, updateSetting, notify, packsVersion = 0 }) => {
   const { t } = useTranslation();
   const [voices, setVoices] = useState([]);
   const [isLoadingVoices, setIsLoadingVoices] = useState(false);
@@ -105,6 +107,12 @@ const TTSSection = ({ settings, updateSetting, notify }) => {
       ttsManager.stop();
     };
   }, [loadVoices, loadEngines]);
+
+  useEffect(() => {
+    if (!packsVersion) return;
+    loadEngines();
+    loadVoices();
+  }, [packsVersion, loadEngines, loadVoices]);
 
   // Engine switch takes effect on the live manager at once (preview uses it
   // immediately); the voice list is engine-specific, so reload it.

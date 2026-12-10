@@ -20,6 +20,8 @@ const AudioSection = ({ settings, updateSetting, notify, confirm, initialView })
   const [view, setView] = useState(tabFor(initialView));
   const [listenReady, setListenReady] = useState(false);
   const [engineId, setEngineId] = useState('web-speech');
+  // Bumped on every voice pack install / removal; the speak tab re-reads.
+  const [packsVersion, setPacksVersion] = useState(0);
 
   useEffect(() => {
     if (initialView) setView(tabFor(initialView));
@@ -72,14 +74,17 @@ const AudioSection = ({ settings, updateSetting, notify, confirm, initialView })
         <ListenSection embedded notify={notify} confirm={confirm} />
       ) : (
         <div>
-          <TTSSection embedded settings={settings} updateSetting={updateSetting} notify={notify} confirm={confirm} />
+          <TTSSection embedded settings={settings} updateSetting={updateSetting} notify={notify} confirm={confirm} packsVersion={packsVersion} />
           <div className="audio-packs">
             <PackList
               bridge={window.electron?.ttsPacks}
               prefix="tts.packs"
               notify={notify}
               confirm={confirm}
-              onChanged={loadSummary}
+              onChanged={() => {
+                loadSummary();
+                setPacksVersion((n) => n + 1);
+              }}
             />
           </div>
         </div>

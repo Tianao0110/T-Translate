@@ -157,6 +157,34 @@ class TTSManager {
     }
   }
 
+  async _engineUsable(id) {
+    const cached = this._engines.get(id);
+    const probe = cached || new engines[id]({});
+    let usable = false;
+    try {
+      usable = await probe.isAvailable();
+    } catch {
+      usable = false;
+    }
+    if (!cached) probe.dispose();
+    return usable;
+  }
+
+  // The configured engine while it is usable, the floor engine otherwise —
+  // checked on every call, so installing or removing a voice pack takes
+  // effect without a restart. Playback only stops when the engine changes.
+  async _useConfiguredEngine() {
+    const wanted = this._config.engine || FALLBACK_ENGINE_ID;
+    const usable = wanted !== FALLBACK_ENGINE_ID && engines[wanted] && (await this._engineUsable(wanted));
+    const target = usable ? wanted : FALLBACK_ENGINE_ID;
+    if (this._currentEngine && this._currentEngineId === target) return this._currentEngine;
+    try {
+      return await this.setEngine(target);
+    } catch {
+      return this._setEngineWithFallback(FALLBACK_ENGINE_ID);
+    }
+  }
+
   // Availability probe for the settings UI. Cached live instances answer for
   // their id; others get a throwaway probe instance.
   async listEngines() {
@@ -228,9 +256,7 @@ class TTSManager {
   }
 
   async getVoices() {
-    if (!this._currentEngine) {
-      await this._setEngineWithFallback(this._config.engine || FALLBACK_ENGINE_ID);
-    }
+    await this._useConfiguredEngine();
     return this._currentEngine.getVoices();
   }
 
@@ -242,9 +268,7 @@ class TTSManager {
       return;
     }
 
-    if (!this._currentEngine) {
-      await this._setEngineWithFallback(this._config.engine || FALLBACK_ENGINE_ID);
-    }
+    await this._useConfiguredEngine();
 
     const mergedOptions = {
       rate: this._config.rate,
