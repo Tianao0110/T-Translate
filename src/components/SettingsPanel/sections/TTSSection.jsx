@@ -254,12 +254,15 @@ const TTSSection = ({ settings, updateSetting, notify, packsVersion = 0 }) => {
     }
   };
 
-  // Per-language rows (neural): voices native to the language, or, for a pack
-  // with one speaker covering both (MeloTTS), the ones that can read it.
+  // Per-language rows (neural): voices native to the language first, then the
+  // voices of packs that read it without having voices of their own for it
+  // (MeloTTS, GPT-SoVITS voices); a pack with native voices offers only those.
   const voicesFor = useCallback((lang) => {
     const native = voices.filter((v) => v.lang === lang);
-    if (native.length) return native;
-    return voices.filter((v) => Array.isArray(v.languages) && v.languages.includes(lang));
+    const nativePacks = new Set(native.map((v) => v.packId));
+    const readers = voices.filter((v) => v.lang !== lang && !nativePacks.has(v.packId)
+      && Array.isArray(v.languages) && v.languages.includes(lang));
+    return [...native, ...readers];
   }, [voices]);
 
   const endpointStatusText = endpointTest === null
