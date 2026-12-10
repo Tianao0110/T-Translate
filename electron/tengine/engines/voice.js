@@ -31,6 +31,7 @@ function createVoiceEngine({
   let idleTimer = null;
   const work = createWorkClock({ now });
   const listeners = new Map(); // ttsId -> onChunk
+  let exitWaiters = [];
 
   const host = createHostManager({
     name: 'voice',
@@ -46,7 +47,14 @@ function createVoiceEngine({
       const onChunk = listeners.get(msg.ttsId);
       if (onChunk) onChunk({ samples: msg.samples, sampleRate: msg.sampleRate, progress: msg.progress });
     },
-    onEvent,
+    onEvent: (evt) => {
+      if (evt.kind === 'exit') {
+        const waiters = exitWaiters;
+        exitWaiters = [];
+        for (const done of waiters) done();
+      }
+      onEvent(evt);
+    },
     ...(readyTimeoutMs ? { readyTimeoutMs } : {}),
   });
 
@@ -122,6 +130,19 @@ function createVoiceEngine({
     },
     provider: () => provider,
     shutdown: () => host.shutdown(),
+    // Ends the host and resolves once the process is gone (or after
+    // timeoutMs), so its pack files can be replaced or removed.
+    stopAndWait(timeoutMs) {
+      if (!host.running()) return Promise.resolve();
+      return new Promise((resolve) => {
+        const timer = timers.set(resolve, timeoutMs);
+        exitWaiters.push(() => {
+          timers.clear(timer);
+          resolve();
+        });
+        host.shutdown();
+      });
+    },
     running: () => host.running(),
     working: () => work.working(),
     status: () => ({ id: 'voice', provider, lastHealth, host: host.status() }),

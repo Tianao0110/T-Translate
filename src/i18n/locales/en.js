@@ -612,7 +612,7 @@ const en = {
       enabled: "GPU acceleration on",
       disabled: "GPU acceleration off",
       failed: "Couldn't use the GPU: {{reason}}",
-      engineNames: { ocr: "Local OCR", tts: "Neural read-aloud", asr: "Listen recognition (standard)", llm: "Local model", "llm-vision": "Built-in vision model", "llm-asr": "Listen recognition (high accuracy)" },
+      engineNames: { ocr: "Local OCR", tts: "Neural read-aloud", asr: "Listen recognition (standard)", llm: "Local model", "llm-vision": "Built-in vision model", "llm-asr": "Listen recognition (high accuracy)", voice: "GPT-SoVITS voices" },
       reasons: { int8: "int8 quantized models run 3–6x slower on the GPU" },
       state: {
         gpu: "GPU (WebGPU)",
@@ -939,7 +939,7 @@ const en = {
     neural: {
       female: "female", male: "male",
       voiceName: "{{lang}} {{gender}} {{n}}",
-      engineTag: { kokoro: "Kokoro", vits: "MeloTTS" }
+      engineTag: { kokoro: "Kokoro", vits: "MeloTTS", "gpt-sovits": "GPT-SoVITS" }
     },
     packs: {
       title: "Voice packs",
@@ -969,11 +969,13 @@ const en = {
       phase: { downloading: "Downloading", verifying: "Verifying", extracting: "Extracting", done: "Done", error: "Failed" },
       names: {
         "tts-kokoro-zh-en": "Kokoro (zh/en)",
-        "tts-melo-zh-en": "MeloTTS (mixed zh/en)"
+        "tts-melo-zh-en": "MeloTTS (mixed zh/en)",
+        "gsv-base": "GPT-SoVITS base"
       },
       desc: {
         "tts-kokoro-zh-en": "100 Chinese voices, 3 English female voices",
-        "tts-melo-zh-en": "One female voice, best for mixed zh/en"
+        "tts-melo-zh-en": "One female voice, best for mixed zh/en",
+        "gsv-base": "Models and dictionaries shared by GPT-SoVITS voices. Voices you add need it."
       }
     }
   },

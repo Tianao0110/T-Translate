@@ -17,12 +17,16 @@ const ASR_DRAFT_TYPE = 'asr-draft';
 // High-accuracy final-pass engine. Optional: replaces the base engine for
 // finals when the user picks the tier; the base pack's VAD still gates it.
 const ASR_HQ_TYPE = 'asr-hq';
-// Neural voice pack (sherpa-onnx TTS model + its G2P data). Any number.
+// Neural voice pack (sherpa-onnx TTS model + its G2P data, or one GPT-SoVITS
+// voice). Any number.
 const TTS_VOICE_TYPE = 'tts-voice';
+// Shared models and text tables a voice engine needs once, whatever the voice
+// (GPT-SoVITS: BERT, g2pW, frontend data). A voice names its base by id.
+const TTS_BASE_TYPE = 'tts-base';
 
 // One manifest serves both domains; each pack manager lists only its own types.
 const ASR_TYPES = [ASR_BASE_TYPE, ASR_DRAFT_TYPE, ASR_HQ_TYPE];
-const TTS_TYPES = [TTS_VOICE_TYPE];
+const TTS_TYPES = [TTS_VOICE_TYPE, TTS_BASE_TYPE];
 
 // Types this build knows how to install. A manifest written for a newer app
 // lists types we must skip rather than offer.
@@ -104,6 +108,7 @@ module.exports = {
   ASR_BASE_TYPE,
   ASR_DRAFT_TYPE,
   TTS_VOICE_TYPE,
+  TTS_BASE_TYPE,
   ASR_TYPES,
   TTS_TYPES,
   MANUAL_PACKS,

@@ -36,6 +36,12 @@ const DRIVERS = {
       return { ok: s.ok, provider: s.provider, fallback: s.fallback || s.error || null };
     },
   },
+  voice: {
+    setProvider: (p) => tengine.get().setProvider('voice', p),
+    // The manager picks the first GPT-SoVITS voice and loads it; with none
+    // installed it reports pending.
+    selfTest: () => audioEngine.voiceSelfTest(),
+  },
   llm: {
     setProvider: (p) => tengine.get().setProvider('llm', p),
     // The manager picks the default pack and loads it on the GPU for a

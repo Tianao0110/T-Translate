@@ -1,12 +1,12 @@
-// Neural TTS engine — plays PCM synthesized by the audio-engine
-// utilityProcess (sherpa-onnx voice packs). Available once the preload
-// exposes the bridge and at least one voice pack is installed; otherwise the
-// manager falls back to web-speech.
+// Neural TTS engine — plays PCM synthesized in the main process's engines
+// (sherpa-onnx voice packs in the audio worker, GPT-SoVITS voices in the
+// voice host). Available once the preload exposes the bridge and at least one
+// voice pack is installed; otherwise the manager falls back to web-speech.
 //
 // Bridge (preload `window.electron.audioEngine`):
 //   ttsStatus():   Promise<{available, packs, loaded}>
 //   ttsVoices():   Promise<Array<{id:'pack:sid', packId, sid, lang, gender, n,
-//                                 featured, preferMixed, languages, engine}>>
+//                                 featured, preferMixed, languages, engine, label}>>
 //   ttsGenerate({id, text, packId, sid, speed}): Promise<{success, error?}>
 //   ttsCancel({id})
 //   onTtsChunk(cb): cb({id, samples, sampleRate}) per sentence, then
@@ -72,6 +72,8 @@ export class NeuralTTSEngine extends BaseTTSEngine {
     const lang = i18n.t(`tts.langNames.${v.lang}`, { defaultValue: v.lang }) || v.lang;
     const gender = i18n.t(`tts.neural.${genderKey}`, { defaultValue: genderKey }) || genderKey;
     const tag = i18n.t(`tts.neural.engineTag.${v.engine}`, { defaultValue: '' }) || '';
+    // A voice with its own name (pack.json voiceGroups[].label) shows that name.
+    if (v.label) return tag ? `${v.label} · ${tag}` : v.label;
     const base = i18n.t('tts.neural.voiceName', { lang, gender, n: v.n, defaultValue: `${lang} ${gender} ${v.n}` }) || `${lang} ${gender} ${v.n}`;
     return tag ? `${base} · ${tag}` : base;
   }

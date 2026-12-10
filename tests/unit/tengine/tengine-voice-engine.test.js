@@ -97,6 +97,17 @@ describe('tengine voice engine', () => {
     expect(m.running()).toBe(false);
   });
 
+  it('stopAndWait resolves once the host process has exited', async () => {
+    const { m, children } = engine(host);
+    await expect(m.stopAndWait(1000)).resolves.toBeUndefined();
+    await m.load(PACK);
+    const exited = vi.fn();
+    children[0].on('exit', exited);
+    await m.stopAndWait(1000);
+    expect(exited).toHaveBeenCalled();
+    expect(m.running()).toBe(false);
+  });
+
   it('shuts the idle host down and respawns on the next utterance', async () => {
     const timers = manualTimers();
     const { m, fork, children } = engine(host, { timers, idleShutdownMs: 1000 });

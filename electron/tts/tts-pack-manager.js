@@ -38,6 +38,7 @@ const manager = createPackManager({
     featured: entry.featured,
     preferMixed: entry.preferMixed === true,
     ...(entry.speedScale !== undefined ? { speedScale: entry.speedScale } : {}),
+    ...(entry.base ? { base: entry.base } : {}),
     size: entry.size,
   }),
   basePackId: null,

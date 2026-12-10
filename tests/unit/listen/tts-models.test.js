@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { listVoicePacks } from '../../../electron/tts/tts-models.js';
+import { listVoicePacks, listBasePacks } from '../../../electron/tts/tts-models.js';
 
 let root;
 
@@ -100,5 +100,41 @@ describe('listVoicePacks', () => {
     expect(packs).toHaveLength(1);
     expect(packs[0].version).toBe('1.0.0');
     expect(packs[0].dir).toBe(path.join(active, 'tts-melo-zh-en'));
+  });
+});
+
+describe('listVoicePacks with GPT-SoVITS voices', () => {
+  const voiceFiles = { enc: 'e.onnx', fsdec: 'f.onnx', sdec: 's.onnx', vits: 'v.onnx', ref: 'ref.json', spec: 'spec.f32', sv: 'sv.f32' };
+  const writeVoice = (id, extra = {}) => writePack(id, {
+    engine: 'gpt-sovits', base: 'gsv-base', languages: ['zh', 'en'],
+    voiceGroups: [{ from: 0, to: 0, lang: 'zh', gender: 'm', label: 'Gove' }], files: voiceFiles, ...extra,
+  }, Object.values(voiceFiles));
+  const writeBase = (files = ['bert.onnx', 'g2pw.onnx', 'frontend/zh/misc.json']) => writePack('gsv-base', {
+    type: 'tts-base', engine: 'gpt-sovits', files: { bert: 'bert.onnx', g2pw: 'g2pw.onnx', frontend: 'frontend' },
+  }, files);
+
+  it('attaches the resolved base pack to the voice', () => {
+    writeBase();
+    writeVoice('gsv-gove');
+    const [p] = listVoicePacks([root]);
+    expect(p.engine).toBe('gpt-sovits');
+    expect(p.paths.sdec).toBe(path.join(root, 'gsv-gove', 's.onnx'));
+    expect(p.base).toMatchObject({ id: 'gsv-base', engine: 'gpt-sovits' });
+    expect(p.base.paths.frontend).toBe(path.join(root, 'gsv-base', 'frontend'));
+    expect(listBasePacks([root]).has('gsv-base')).toBe(true);
+  });
+
+  it('skips a voice whose base pack is missing or incomplete', () => {
+    writeVoice('gsv-gove');
+    expect(listVoicePacks([root])).toEqual([]);
+    writeBase(['bert.onnx', 'frontend/zh/misc.json']);
+    expect(listVoicePacks([root])).toEqual([]);
+  });
+
+  it('skips a voice that names another base or misses a required role', () => {
+    writeBase();
+    writeVoice('gsv-other', { base: 'gsv-base-2' });
+    writeVoice('gsv-broken', { files: { ...voiceFiles, sv: undefined } });
+    expect(listVoicePacks([root])).toEqual([]);
   });
 });

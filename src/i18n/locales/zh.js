@@ -612,7 +612,7 @@ const zh = {
       enabled: "显卡加速已开启",
       disabled: "显卡加速已关闭",
       failed: "没能用上显卡：{{reason}}",
-      engineNames: { ocr: "本地 OCR", tts: "神经语音朗读", asr: "听译识别（标准）", llm: "本地模型", "llm-vision": "内置视觉模型", "llm-asr": "听译识别（高精度）" },
+      engineNames: { ocr: "本地 OCR", tts: "神经语音朗读", asr: "听译识别（标准）", llm: "本地模型", "llm-vision": "内置视觉模型", "llm-asr": "听译识别（高精度）", voice: "GPT-SoVITS 音色" },
       reasons: { int8: "int8 量化模型，显卡上反而慢 3 到 6 倍" },
       state: {
         gpu: "显卡（WebGPU）",
@@ -939,7 +939,7 @@ const zh = {
     neural: {
       female: "女声", male: "男声",
       voiceName: "{{lang}}{{gender}} {{n}}",
-      engineTag: { kokoro: "Kokoro", vits: "MeloTTS" }
+      engineTag: { kokoro: "Kokoro", vits: "MeloTTS", "gpt-sovits": "GPT-SoVITS" }
     },
     packs: {
       title: "语音包",
@@ -969,11 +969,13 @@ const zh = {
       phase: { downloading: "下载中", verifying: "校验中", extracting: "解压中", done: "完成", error: "失败" },
       names: {
         "tts-kokoro-zh-en": "Kokoro（中/英）",
-        "tts-melo-zh-en": "MeloTTS（中英混说）"
+        "tts-melo-zh-en": "MeloTTS（中英混说）",
+        "gsv-base": "GPT-SoVITS 底座"
       },
       desc: {
         "tts-kokoro-zh-en": "中文 100 个音色，英文 3 个女声",
-        "tts-melo-zh-en": "单一女声，中英夹杂最自然"
+        "tts-melo-zh-en": "单一女声，中英夹杂最自然",
+        "gsv-base": "GPT-SoVITS 音色共用的模型和词典，放进来的音色要靠它"
       }
     }
   },

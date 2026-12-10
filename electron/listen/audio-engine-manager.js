@@ -10,7 +10,7 @@ const fs = require('fs');
 const { app } = require('electron');
 const { CHANNELS, PRIVACY_MODES } = require('../shared/channels');
 const { locateAsrModels } = require('./asr-models');
-const { listVoicePacks } = require('../tts/tts-models');
+const { listVoicePacks, listBasePacks } = require('../tts/tts-models');
 const { modelDir, modelDirs } = require('../packs/model-root');
 const { dataDir } = require('../platform/data-root');
 const { createListenAutosave } = require('./listen-autosave');
@@ -97,6 +97,11 @@ const SINK_METHODS = {
 function adapter() {
   return (audio ||= tengine.get().get('audio'));
 }
+
+// GPT-SoVITS voices run in T-Engine's voice host, not in the audio worker.
+const VOICE_HOST_ENGINES = new Set(['gpt-sovits']);
+const voiceHost = () => tengine.get().get('voice');
+const voiceRequests = new Map(); // id -> { sender }
 
 function init(d) {
   deps = d;
@@ -824,6 +829,7 @@ function getTtsVoices() {
           id: `${pack.id}:${sid}`,
           packId: pack.id,
           engine: pack.engine,
+          label: typeof group.label === 'string' ? group.label : '',
           sid,
           lang: group.lang || pack.languages[0] || '',
           gender: group.gender || '',
@@ -858,7 +864,7 @@ function drainSpawnWaiters(ok) {
 }
 
 function sendTts(id, payload) {
-  const req = ttsRequests.get(id);
+  const req = ttsRequests.get(id) || voiceRequests.get(id);
   if (!req) return;
   try {
     if (!req.sender.isDestroyed()) req.sender.send(CHANNELS.AUDIO_ENGINE.TTS_CHUNK, payload);
@@ -880,6 +886,7 @@ async function ttsGenerate({ id, text, packId, sid, speed }, sender) {
   const pack = voicePacks().find((p) => p.id === packId);
   if (!pack) return { success: false, error: 'pack-not-installed' };
   if (!sender || sender.isDestroyed()) return { success: false, error: 'no-sender' };
+  if (VOICE_HOST_ENGINES.has(pack.engine)) return voiceGenerate({ id, text, pack }, sender);
 
   clearTimeout(ttsIdleTimer);
   ttsRequests.set(id, { sender });
@@ -916,7 +923,32 @@ function ttsPackPayload(pack) {
   return { id: pack.id, engine: pack.engine, paths: pack.paths, speedScale: pack.speedScale, warmup };
 }
 
+// What the voice host needs: the base pack's shared models and the voice's own files.
+function voicePackPayload(pack) {
+  const { bert, g2pw, frontend } = pack.base.paths;
+  const { enc, fsdec, sdec, vits, ref, spec, sv } = pack.paths;
+  return { id: pack.id, base: { id: pack.base.id, bert, g2pw, frontend }, voice: { enc, fsdec, sdec, vits, ref, spec, sv } };
+}
+
+// Same TTS_CHUNK stream as the worker path; resolves once the request is handed over.
+function voiceGenerate({ id, text, pack }, sender) {
+  voiceRequests.set(id, { sender });
+  voiceHost()
+    .generate({ ttsId: id, text, pack: voicePackPayload(pack) }, (c) => sendTts(id, { id, ...c }))
+    .then((r) => sendTts(id, { id, done: true, cancelled: !!r?.cancelled }))
+    .catch((e) => {
+      logger.warn(`tts ${id} failed in the voice host: ${e.message}`);
+      sendTts(id, { id, error: e.message });
+    })
+    .finally(() => voiceRequests.delete(id));
+  return { success: true };
+}
+
 function ttsCancel(id) {
+  if (voiceRequests.has(id)) {
+    voiceHost().cancel(id);
+    return;
+  }
   if (!adapter().running() || !ttsRequests.has(id)) return;
   try {
     adapter().post({ type: 'tts-cancel', id });
@@ -965,7 +997,11 @@ function onTtsIdle() {
 
 // Releases the voice pack files before a pack swap / removal: a TTS-only
 // process exits, inside a session only the voice is unloaded and acked.
+// A voice-host pack (or its base) takes the whole voice host down.
 function unloadTtsAndWait(packId) {
+  const voiceHostPack = listBasePacks(modelDirs('tts-models')).has(packId)
+    || voicePacks().some((p) => p.id === packId && VOICE_HOST_ENGINES.has(p.engine));
+  if (voiceHostPack) return voiceHost().stopAndWait(TTS_UNLOAD_WAIT_MS);
   if (!adapter().running() || (!adapter().ttsLoadedPack() && ttsRequests.size === 0)) return Promise.resolve();
   logger.info(`releasing voice before pack swap (${packId})`);
   clearTimeout(ttsIdleTimer);
@@ -1011,7 +1047,7 @@ function setTtsProvider(provider) {
 // Loads a voice on the current provider and reports the adapter's verdict;
 // the GPU switch turns on only without a fallback note.
 async function ttsSelfTest() {
-  const packs = voicePacks();
+  const packs = voicePacks().filter((p) => !VOICE_HOST_ENGINES.has(p.engine));
   if (!packs.length) return { ok: false, provider: adapter().provider(), fallback: null, error: 'no-pack' };
   const pack = packs.find((p) => p.engine === 'kokoro') || packs[0];
   clearTimeout(ttsIdleTimer);
@@ -1022,6 +1058,20 @@ async function ttsSelfTest() {
     return { ok: false, provider: adapter().provider(), fallback: adapter().providerNote(), error: e.message, packId: pack.id };
   } finally {
     armTtsIdle();
+  }
+}
+
+// The voice host's GPU self-test: loads the first GPT-SoVITS voice on the
+// current provider; with none installed it reports pending.
+async function voiceSelfTest() {
+  const pack = voicePacks().find((p) => VOICE_HOST_ENGINES.has(p.engine));
+  if (!pack) return { ok: true, provider: 'cpu', fallback: null, pending: true };
+  const host = voiceHost();
+  try {
+    const r = await host.load(voicePackPayload(pack));
+    return { ok: r.provider === host.provider() && !r.fallback, provider: r.provider, fallback: r.fallback || null };
+  } catch (e) {
+    return { ok: false, provider: 'cpu', fallback: e.message };
   }
 }
 
@@ -1045,5 +1095,6 @@ module.exports = {
   setTtsPlaying,
   setTtsProvider,
   ttsSelfTest,
+  voiceSelfTest,
   unloadTtsAndWait,
 };

@@ -29,6 +29,15 @@ const ENGINES = [
     note: 'kokoro',
   },
   {
+    id: 'voice',
+    host: 'voice',
+    // Runtime: onnxruntime-node inside the voice host utilityProcess. Only
+    // BERT and VITS take the GPU; the token decoder stays on the CPU.
+    runtime: 'onnxruntime-node',
+    gpu: true,
+    note: 'gpt-sovits',
+  },
+  {
     id: 'asr',
     host: 'audio',
     runtime: 'sherpa-onnx',
