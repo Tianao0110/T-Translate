@@ -969,14 +969,17 @@ const zh = {
       removeConfirmWithBase: "确定卸载这个音色？它用的底座没有别的音色在用，会一起卸载",
       downloadWithBase: "这个音色需要底座一起下载（约 {{size}} MB），要一起下载安装吗？",
       needsBase: "缺少底座",
+      needsApp: "这个语音包要把程序更新到 v{{version}} 或更新的版本才能用，请先更新程序",
       phase: { downloading: "下载中", verifying: "校验中", extracting: "解压中", done: "完成", error: "失败" },
       names: {
         "tts-kokoro-zh-en": "Kokoro（中/英）",
-        "tts-melo-zh-en": "MeloTTS（中英混说）"
+        "tts-melo-zh-en": "MeloTTS（中英混说）",
+        "gsv-gove": "Gove"
       },
       desc: {
         "tts-kokoro-zh-en": "中文 100 个音色，英文 3 个女声",
-        "tts-melo-zh-en": "单一女声，中英夹杂最自然"
+        "tts-melo-zh-en": "单一女声，中英夹杂最自然",
+        "gsv-gove": "GPT-SoVITS 中英男声，作者声明仅供学习交流"
       }
     }
   },

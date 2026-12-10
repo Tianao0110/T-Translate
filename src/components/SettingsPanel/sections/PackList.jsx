@@ -56,6 +56,11 @@ const PackList = ({ bridge, prefix, notify, confirm, onChanged, onPacks, filter,
 
   const handleDownload = useCallback(async (pack) => {
     const packId = pack.id;
+    // A pack made for a newer app: ask for the update instead of downloading.
+    if (pack.needsApp) {
+      notify(t(`${prefix}.needsApp`, { version: pack.needsApp }), 'warning');
+      return;
+    }
     // A voice whose base packs are missing asks once; they download with it.
     const baseMissing = pack.requires?.missing?.length > 0;
     const baseMB = Math.round((pack.requires?.size || 0) / 1024 / 1024);
@@ -69,6 +74,8 @@ const PackList = ({ bridge, prefix, notify, confirm, onChanged, onPacks, filter,
         onChanged?.();
       } else if (result?.errorCode === 'OFFLINE_BLOCKED') {
         notify(t(`${prefix}.offlineBlocked`), 'warning');
+      } else if (result?.errorCode === 'APP_TOO_OLD') {
+        notify(t(`${prefix}.needsApp`, { version: pack.minApp || '' }), 'warning');
       } else {
         notify(result?.error || t(`${prefix}.downloadFailed`), 'error');
       }

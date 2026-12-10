@@ -126,6 +126,13 @@ function withVoiceRequirements(list) {
   });
 }
 
+// A manifest entry may name the oldest app that can use it (`minApp`); on an
+// older app it carries `needsApp`, the version to update to, and the settings
+// page asks for the update instead of downloading.
+function markNeedsApp(list, appVersion) {
+  return (list || []).map((p) => (p.minApp && compareVersions(p.minApp, appVersion) > 0 ? { ...p, needsApp: p.minApp } : p));
+}
+
 module.exports = {
   ASR_BASE_TYPE,
   ASR_DRAFT_TYPE,
@@ -137,4 +144,5 @@ module.exports = {
   manualPackById,
   computePackList,
   withVoiceRequirements,
+  markNeedsApp,
 };

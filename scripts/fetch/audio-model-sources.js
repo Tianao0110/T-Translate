@@ -242,11 +242,46 @@ const GSV_G2PW_PACK = {
 };
 const GSV_BASE_IDS = [GSV_BASE_PACK.id, GSV_G2PW_PACK.id];
 
+// Apps before minApp list voice packs by type alone and would offer this one;
+// they show `model` as its name (newer apps take the name from i18n), so the
+// update hint lives there.
+const GSV_GOVE_DIR = 'gsv/gsv-gove';
+const GSV_GOVE_PACK = {
+  id: 'gsv-gove',
+  type: 'tts-voice',
+  version: '1.0.0',
+  minApp: '0.5.11',
+  model: 'Gove（需要程序 v0.5.11 以上 / needs v0.5.11+）',
+  file: 'gsv-gove.zip',
+  languages: ['zh', 'en'],
+  engine: 'gpt-sovits',
+  base: GSV_BASE_IDS,
+  sampleRate: 32000,
+  files: {
+    enc: 't2s_encoder.onnx',
+    fsdec: 't2s_fsdec.onnx',
+    sdec: 't2s_sdec.onnx',
+    shared: 't2s_shared.bin',
+    vits: 'vits.onnx',
+    ref: 'ref.json',
+    spec: 'ref_spec.f32',
+    sv: 'sv_emb.f32',
+  },
+  voiceGroups: [{ from: 0, to: 0, lang: 'zh', gender: 'm', label: 'Gove' }],
+  featured: [],
+  preferMixed: false,
+  sources: ['t2s_encoder.onnx', 't2s_fsdec.onnx', 't2s_sdec.onnx', 't2s_shared.bin', 'vits.onnx', 'ref.json', 'ref_spec.f32', 'sv_emb.f32']
+    .map((file) => ({ dir: GSV_GOVE_DIR, file })),
+  licenses: ['LICENSE-gove.txt', 'LICENSE-gpt-sovits.txt'],
+  license: 'MIT (OmniDimen/Gove model card); the author states it is for learning and exchange only',
+  upstream: ['https://huggingface.co/OmniDimen/Gove'],
+};
+
 module.exports = {
   UPSTREAM_BASE,
   RELEASE_BASE_URL,
   GSV_BASE_PACK,
   GSV_G2PW_PACK,
   GSV_BASE_IDS,
-  PACKS: [ASR_BASE_PACK, ASR_DRAFT_PACK, ASR_HQ_PACK, TTS_KOKORO_PACK, TTS_MELO_PACK, GSV_BASE_PACK, GSV_G2PW_PACK],
+  PACKS: [ASR_BASE_PACK, ASR_DRAFT_PACK, ASR_HQ_PACK, TTS_KOKORO_PACK, TTS_MELO_PACK, GSV_BASE_PACK, GSV_G2PW_PACK, GSV_GOVE_PACK],
 };

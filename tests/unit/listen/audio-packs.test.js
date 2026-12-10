@@ -3,7 +3,7 @@
 // filtering (audio has no bundled base to keep compatible).
 
 import { describe, it, expect } from 'vitest';
-import { computePackList, withVoiceRequirements, ASR_TYPES, TTS_TYPES, TTS_VOICE_TYPE } from '../../../electron/shared/audio-packs.js';
+import { computePackList, withVoiceRequirements, markNeedsApp, ASR_TYPES, TTS_TYPES, TTS_VOICE_TYPE } from '../../../electron/shared/audio-packs.js';
 
 const manifest = {
   packs: [
@@ -126,5 +126,18 @@ describe('withVoiceRequirements', () => {
     const gove = withVoiceRequirements(both).find((p) => p.id === 'gsv-gove');
     expect(gove.requires.missing).toEqual([]);
     expect(gove.requires.removesWith).toEqual(['gsv-base']);
+  });
+});
+
+describe('markNeedsApp', () => {
+  it('flags only packs made for a newer app, with the version to update to', () => {
+    const list = [
+      { id: 'gsv-gove', minApp: '0.5.11' },
+      { id: 'tts-kokoro-zh-en' },
+      { id: 'future', minApp: '0.6.0' },
+    ];
+    const out = markNeedsApp(list, '0.5.11');
+    expect(out.map((p) => p.needsApp)).toEqual([undefined, undefined, '0.6.0']);
+    expect(markNeedsApp(list, '0.5.10')[0].needsApp).toBe('0.5.11');
   });
 });

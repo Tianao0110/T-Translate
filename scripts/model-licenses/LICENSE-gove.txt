@@ -1,0 +1,17 @@
+Gove voice pack (gsv-gove): source and terms.
+
+Gove, a GPT-SoVITS v2ProPlus voice (Gove.ckpt + Gove.pth and its reference
+clip), converted to ONNX for T-Translate's voice host with
+scripts/build/build-gsv-packs.js; the weights are stored with int8 / fp16
+precision, nothing was retrained.
+
+   Author: OmniDimen
+   https://huggingface.co/OmniDimen/Gove
+   Licence: MIT, as declared by the model card's "License" tag. The model
+   repository ships no licence file and names no copyright holder.
+   The model card's disclaimer (免责声明), quoted as published:
+       该模型仅供学习交流。
+       (This model is for learning and exchange only.)
+
+The GPT-SoVITS model code the voice was trained with and exported from is
+MIT-licensed (LICENSE-gpt-sovits.txt).

@@ -3,10 +3,10 @@
 // tts-models root and to the worker's TTS engine for eviction. Base packs a
 // voice depends on stay out of the list and install / uninstall with it.
 
-const { net } = require('electron');
+const { app, net } = require('electron');
 const { store } = require('../state');
 const { isOfflineMode } = require('../security/privacy-gate');
-const { computePackList, withVoiceRequirements, TTS_TYPES } = require('../shared/audio-packs');
+const { computePackList, withVoiceRequirements, markNeedsApp, TTS_TYPES } = require('../shared/audio-packs');
 const { listInstalledPacks } = require('../listen/asr-models');
 const { packRoots } = require('../packs/pack-roots');
 const engineManager = require('../listen/audio-engine-manager');
@@ -53,14 +53,21 @@ const INSTALLED_STATES = ['installed', 'orphaned'];
 // The settings page's list: voices only, each with what it still needs.
 async function listPacks(options) {
   const r = await manager.listPacks(options);
-  return { ...r, packs: withVoiceRequirements(r.packs) };
+  return { ...r, packs: markNeedsApp(withVoiceRequirements(r.packs), app.getVersion()) };
 }
 
 // A voice brings its missing base packs first; one progress stream covers
-// them all, weighted by size, under the voice's id.
+// them all, weighted by size, under the voice's id. A pack this app is too
+// old for is refused before anything downloads.
 async function downloadPack(packId, onProgress = () => {}) {
   const { packs } = await manager.listPacks();
-  const voice = withVoiceRequirements(packs).find((p) => p.id === packId);
+  const voice = markNeedsApp(withVoiceRequirements(packs), app.getVersion()).find((p) => p.id === packId);
+  if (voice?.needsApp) {
+    const err = new Error(`needs app ${voice.needsApp}`);
+    err.code = 'APP_TOO_OLD';
+    err.needsApp = voice.needsApp;
+    throw err;
+  }
   if (!voice?.requires) return manager.downloadPack(packId, onProgress);
   const steps = [...voice.requires.missing, ...(INSTALLED_STATES.includes(voice.status) ? [] : [packId])];
   const sizeOf = (id) => packs.find((p) => p.id === id)?.size || 1;

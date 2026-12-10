@@ -969,14 +969,17 @@ const en = {
       removeConfirmWithBase: "Uninstall this voice? No other voice uses its base, so the base goes too",
       downloadWithBase: "This voice needs its base as well (about {{size}} MB). Download and install both?",
       needsBase: "Base missing",
+      needsApp: "This voice pack needs T-Translate v{{version}} or later. Update the app first.",
       phase: { downloading: "Downloading", verifying: "Verifying", extracting: "Extracting", done: "Done", error: "Failed" },
       names: {
         "tts-kokoro-zh-en": "Kokoro (zh/en)",
-        "tts-melo-zh-en": "MeloTTS (mixed zh/en)"
+        "tts-melo-zh-en": "MeloTTS (mixed zh/en)",
+        "gsv-gove": "Gove"
       },
       desc: {
         "tts-kokoro-zh-en": "100 Chinese voices, 3 English female voices",
-        "tts-melo-zh-en": "One female voice, best for mixed zh/en"
+        "tts-melo-zh-en": "One female voice, best for mixed zh/en",
+        "gsv-gove": "GPT-SoVITS male voice for zh/en; its author says it is for learning only"
       }
     }
   },
