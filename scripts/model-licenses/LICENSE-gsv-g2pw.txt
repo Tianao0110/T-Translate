@@ -1,0 +1,7 @@
+GPT-SoVITS g2pW pack (gsv-g2pw): third-party component and its licence.
+
+g2pW polyphone disambiguation model (g2pw.onnx: the G2PWModel_1.1 ONNX file
+GPT-SoVITS distributes, stored with fp16 weights)
+   Yi-Chang Chen, Yu-Chuan Chang, Yen-Cheng Chang, Yi-Ren Yeh
+   https://github.com/GitYCC/g2pW (INTERSPEECH 2022)
+   Licence: Apache-2.0 (LICENSE-apache-2.0.txt)

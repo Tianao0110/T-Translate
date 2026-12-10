@@ -346,7 +346,7 @@ See "Related settings" in chapter 2.
 The model that ships with the app; you download the files yourself and put them into the models folder, see chapter 5.
 
 - Model: which one to use. The general model translates and runs AI actions; the translation-only model only translates, and AI actions automatically move to another AI source while it is selected. Right under the choice is that model's file: installed / not installed / file mismatch, with official and mirror download links. After placing a file, click "Rescan", or "Open folder" to look.
-- Local engines: one "Use the GPU" switch. When on, local OCR, neural voices, the local model, the built-in vision model, PDF layout analysis and the high-accuracy listen tier run on the GPU; each engine self-tests first and stays on the CPU if it cannot, no restart needed. The standard listen tier always stays on the CPU. Below it, one row per engine: whether it runs on the GPU or the CPU right now, whether it is running ("Working" with a blinking dot while it is busy), its self-test result and speed.
+- Local engines: one "Use the GPU" switch. When on, local OCR, neural voices, the local model, the built-in vision model, PDF layout analysis and the high-accuracy listen tier run on the GPU; each engine self-tests first and stays on the CPU if it cannot, no restart needed. The standard listen tier always stays on the CPU. Below it, one row per kind of engine (neural voices include GPT-SoVITS voices; listen recognition covers both tiers and shows the one in use): whether it runs on the GPU or the CPU right now, whether it is running ("Working" with a blinking dot while it is busy), its self-test result and speed.
 - Custom models (developer): when on, other GGUF files in the folder become selectable and can be probed, with a trial report. These are unverified; judge the results yourself.
 
 ### 4.8 OCR
@@ -374,8 +374,8 @@ The model that ships with the app; you download the files yourself and put them 
 - Now speaking: what is actually in use, with a preview. If the chosen engine cannot speak, system voices take over automatically.
 - Voices: neural voices are chosen per language (Chinese, English) through a picker with search and preview; system voices can be fixed to one, or chosen automatically by text language.
 - External speech service: address, key, model and voice, then "Test and listen". Not available in offline mode.
-- Rate, pitch and volume sliders. Pitch only affects system voices.
-- Voice packs: listed at the bottom of the read-aloud settings, where you download and uninstall them.
+- Rate, pitch and volume sliders. Pitch only affects system voices. When the chosen voices cannot change speed (such as Gove), the rate slider is hidden.
+- Voice packs: listed at the bottom of the read-aloud settings, where you download and uninstall them. GPT-SoVITS voices such as Gove need a shared base: the first download asks once and installs the base with the voice, and uninstalling the last voice that uses it removes the base too. Installs and removals take effect right away, no restart.
 
 ### 4.11 Appearance
 
@@ -469,7 +469,7 @@ Click "Download" on the settings pages. Downloads are blocked in offline mode.
 - **OCR language packs** (Settings → OCR): Korean, Cyrillic, Devanagari, Arabic, Tamil, Telugu, Kannada; one pack covers every language written in that script. Plus the high-accuracy model, about 95 MB.
 - **Layout model** (Settings → Documents): about 112 MB, used for PDFs only while GPU acceleration is on.
 - **Listen recognition models** (Settings → Audio → Listen): the base recognition model, about 153 MB, required; the draft engine, about 168 MB, optional.
-- **Neural voice packs** (Settings → Audio → Speak → Voice packs): Kokoro (103 Chinese and English voices) and MeloTTS (one female voice that reads mixed Chinese and English most naturally).
+- **Neural voice packs** (Settings → Audio → Speak → Voice packs): Kokoro (103 Chinese and English voices), MeloTTS (one female voice that reads mixed Chinese and English most naturally) and Gove (a GPT-SoVITS male voice for Chinese and English, about 250 MB; about 880 MB with the base on the first download).
 
 If a download fails inside the app, fetch the archive from the release page by hand:
 

@@ -67,7 +67,9 @@ function limitPeak(audio) {
   return out;
 }
 
-// paths: { bert, enc, fsdec, sdec, vits, ref, spec, sv }; provider 'cpu' | 'webgpu'.
+// paths: { bert, enc, fsdec, sdec, vits, ref, spec, sv, refBert? } (refBert:
+// the reference text's BERT features, absent for an English reference);
+// provider 'cpu' | 'webgpu'.
 function createVoice({ ort, frontend, paths, provider = 'cpu', log = () => {} }) {
   const i64 = (arr, dims) => new ort.Tensor('int64', BigInt64Array.from(arr, (v) => BigInt(v)), dims);
   // logSeverityLevel 3: errors only, not WebGPU's per-load node-placement notice.
@@ -79,6 +81,7 @@ function createVoice({ ort, frontend, paths, provider = 'cpu', log = () => {} })
   let ref = null;
   let spec = null;
   let sv = null;
+  let refBert = null; // Float32Array [1024 * refN] or null
   let bert = null;
   let enc = null;
   let fsdec = null;
@@ -131,7 +134,10 @@ function createVoice({ ort, frontend, paths, provider = 'cpu', log = () => {} })
     const refN = ref.refPhones.length;
     const N = refN + n;
     const allBert = new Float32Array(BERT_DIM * N);
-    for (let d = 0; d < BERT_DIM; d++) allBert.set(textBert.subarray(d * n, d * n + n), d * N + refN);
+    for (let d = 0; d < BERT_DIM; d++) {
+      if (refBert) allBert.set(refBert.subarray(d * refN, d * refN + refN), d * N);
+      allBert.set(textBert.subarray(d * n, d * n + n), d * N + refN);
+    }
     const x = await enc.run({
       phoneme_ids: i64([...ref.refPhones, ...phones], [1, N]),
       bert: new ort.Tensor('float32', allBert, [1, BERT_DIM, N]),
@@ -186,6 +192,8 @@ function createVoice({ ort, frontend, paths, provider = 'cpu', log = () => {} })
     ref = JSON.parse(fs.readFileSync(paths.ref, 'utf8'));
     spec = new ort.Tensor('float32', readF32(paths.spec), ref.specShape);
     sv = new ort.Tensor('float32', readF32(paths.sv), ref.svEmbShape);
+    refBert = paths.refBert ? readF32(paths.refBert) : null;
+    if (refBert && refBert.length !== BERT_DIM * ref.refPhones.length) throw new Error('ref_bert.f32 does not match the reference phones');
     enc = await ort.InferenceSession.create(paths.enc, cpuDecoder);
     fsdec = await ort.InferenceSession.create(paths.fsdec, cpuDecoder);
     sdec = await ort.InferenceSession.create(paths.sdec, cpuDecoder);

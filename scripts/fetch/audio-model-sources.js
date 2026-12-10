@@ -205,8 +205,48 @@ const TTS_MELO_PACK = {
   upstream: [`${TTS_UPSTREAM_BASE}/${MELO_DIR}.tar.bz2`],
 };
 
+// GPT-SoVITS voices, read by the voice host (electron/services/voice-host).
+// Not upstream downloads: scripts/build/build-gsv-packs.js builds these
+// folders from a GPT-SoVITS install into <src>/gsv/<id>. The models every
+// voice shares are split in two packs so each zip stays under the 400 MB
+// release limit; a voice names both in `base` and installs them with it.
+const GSV_UPSTREAM = 'https://github.com/RVC-Boss/GPT-SoVITS';
+const GSV_BASE_PACK = {
+  id: 'gsv-base',
+  type: 'tts-base',
+  version: '1.0.0',
+  model: 'GPT-SoVITS base',
+  file: 'gsv-base.zip',
+  engine: 'gpt-sovits',
+  files: { bert: 'bert.onnx', frontend: 'frontend' },
+  sources: [
+    { dir: 'gsv/gsv-base', file: 'bert.onnx' },
+    { dir: 'gsv/gsv-base', tree: 'frontend' },
+  ],
+  licenses: ['LICENSE-gsv-base.txt', 'LICENSE-apache-2.0.txt', 'LICENSE-gpt-sovits.txt'],
+  license: 'Apache-2.0 (chinese-roberta-wwm-ext-large, HFL); text frontend tables under MIT / Apache-2.0 / BSD, see LICENSE-gsv-base.txt',
+  upstream: ['https://huggingface.co/hfl/chinese-roberta-wwm-ext-large', GSV_UPSTREAM],
+};
+const GSV_G2PW_PACK = {
+  id: 'gsv-g2pw',
+  type: 'tts-base',
+  version: '1.0.0',
+  model: 'GPT-SoVITS g2pW',
+  file: 'gsv-g2pw.zip',
+  engine: 'gpt-sovits',
+  files: { g2pw: 'g2pw.onnx' },
+  sources: [{ dir: 'gsv/gsv-g2pw', file: 'g2pw.onnx' }],
+  licenses: ['LICENSE-gsv-g2pw.txt', 'LICENSE-apache-2.0.txt'],
+  license: 'Apache-2.0 (g2pW, Yi-Chang Chen et al.)',
+  upstream: ['https://github.com/GitYCC/g2pW', 'https://www.modelscope.cn/models/kamiorinn/g2pw/resolve/master/G2PWModel_1.1.zip'],
+};
+const GSV_BASE_IDS = [GSV_BASE_PACK.id, GSV_G2PW_PACK.id];
+
 module.exports = {
   UPSTREAM_BASE,
   RELEASE_BASE_URL,
-  PACKS: [ASR_BASE_PACK, ASR_DRAFT_PACK, ASR_HQ_PACK, TTS_KOKORO_PACK, TTS_MELO_PACK],
+  GSV_BASE_PACK,
+  GSV_G2PW_PACK,
+  GSV_BASE_IDS,
+  PACKS: [ASR_BASE_PACK, ASR_DRAFT_PACK, ASR_HQ_PACK, TTS_KOKORO_PACK, TTS_MELO_PACK, GSV_BASE_PACK, GSV_G2PW_PACK],
 };

@@ -41,6 +41,7 @@ electron/tengine/
   host-manager.js      主进程侧宿主框架：fork / ready / 请求配对与超时 / 流式事件 / 退出→拒绝在途→重生+退避 / 闲置卸载 / 后端切换+自检 / health
   engines/ocr.js       OCR 适配器：持有 OCR 宿主，provider / health / status
   engines/audio.js     音频适配器：进程生命周期、模型载入计时、退出分类、provider 与 stderr 回退标记、朗读自检
+  engines/voice.js     语音宿主适配器：GPT-SoVITS 音色的载入（兼显卡自检）、按句流回的合成、取消、闲置 3 分钟退出、停下并等退出（换包 / 卸包前）
   runtime/
     llama-abi.js       钉版本的结构体与函数原型——年度换版唯一要核对的文件，配 golden 测试
     llama-binding.js   koffi 装载：DLL 目录、依赖顺序、后端目录、设备枚举
@@ -61,6 +62,7 @@ src/stack/ocr/tengine-vision.js            OCR 引擎「内置视觉模型」：
 src/stack/ocr/vision-routing.js            选中内置视觉模型时的分配规则（2026-09-14 用户定）：先跑 PP-OCR，按其行框与置信度判 unreadable / large / dense / low-confidence / table / columns / mixed-sizes 才升级到视觉模型；结果带 routed 枚举，阈值在 ROUTING
 electron/services/ocr-host/ocr-host.js     已有：OCR utilityProcess（v0.4.9）
 electron/services/audio-engine/audio-worker.js  已有：音频 utilityProcess（v0.4.0）
+electron/services/voice-host/voice-host.js     GPT-SoVITS 音色的 utilityProcess：onnxruntime-node，自回归解码在 CPU，BERT / VITS 跟显卡开关（design/listen.md §12）
 electron/tengine/runtime/llama-manifest.json  官方 zip 与取用 DLL 的 SHA256 清单（DLL 本身不进 git）
 resources/llama/                           取包脚本抽出的 DLL，gitignore，打包时作 extraResources 进 resources/llama
 scripts/fetch/fetch-llama-runtime.js             按清单下载官方 zip、校验、抽出 DLL（打包前跑）；--pin bNNNN 年度换版重写清单

@@ -131,3 +131,18 @@ T-Caption 浏览器插件把字幕文本送来翻译、把音频送来识别；�
 - **没人读也没人送，30 秒自动关**：service worker 随时会被浏览器停掉，留下的会话（尤其 `system` 模式还在抓系统声音）不能一直开着。
 - **默认关**：`settings.companion.enabled` 不是 true 就不监听端口。
 - **会话结束时还在翻的句子**：翻译器给在途翻译最多 3 s 落定（§9）；管理器在这段时间里把 id 不超过该会话最后一句的译文仍送回退役的 sink（5 s 宽限，id 全局递增所以不会错投给下一个会话）；会话包装在 `stopped` 之后等这些 `pending` 过的 id 都 `done`（上限 3.5 s）才发 `closed`。插件在 `closed` 之前收到的就是全部；仍缺译文的句子用 `/v1/translate` 补。
+
+## 12. GPT-SoVITS 音色（electron/services/voice-host/）
+
+GPT-SoVITS v2Pro / v2ProPlus 音色不开 GPT-SoVITS 的服务、不开端口、不依赖 Python：模型导成 ONNX，文字前端用 JS 重写，整条链路在本机一个 utilityProcess 里跑。包怎么做的见 tooling.md §2。
+
+- **单独一个宿主进程**（`voice-host.js`，适配器 `electron/tengine/engines/voice.js`）：载入后常驻约 2 GB，闲置 3 分钟整个进程退出；崩溃不连累听译。主进程在 `audio-engine-manager.js` 按包的 `engine` 分流，回给窗口的 TTS_CHUNK 格式与音频 worker 一样，窗口、播放、静音闸门都不分家。载入、换音色、合成排进同一个队列，换音色不会把正在念的句子拆掉。
+- **自回归解码器固定 CPU 4 线程**：每个 token 调一次图，KV 缓存每层一个张量（GPT-SoVITS 自带导出把 24 层叠成一块，每步整块重写，慢 3 倍）。放显卡反而慢：每步 48 个 KV 张量在显存和内存间来回搬。BERT 和 VITS 跟随显卡开关走 WebGPU，失败本宿主退回 CPU 不再试；WebGPU 比 DirectML 快（长句 BERT 1140 → 285 ms、VITS 1777 → 940 ms）。Electron 子进程里每 token 比纯 Node 慢约 13%（30 对 26.5 ms，推测是内存笼下输出张量多拷一次）。实测（RTX 4090 笔记本）：显卡实时率 0.93–0.99、首句 1.6–1.9 s、载入约 6 s；纯 CPU 实时率 1.2。
+- **采样在 JS**（`synth.js`）：top_k 15、重复惩罚 1.35、温度 1、前 11 步不许结束、指数竞赛抽样。句与句之间补 0.3 s 静音；只有单块超出 ±1 时才整体缩小。
+- **文字前端**（`gsv/frontend/`）：jieba、pypinyin、g2pW、变调、OpenCC、英文正规化与 g2p_en、分语言，都照 GPT-SoVITS 的 Python 逐项移植，表从底座包读（`data-dir.js`，进程内只设一次）。照抄版对 1381 句与 Python 逐音素一致 99.7%，剩下 4 句是 fastText 语言判错（Python 删掉一个逗号或冒号），不带 125 MB 的 fastText，用规则判。OpenCC 用官方词典的文本导出（1444 + 20000 句与 Python 全对），不是近似表。
+- **改掉的原版错读**（与 GPT-SoVITS 输出有意不同）：中文——单位只认数字后（原版对整句替换：「20mm」→「二十米米」、「status」→「秒秒」）、千分位当整数读、带分隔符 / 金额 / 小数不按年份读、温度单位保留、时间范围第二个时间按自己的分钟、全角「％」、上标负号、非 ASCII 数字不再崩、中文句里「数字 + 单位」留在中文段（原版会切成英文读「five meters」）；英文——冒号分号读成停顿、弯撇号、负数不吃空格、「1,2,3」当列举、「(5$」不再崩、只在确定时加上下午、「1990s」读年代、版本号、°C / °F / °。
+- **包**：底座拆成 `gsv-base`（BERT + 前端表）和 `gsv-g2pw` 两包（单文件不超过 400 MB），音色 pack.json 的 `base` 写两个 id，`tts-models.js` 把两包的文件合起来交给宿主。设置页不单列底座：`withVoiceRequirements`（`electron/shared/audio-packs.js`）给音色算出还缺什么、卸载时谁跟着走；下载音色先问一次，底座和音色排成一条进度；卸载最后一个用它的音色时底座一起卸。换包、卸包前先停语音宿主等它退出，再动文件。
+- **语速**：导出的 VITS 没有语速输入，音色带 `speed: false`，选中的音色都不支持时设置页隐藏语速滑块。
+- **参考音频**：语义 token、频谱、声纹向量和参考文本的音素在导入时一次算好；中文参考文本的 BERT 特征另存 `ref_bert.f32`，英文参考的全零不存。
+- **引擎可用性**：朗读管理器（`src/tts/index.js`）每次开口、每次取音色前看选中的引擎现在能不能用，能用就用、不能用就用系统语音，所以装卸语音包不用重启。
+- 设置页本地引擎卡片里它并进「神经语音朗读」一行（registry 的 `shownAs`），显卡自检载入第一个 GPT-SoVITS 音色，没装时待定。

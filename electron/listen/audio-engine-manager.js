@@ -928,8 +928,9 @@ function ttsPackPayload(pack) {
 // What the voice host needs: the base pack's shared models and the voice's own files.
 function voicePackPayload(pack) {
   const { bert, g2pw, frontend } = pack.base.paths;
-  const { enc, fsdec, sdec, vits, ref, spec, sv } = pack.paths;
-  return { id: pack.id, base: { ids: pack.base.ids, bert, g2pw, frontend }, voice: { enc, fsdec, sdec, vits, ref, spec, sv } };
+  const { enc, fsdec, sdec, vits, ref, spec, sv, refBert } = pack.paths;
+  const voice = { enc, fsdec, sdec, vits, ref, spec, sv, ...(refBert ? { refBert } : {}) };
+  return { id: pack.id, base: { ids: pack.base.ids, bert, g2pw, frontend }, voice };
 }
 
 // Same TTS_CHUNK stream as the worker path; resolves once the request is handed over.

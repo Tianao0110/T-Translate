@@ -187,6 +187,7 @@ async function buildPack(pack, srcRoot) {
     ...(pack.featured ? { featured: pack.featured } : {}),
     ...(pack.preferMixed !== undefined ? { preferMixed: pack.preferMixed } : {}),
     ...(pack.speedScale !== undefined ? { speedScale: pack.speedScale } : {}),
+    ...(pack.base ? { base: pack.base } : {}),
     ...(pack.manual ? { manual: pack.manual } : {}),
     license: pack.license,
     upstream: pack.upstream,
