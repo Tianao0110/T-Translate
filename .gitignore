@@ -3,7 +3,7 @@ node_modules/
 
 # 构建输出
 dist/
-build/
+/build/
 out/
 release*/
 *.asar
