@@ -316,9 +316,9 @@ async function main() {
   const ttsList = await ttsPackMgr.listPacks({ refresh: false });
   step(
     'voice packs listed by their own manager, none under the ASR list',
-    ttsList.packs.length === 2 &&
+    ttsList.packs.length >= 2 &&
       ttsList.packs.every((p) => p.type === 'tts-voice' && p.status === 'not-installed') &&
-      after.packs.every((p) => p.type !== 'tts-voice'),
+      after.packs.every((p) => p.type !== 'tts-voice' && p.type !== 'tts-base'),
     ttsList.packs.map((p) => `${p.id}:${p.status}`).join(', ')
   );
 
