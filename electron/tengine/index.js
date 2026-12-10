@@ -108,6 +108,15 @@ function get() {
       onEvent: (evt) => tengine.emit(evt),
     }),
   );
+  const { createVoiceEngine } = require('./engines/voice');
+  tengine.register(
+    createVoiceEngine({
+      fork,
+      logger: createLogger('Voice-Host'),
+      workerPath: path.join(__dirname, '../services/voice-host/voice-host.js'),
+      onEvent: (evt) => tengine.emit({ engine: 'voice', ...evt }),
+    }),
+  );
   const { createLlmEngine } = require('./engines/llm');
   const { resources } = require('../shared/paths');
   tengine.register(
