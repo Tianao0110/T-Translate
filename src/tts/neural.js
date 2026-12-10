@@ -106,7 +106,8 @@ export class NeuralTTSEngine extends BaseTTSEngine {
     if (!clean) return;
 
     this._cancelActive();
-    const voices = this._voices || (await this.getVoices());
+    // Fresh list every utterance: long-lived windows outlive pack installs and removals.
+    const voices = await this.getVoices();
     if (!voices.length) throw new Error('NO_VOICES');
     // voiceId is the system-voice choice; neural voices are chosen per language.
     const voice = pickVoice(voices, {

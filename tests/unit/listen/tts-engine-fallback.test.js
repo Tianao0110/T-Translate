@@ -168,6 +168,24 @@ describe('neural engine playback control', () => {
     ttsManager.stop();
     await speaking;
   });
+
+  it('picks from the current voice list on every utterance (packs change while a window stays open)', async () => {
+    const bridge = neuralBridge([zhVoiceFull]);
+    const engine = new NeuralTTSEngine({});
+    const first = engine.speak('你好', { lang: 'zh' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(bridge.ttsGenerate.mock.calls[0][0].packId).toBe('tts-kokoro-zh-en');
+    engine.stop();
+    await first;
+
+    const gove = { id: 'gsv-gove:0', packId: 'gsv-gove', sid: 0, lang: 'zh', gender: 'm', n: 1, featured: false, preferMixed: false, languages: ['zh', 'en'], engine: 'gpt-sovits' };
+    bridge.ttsVoices.mockResolvedValue([gove]);
+    const second = engine.speak('你好', { lang: 'zh' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(bridge.ttsGenerate.mock.calls[1][0].packId).toBe('gsv-gove');
+    engine.stop();
+    await second;
+  });
 });
 
 describe('external endpoint engine', () => {
