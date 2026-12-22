@@ -8,7 +8,7 @@ import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 const { findComponents, minAreaRect } = require('../../../electron/services/ocr-host/ppocr/cv.js');
 const { normalizeCHW } = require('../../../electron/services/ocr-host/ppocr/tensor.js');
-const { parseDict, decode } = require('../../../electron/services/ocr-host/ppocr/rec.js');
+const { parseDict, decode, decodeTopTwo } = require('../../../electron/services/ocr-host/ppocr/rec.js');
 const image = require('../../../electron/services/ocr-host/ppocr/image.js');
 const { detInputSize, DET_MAX_SIDE } = require('../../../electron/services/ocr-host/ppocr/det.js');
 
@@ -70,7 +70,7 @@ describe('ppocr rec', () => {
     expect(parseDict('a\r\nb\n')).toEqual(['a', 'b', ' ']);
   });
 
-  it('decode drops blanks and repeats, keeps the runner-up per step', () => {
+  describe('decode', () => {
     const dict = ['a', 'b', ' '];
     const steps = [
       [0.1, 0.8, 0.1, 0], // a
@@ -78,14 +78,25 @@ describe('ppocr rec', () => {
       [0.9, 0.05, 0.05, 0], // blank
       [0.1, 0.7, 0.2, 0], // a again after a blank: kept
       [0.2, 0.1, 0.7, 0], // b
+      [0.2, 0.1, 0.3, 0.4], // the space class, below one half
     ];
-    const out = decode({ data: Float32Array.from(steps.flat()), dims: [1, 5, 4] }, dict);
-    expect(out.map((c) => c[0].t)).toEqual(['a', 'a', 'b']);
-    // Ties between the two 0.1 classes go to the earlier one (blank ->
-    // the space class), as upstream.
-    expect(out[0][1].t).toBe(' ');
-    expect(out[2][1].t).toBe(' ');
-    expect(out[2][1].mean).toBeCloseTo(0.2);
+    const output = { data: Float32Array.from(steps.flat()), dims: [1, 6, 4] };
+
+    it('drops blanks and repeats', () => {
+      const out = decode(output, dict);
+      expect(out.map((c) => c[0].t)).toEqual(['a', 'a', 'b', ' ']);
+      expect(out[3][0].mean).toBeCloseTo(0.4);
+    });
+
+    it('decodeTopTwo reads the same and keeps the runner-up per step', () => {
+      const out = decodeTopTwo(output, dict);
+      expect(out.map((c) => c[0])).toEqual(decode(output, dict).map((c) => c[0]));
+      // Ties between the two 0.1 classes go to the earlier one (blank ->
+      // the space class), as upstream.
+      expect(out[0][1].t).toBe(' ');
+      expect(out[2][1].t).toBe(' ');
+      expect(out[2][1].mean).toBeCloseTo(0.2);
+    });
   });
 });
 

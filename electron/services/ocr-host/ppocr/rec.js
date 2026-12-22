@@ -1,6 +1,5 @@
 // CRNN/SVTR text recognition: each detected crop is laid horizontal,
-// resized to the model height, normalised and CTC-decoded. The runner-up
-// class per step is kept for the v3/v4 space heuristic.
+// resized to the model height, normalised and CTC-decoded.
 const { normalizeCHW } = require('./tensor');
 const { resizeImg, rotateImg } = require('./image');
 
@@ -8,6 +7,7 @@ const REC_MEAN = [0.5, 0.5, 0.5];
 const REC_STD = [0.5, 0.5, 0.5];
 const PROB_THRESHOLD = 0.00001;
 const LINE_MIN_MEAN = 0.5;
+const MAJORITY = 0.5;
 
 // One entry per line; a trailing newline stands for the space class, and
 // a dictionary without one gets it appended.
@@ -23,9 +23,37 @@ function charAt(dict, i) {
   return dict.at(i - 1) ?? '';
 }
 
-// Greedy CTC: per step keep the best two classes (ties go to the later
-// class, as upstream), drop blanks and repeats of the previous step's top.
+// Greedy CTC: the best class per step (ties go to the later class), blanks
+// and repeats of the previous step's top dropped. Classes of a step add up
+// to 1, so one above MAJORITY ends the scan.
 function decode(output, dict) {
+  const { data, dims } = output;
+  const steps = dims[1];
+  const classes = dims[2];
+  const chars = [];
+  let prevTop = -1;
+  for (let s = 0; s < steps; s++) {
+    const base = s * classes;
+    let best = -1;
+    let bestV = PROB_THRESHOLD;
+    for (let j = 0; j < classes; j++) {
+      const v = data[base + j];
+      if (v < bestV) continue;
+      best = j;
+      bestV = v;
+      if (v > MAJORITY) break;
+    }
+    if (best === -1) continue;
+    const repeat = s > 0 && prevTop === best;
+    prevTop = best;
+    if (best === 0 || repeat) continue;
+    chars.push([{ t: charAt(dict, best), mean: bestV }]);
+  }
+  return chars;
+}
+
+// decode() plus the runner-up of each step, for the v3/v4 space heuristic.
+function decodeTopTwo(output, dict) {
   const { data, dims } = output;
   const steps = dims[1];
   const classes = dims[2];
@@ -72,7 +100,7 @@ function createRec({ ort, session, dict, spaceHeuristic = false, imgh = 48 }) {
     const resized = resizeImg(img, w, imgh, undefined, false);
     const input = new ort.Tensor('float32', normalizeCHW(resized, REC_MEAN, REC_STD), [1, 3, imgh, w]);
     const out = await session.run({ [session.inputNames[0]]: input });
-    return decode(out[session.outputNames[0]], chars);
+    return (spaceHeuristic ? decodeTopTwo : decode)(out[session.outputNames[0]], chars);
   }
 
   async function rec(boxes) {
@@ -96,4 +124,4 @@ function createRec({ ort, session, dict, spaceHeuristic = false, imgh = 48 }) {
   return { rec };
 }
 
-module.exports = { createRec, parseDict, decode };
+module.exports = { createRec, parseDict, decode, decodeTopTwo };
