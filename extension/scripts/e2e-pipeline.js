@@ -1,6 +1,5 @@
-// End to end for the media pipeline in a real browser: the real companion
-// server and listen engine in a sandbox Electron, the built extension in a
-// headless Chrome / Edge with a throwaway profile. An extension page records
+// End to end for the media pipeline in a real browser (shell in
+// lib/e2e-shell.js). An extension page records
 // synthesized speech from an <audio> element into WebM/Opus (MediaRecorder);
 // the bytes get unknown-size Segment / Clusters and cluster times +100 s (an
 // MSE stream mid-video), then go through MEDIA_OPEN / PUSH / CLOSE in random
@@ -15,12 +14,10 @@
 
 const path = require('path');
 const fs = require('fs');
-const { pathToFileURL } = require('url');
 const { execFileSync } = require('child_process');
-const { REPO, arg, sleep, checklist, sandbox, fakeStore, run } = require('../../scripts/lib/electron-smoke');
-const { fakeWindow } = require('../../scripts/lib/listen-sandbox');
-const { synthesizeWav, linkPacks } = require('./lib/speech');
-const { findBrowser, launchBrowser, loadExtension } = require('./lib/browser');
+const { arg, sleep, checklist, run } = require('../../scripts/lib/electron-smoke');
+const { synthesizeWav } = require('./lib/speech');
+const { startShell } = require('./lib/e2e-shell');
 
 const { step, summary } = checklist();
 const OFFSET_MS = 100000;
@@ -150,61 +147,13 @@ const PUSH = `async ({ b64, key, maxCut }) => {
 }`;
 
 async function main() {
-  const packsDir = arg('--packs');
-  const exe = findBrowser(arg('--browser'));
-  if (!packsDir || !fs.existsSync(packsDir) || !exe) {
-    console.error('usage: --packs <dir with asr-base-sense-voice/ etc.> [--browser <chrome.exe | msedge.exe>]');
-    return 2;
-  }
-  const box = sandbox('tt-caption-pipeline');
-  linkPacks(packsDir, path.join(process.env.TT_MODELS_ROOT, 'asr-models'));
+  const shell = await startShell({ name: 'tt-caption-pipeline', step, version: 'e2e-s2', shotPrefix: 't-caption-s2' });
+  if (!shell) return 2;
+  const { box, evaluate, opt: page } = shell;
   const wav = synthesizeWav(path.join(box.dir, 'speech.wav'));
-  console.log(`sandbox: ${box.dir}\nbrowser: ${exe}\n`);
-
-  const engineManager = require('../../electron/listen/audio-engine-manager');
-  const { initCompanion } = require('../../electron/companion');
-  const store = fakeStore({ 'settings.companion.enabled': true });
-  engineManager.init({ store, getWindow: () => fakeWindow({}) });
-  const translateStream = async (text, _o, onChunk) => {
-    onChunk(`[译] ${text}`);
-    return { success: true, text: `[译] ${text}` };
-  };
-  engineManager.configureTranslation({ translateStream });
-  const logger = { info: () => {}, warn: (m) => console.log('  [warn]', m), error: (m) => console.log('  [error]', m), debug: () => {} };
-  const companion = initCompanion({ store, engineManager, translateStream, logger, version: 'e2e-s2', getPrivacyMode: () => 'standard' });
-  await companion.ready();
-  step('companion channel up', companion.status().running === true, `port ${companion.status().port}`);
-
-  const { build } = await import(pathToFileURL(path.join(REPO, 'extension/scripts/build.mjs')).href);
-  const { outDir } = await build({ outDir: path.join(box.dir, 'dist'), logLevel: 'silent' });
-
-  const browser = await launchBrowser({ exe, profile: path.join(box.dir, 'profile') });
-  const { cdp, attach, evaluate, open } = browser;
-  console.log(`browser pid ${browser.child.pid}`);
-  const problems = [];
-  const warnings = [];
-  cdp.listen((m) => {
-    if (m.method === 'Runtime.exceptionThrown') problems.push(`exception: ${m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text}`);
-    if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) {
-      const text = m.params.args.map((a) => a.value ?? a.description).join(' ');
-      (m.params.type === 'error' ? problems : warnings).push(text);
-    }
-  });
 
   try {
-    const { id, sw } = await loadExtension(browser, outDir);
-    await attach(sw.targetId);
-    step('extension loaded', true, id);
-    const { sessionId: page } = await open(`chrome-extension://${id}/options.html`);
-    await sleep(500);
-
-    companion.openPairing();
-    const paired = await evaluate(page, `chrome.runtime.sendMessage({ type: 'companion/pair' })`);
-    step('paired through the extension', paired?.ok && paired.result.status === 'ready', paired?.result?.status || JSON.stringify(paired?.error));
-    const { targetInfos } = await cdp.send('Target.getTargets');
-    const off = targetInfos.find((t) => t.url === `chrome-extension://${id}/offscreen.html`);
-    if (off) await attach(off.targetId);
-    step('offscreen document up', !!off);
+    step('offscreen document up', !!shell.offscreen);
 
     const format = FFMPEG ? 'mp4' : 'webm';
     let media;
@@ -261,10 +210,12 @@ async function main() {
     step('close → one closed/closed on MEDIA_EVENT, all with the key', closedEvents.length === 1 && closedEvents[0].event.reason === 'closed' && evs.every((e) => e.key === KEY), JSON.stringify(closedEvents.map((e) => e.event)));
     const stats = closed?.result;
     step(`MEDIA_CLOSE replies with the stream stats (${format})`, closed?.ok && stats.container === format && stats.blocks > 0 && stats.feeder?.fedS > 0, JSON.stringify(stats));
+    const problems = shell.extProblems;
+    const warnings = shell.extConsole.map((x) => x.text);
     step('no exceptions or console errors in extension contexts', problems.length === 0, problems.join(' || '));
 
     const numbers = {
-      browser: path.basename(exe),
+      browser: path.basename(shell.browser.child.spawnfile),
       format,
       mediaKB: +(media.length / 1024).toFixed(1),
       audioS: +audioS.toFixed(2),
@@ -287,11 +238,7 @@ async function main() {
     console.log(`\n  numbers: ${JSON.stringify(numbers)}`);
     if (warnings.length) console.log(`  warnings: ${warnings.join(' || ')}`);
   } finally {
-    const how = await browser.close();
-    step('browser closed', true, how);
-    await companion.stop();
-    await engineManager.stopSessionAndWait?.('e2e-s2');
-    console.log(`  sandbox left for the recycle bin: ${box.dir}`);
+    await shell.close();
   }
   return summary();
 }

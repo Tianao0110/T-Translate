@@ -829,10 +829,5 @@ export function createOrchestrator({
       for (const r of byTab.values()) if (r.needsOrigin && (!origin || r.needsOrigin === origin)) r.needsOrigin = null;
       schedule();
     },
-    // Forgets a parked video so it is tried again.
-    unpark(mediaKey) {
-      noSpeech.delete(mediaKey);
-      schedule();
-    },
   };
 }

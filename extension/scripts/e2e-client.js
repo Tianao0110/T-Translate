@@ -11,9 +11,10 @@
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
-const { REPO, arg, has, sleep, waitFor, checklist, sandbox, fakeStore, run } = require('../../scripts/lib/electron-smoke');
-const { fakeWindow, readWavPcm } = require('../../scripts/lib/listen-sandbox');
-const { synthesizeWav, linkPacks } = require('./lib/speech');
+const { REPO, arg, has, sleep, waitFor, checklist, run } = require('../../scripts/lib/electron-smoke');
+const { readWavPcm } = require('../../scripts/lib/listen-sandbox');
+const { synthesizeWav } = require('./lib/speech');
+const { startCompanion } = require('./lib/e2e-shell');
 
 const { step, summary } = checklist();
 const KEEP = has('--keep');
@@ -24,23 +25,9 @@ async function main() {
     console.error('usage: --packs <dir with asr-base-sense-voice/ etc.>');
     return 2;
   }
-  const box = sandbox('tt-caption-e2e');
-  linkPacks(packsDir, path.join(process.env.TT_MODELS_ROOT, 'asr-models'));
-  const wav = synthesizeWav(path.join(box.dir, 'speech.wav'));
-  const pcm = readWavPcm(wav);
-  console.log(`sandbox: ${box.dir}\naudio: ${(pcm.length / 16000).toFixed(1)}s en speech\n`);
-
-  const engineManager = require('../../electron/listen/audio-engine-manager');
-  const { initCompanion } = require('../../electron/companion');
-  const store = fakeStore({ 'settings.companion.enabled': true });
-  const win = { status: [] };
-  engineManager.init({ store, getWindow: () => fakeWindow({ status: (p) => win.status.push(p.state) }) });
-  const translateStream = async (text, _o, onChunk) => { onChunk(`[译] ${text}`); return { success: true, text: `[译] ${text}` }; };
-  engineManager.configureTranslation({ translateStream });
-  const logger = { info: () => {}, warn: (m) => console.log('  [warn]', m), error: (m) => console.log('  [error]', m), debug: () => {} };
-  const companion = initCompanion({ store, engineManager, translateStream, logger, version: 'e2e', getPrivacyMode: () => 'standard' });
-  await companion.ready();
-  step('companion channel up', companion.status().running === true, `port ${companion.status().port}`);
+  const { box, companion, engineManager } = await startCompanion({ name: 'tt-caption-e2e', step, version: 'e2e', packsDir });
+  const pcm = readWavPcm(synthesizeWav(path.join(box.dir, 'speech.wav')));
+  console.log(`  audio: ${(pcm.length / 16000).toFixed(1)}s en speech`);
 
   // The client under test, loaded as the ESM module the offscreen page will use.
   const { createCompanionClient } = await import(pathToFileURL(path.join(REPO, 'extension/src/offscreen/companion-client.js')).href);

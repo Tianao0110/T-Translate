@@ -70,6 +70,9 @@ function upsert(list, item, key, max) {
   }
 }
 
+// Cue ids of each kind of session, so they never meet in one tab.
+const CUE_PREFIX = { capture: 'm', listen: 'l', direct: 'd' };
+
 export function createPageEvents({
   runtime = globalThis.chrome?.runtime,
   tabs = globalThis.chrome?.tabs,
@@ -467,73 +470,37 @@ export function createPageEvents({
 
   // MEDIA_EVENT broadcasts from the offscreen pipeline and listen sessions.
   function onMediaEvent(payload) {
-    const owner = keys.get(payload?.key);
-    const event = payload?.event;
+    const { key, event } = payload ?? {};
+    const owner = keys.get(key);
     if (!owner || !event) return;
-    const ev = byTab.get(owner.tabId);
-    if (owner.kind === 'listen') return onListenEvent(owner, ev, payload.key, event);
-    if (owner.kind === 'direct') return onDirectEvent(owner, ev, payload.key, event);
-    const cap = ev?.capture?.gen === owner.gen ? ev.capture : null;
-    const id = event.id !== undefined ? `m${owner.gen}-${event.id}` : null;
+    const { tabId, gen, kind = 'capture' } = owner;
+    const ev = byTab.get(tabId);
+    // Null once the tab has started another session of this kind.
+    const s = ev?.[kind]?.gen === gen ? ev[kind] : null;
+    const id = event.id !== undefined ? `${CUE_PREFIX[kind]}${gen}-${event.id}` : null;
     if (event.type === 'segment') {
-      if (cap) {
-        cap.segments++;
-        cap.firstSegmentAt ??= now();
+      if (s) {
+        s.segments++;
+        s.firstSegmentAt ??= now();
       }
-      sendToTab(owner.tabId, { cmd: 'cues', op: 'upsert', cue: { id, start: event.start, end: event.end, text: event.text } }).catch(() => {});
+      sendToTab(tabId, { cmd: 'cues', op: 'upsert', cue: { id, start: event.start, end: event.end, text: event.text } }).catch(() => {});
     } else if (event.type === 'translation') {
-      if (cap) cap.translations++;
-      sendToTab(owner.tabId, { cmd: 'cues', op: 'translation', id, text: event.text, done: !!event.done }).catch(() => {});
-    } else if (event.type === 'closed' && cap?.on) {
-      cap.on = false;
-      cap.reason = event.reason || 'closed';
-      sendToTab(owner.tabId, { cmd: 'mse-capture', on: false }).catch(() => {});
-    } else if (cap && (event.type === 'status' || event.type === 'error' || event.type === 'suspended')) {
-      cap.lastStatus = event.state || event.type;
-    }
-    emit(owner.tabId, { type: 'capture-event', kind: 'capture', key: payload.key, event: id ? { ...event, id } : event });
-  }
-
-  function onListenEvent(owner, ev, key, event) {
-    const l = ev?.listen?.gen === owner.gen ? ev.listen : null;
-    const id = event.id !== undefined ? `l${owner.gen}-${event.id}` : null;
-    if (event.type === 'segment') {
-      if (l) {
-        l.segments++;
-        l.firstSegmentAt ??= now();
+      if (s) s.translations++;
+      sendToTab(tabId, { cmd: 'cues', op: 'translation', id, text: event.text, done: !!event.done }).catch(() => {});
+    } else if (event.type === 'closed' && s?.on) {
+      const reason = event.reason || 'closed';
+      if (kind === 'direct') {
+        // The stream ended by itself (unsupported, the app went away): stop fetching too.
+        closeDirect(ev, reason);
+      } else {
+        s.on = false;
+        s.reason = reason;
+        if (kind === 'capture') sendToTab(tabId, { cmd: 'mse-capture', on: false }).catch(() => {});
       }
-      sendToTab(owner.tabId, { cmd: 'cues', op: 'upsert', cue: { id, start: event.start, end: event.end, text: event.text } }).catch(() => {});
-    } else if (event.type === 'translation') {
-      if (l) l.translations++;
-      sendToTab(owner.tabId, { cmd: 'cues', op: 'translation', id, text: event.text, done: !!event.done }).catch(() => {});
-    } else if (event.type === 'closed' && l?.on) {
-      l.on = false;
-      l.reason = event.reason || 'closed';
-    } else if (l && (event.type === 'status' || event.type === 'error')) {
-      l.lastStatus = event.state || event.type;
+    } else if (s && ['status', 'suspended', 'error'].includes(event.type)) {
+      s.lastStatus = event.state || event.code || event.type;
     }
-    emit(owner.tabId, { type: 'capture-event', kind: 'listen', key, event: id ? { ...event, id } : event });
-  }
-
-  function onDirectEvent(owner, ev, key, event) {
-    const d = ev?.direct?.gen === owner.gen ? ev.direct : null;
-    const id = event.id !== undefined ? `d${owner.gen}-${event.id}` : null;
-    if (event.type === 'segment') {
-      if (d) {
-        d.segments++;
-        d.firstSegmentAt ??= now();
-      }
-      sendToTab(owner.tabId, { cmd: 'cues', op: 'upsert', cue: { id, start: event.start, end: event.end, text: event.text } }).catch(() => {});
-    } else if (event.type === 'translation') {
-      if (d) d.translations++;
-      sendToTab(owner.tabId, { cmd: 'cues', op: 'translation', id, text: event.text, done: !!event.done }).catch(() => {});
-    } else if (event.type === 'closed' && d?.on) {
-      // The stream ended by itself (unsupported, the app went away): stop fetching too.
-      closeDirect(ev, event.reason || 'closed');
-    } else if (d && (event.type === 'status' || event.type === 'error' || event.type === 'suspended')) {
-      d.lastStatus = event.type === 'error' ? event.code || 'error' : event.state || event.type;
-    }
-    emit(owner.tabId, { type: 'capture-event', kind: 'direct', key, event: id ? { ...event, id } : event });
+    emit(tabId, { type: 'capture-event', kind, key, event: id ? { ...event, id } : event });
   }
 
   // ---- extension pages ----

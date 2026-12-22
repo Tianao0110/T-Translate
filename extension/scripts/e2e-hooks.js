@@ -1,6 +1,5 @@
-// Page hooks end to end on a real YouTube page: the real companion server
-// and listen engine in a sandbox Electron, the built extension in Chrome with
-// a throwaway profile, everything read through the extension's own messages
+// Page hooks end to end on a real YouTube page (shell in lib/e2e-shell.js),
+// everything read through the extension's own messages
 // (TAB_EVIDENCE / TAB_COMMAND from its options page) and the page over CDP.
 //
 //   (a) the <video> is found and reported playing
@@ -21,13 +20,8 @@
 // copied. --headed opens a real browser window (still driven only over CDP).
 // The sandbox is left in place for the recycle bin.
 
-const path = require('path');
-const fs = require('fs');
-const { pathToFileURL } = require('url');
-const { REPO, arg, has, sleep, checklist, sandbox, fakeStore, run } = require('../../scripts/lib/electron-smoke');
-const { fakeWindow } = require('../../scripts/lib/listen-sandbox');
-const { linkPacks } = require('./lib/speech');
-const { findBrowser, launchBrowser, loadExtension } = require('./lib/browser');
+const { arg, sleep, checklist, run } = require('../../scripts/lib/electron-smoke');
+const { startShell } = require('./lib/e2e-shell');
 
 const { step, summary } = checklist();
 const VIDEO = arg('--video') || 'UF8uR6Z6KLc';
@@ -63,88 +57,22 @@ const EME_PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>T-Capt
 </script></body></html>`;
 
 async function main() {
-  const packsDir = arg('--packs');
-  const exe = findBrowser(arg('--browser'));
-  if (!packsDir || !fs.existsSync(packsDir) || !exe) {
-    console.error('usage: --packs <dir with asr-base-sense-voice/ etc.> [--browser <chrome.exe>] [--out <dir>] [--headed]');
-    return 2;
-  }
-  const box = sandbox('tt-caption-hooks');
-  const shotsDir = path.resolve(arg('--out') || path.join(box.dir, 'shots'));
-  fs.mkdirSync(shotsDir, { recursive: true });
-  linkPacks(packsDir, path.join(process.env.TT_MODELS_ROOT, 'asr-models'));
-  console.log(`sandbox: ${box.dir}\nbrowser: ${exe}${has('--headed') ? ' (window)' : ' (headless)'}\nscreenshots: ${shotsDir}\n`);
-
-  const engineManager = require('../../electron/listen/audio-engine-manager');
-  const { initCompanion } = require('../../electron/companion');
-  const store = fakeStore({ 'settings.companion.enabled': true });
-  engineManager.init({ store, getWindow: () => fakeWindow({}) });
-  const translateStream = async (text, _o, onChunk) => {
-    onChunk(`[译] ${text}`);
-    return { success: true, text: `[译] ${text}` };
-  };
-  engineManager.configureTranslation({ translateStream });
-  const logger = { info: () => {}, warn: (m) => console.log('  [warn]', m), error: (m) => console.log('  [error]', m), debug: () => {} };
-  const companion = initCompanion({ store, engineManager, translateStream, logger, version: 'e2e-s4', getPrivacyMode: () => 'standard' });
-  await companion.ready();
-  step('companion channel up', companion.status().running === true, `port ${companion.status().port}`);
-
-  const { build } = await import(pathToFileURL(path.join(REPO, 'extension/scripts/build.mjs')).href);
-  const { outDir } = await build({ outDir: path.join(box.dir, 'dist'), logLevel: 'silent' });
-
-  const browser = await launchBrowser({ exe, profile: path.join(box.dir, 'profile'), headless: !has('--headed'), args: ['--window-size=1280,900'] });
-  const { cdp, attach, evaluate, open } = browser;
-  console.log(`browser pid ${browser.child.pid}`);
-  const extProblems = [];
-  const pageExceptions = { ours: [], site: 0 };
+  const shell = await startShell({ name: 'tt-caption-hooks', step, version: 'e2e-s4', shotPrefix: 't-caption-s4' });
+  if (!shell) return 2;
+  const { cdp, evaluate, open, opt, ext, evidence, tabIdOf, until, pageExceptions, extProblems } = shell;
+  const command = (tabId, cmd) => ext('tab/command', { tabId, command: cmd });
   const numbers = {};
-  const shots = [];
 
   try {
-    const { id, sw } = await loadExtension(browser, outDir);
-    await attach(sw.targetId);
-    step('extension loaded', true, id);
-    const { sessionId: opt } = await open(`chrome-extension://${id}/options.html`);
-    await sleep(500);
-    companion.openPairing();
-    const paired = await evaluate(opt, `chrome.runtime.sendMessage({ type: 'companion/pair' })`);
-    step('paired through the extension', paired?.ok && paired.result.status === 'ready', paired?.result?.status || JSON.stringify(paired?.error));
-    await evaluate(opt, `chrome.storage.local.set({ prefs: { mode: 'track' } }).then(() => true)`);
+    await shell.setPrefs({});
     await evaluate(opt, `(() => { window.__media = []; chrome.runtime.onMessage.addListener((m) => { if (m && m.type === 'media/event') window.__media.push({ at: Date.now(), ...m.payload }); }); })()`);
-
-    const ext = (type, payload) => evaluate(opt, `chrome.runtime.sendMessage(${JSON.stringify({ type, payload })})`);
-    const evidence = async (tabId) => (await ext('tab/evidence', { tabId }))?.result;
-    const command = (tabId, cmd) => ext('tab/command', { tabId, command: cmd });
-    const tabIdOf = (prefix) => evaluate(opt, `chrome.tabs.query({}).then((ts) => ts.find((t) => (t.url || t.pendingUrl || '').startsWith(${JSON.stringify(prefix)}))?.id ?? null)`);
-    const until = async (fn, ms, every = 250) => {
-      for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(every)) {
-        const v = await fn().catch(() => null);
-        if (v) return v;
-      }
-      return null;
-    };
 
     // ---- the real YouTube page ----
     const watchUrl = `https://www.youtube.com/watch?v=${VIDEO}`;
     const { sessionId: page } = await open('about:blank');
-    cdp.listen((m) => {
-      if (m.method === 'Runtime.exceptionThrown') {
-        const d = m.params.exceptionDetails;
-        const where = `${d.url || ''} ${d.stackTrace?.callFrames?.map((f) => f.url).join(' ') || ''}`;
-        const text = d.exception?.description || d.text;
-        if (where.includes('chrome-extension://') || /content-(main|isolated)/.test(where)) (m.sessionId === page ? pageExceptions.ours : extProblems).push(text);
-        else if (m.sessionId === page) pageExceptions.site++;
-        else extProblems.push(text);
-      }
-      if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error' && m.sessionId !== page) extProblems.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
-    });
+    shell.pages.add(page);
     const js = (expr) => evaluate(page, expr);
-    const shoot = async (name, clip) => {
-      const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', ...(clip ? { clip: { ...clip, scale: 1 } } : {}) }, page);
-      const file = path.join(shotsDir, `t-caption-s4-${name}.png`);
-      fs.writeFileSync(file, Buffer.from(data, 'base64'));
-      shots.push(file);
-    };
+    const shoot = (name, clip) => shell.shoot(page, name, clip);
     const tOpen = Date.now();
     await cdp.send('Page.navigate', { url: watchUrl }, page);
     const tab = await until(() => tabIdOf('https://www.youtube.com/watch'), 15000);
@@ -330,13 +258,9 @@ async function main() {
     numbers.siteExceptions = pageExceptions.site;
     step('no exceptions from our scripts on the page, none in extension contexts', pageExceptions.ours.length === 0 && extProblems.length === 0, [...pageExceptions.ours, ...extProblems].join(' || '));
     console.log(`\n  numbers: ${JSON.stringify(numbers, null, 1)}`);
-    console.log(`  screenshots:\n    ${shots.join('\n    ')}`);
+    console.log(`  screenshots:\n    ${shell.shots.join('\n    ')}`);
   } finally {
-    const how = await browser.close();
-    step('browser closed', true, `pid ${browser.child.pid} via ${how}`);
-    await companion.stop();
-    await engineManager.stopSessionAndWait?.('e2e-s4');
-    console.log(`  sandbox left for the recycle bin: ${box.dir}`);
+    await shell.close();
   }
   return summary();
 }

@@ -8,7 +8,7 @@
 // messages without the nonce or of the wrong shape are dropped; commands get
 // their replies.
 
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { MessageChannel } from 'node:worker_threads';
 import vm from 'node:vm';
 import { createOutbox, acceptHello } from '../src/content/hooks/outbox.js';
@@ -76,15 +76,14 @@ describe('handshake and buffering', () => {
     expect(outbox.held()).toMatchObject({ queued: 5, init: 1, chunk: 1, ringBytes: 50 });
 
     const { bridge, got } = isolatedSide(win);
-    await tick(20);
+    await vi.waitFor(() => expect(got).toHaveLength(5));
     expect(bridge.connected).toBe(true);
     expect(got.map((e) => e.k)).toEqual(['hooks', 'mse-buffer', 'mse-chunk', 'mse-chunk', 'subtitle']);
     expect(got[2]).toMatchObject({ init: true, size: 100 });
     expect(new Uint8Array(got[3].bytes)).toEqual(new Uint8Array(50).fill(1));
 
     outbox.push(chunk(2, 10));
-    await tick();
-    expect(got.at(-1)).toMatchObject({ k: 'mse-chunk', seq: 2, size: 10 });
+    await vi.waitFor(() => expect(got.at(-1)).toMatchObject({ k: 'mse-chunk', seq: 2, size: 10 }));
     bridge.close();
   });
 
@@ -102,12 +101,13 @@ describe('handshake and buffering', () => {
     expect(outbox.dropped()).toEqual({ chunks: 7, bytes: 1400, subtitles: 2, events: 2 });
 
     const { got } = isolatedSide(win);
-    await tick(20);
+    const seqs = () => got.filter((e) => e.k === 'mse-chunk').map((e) => e.seq);
+    await vi.waitFor(() => {
+      expect(seqs()).toEqual([0, 8, 9, 10, 11, 12, 13]);
+      expect(got.filter((e) => e.k === 'subtitle').map((e) => e.url)).toEqual(['https://e.x/2.vtt', 'https://e.x/3.vtt']);
+      expect(got.filter((e) => e.k === 'mse-closed').map((e) => e.msId)).toEqual([3, 4, 5]);
+    });
     expect(got[0]).toEqual({ k: 'dropped', chunks: 7, bytes: 1400, subtitles: 2, events: 2 });
-    const seqs = got.filter((e) => e.k === 'mse-chunk').map((e) => e.seq);
-    expect(seqs).toEqual([0, 8, 9, 10, 11, 12, 13]);
-    expect(got.filter((e) => e.k === 'subtitle').map((e) => e.url)).toEqual(['https://e.x/2.vtt', 'https://e.x/3.vtt']);
-    expect(got.filter((e) => e.k === 'mse-closed').map((e) => e.msId)).toEqual([3, 4, 5]);
   });
 
   it('the first hello wins and is hidden from the page; a later one gets nothing', async () => {
@@ -117,8 +117,7 @@ describe('handshake and buffering', () => {
     const seenByPage = [];
     win.addEventListener('message', (e) => seenByPage.push(e.data));
     const { bridge, got } = isolatedSide(win);
-    await tick(20);
-    expect(bridge.connected).toBe(true);
+    await vi.waitFor(() => expect(bridge.connected).toBe(true));
     expect(seenByPage).toEqual([]);
 
     const spoof = makeChannel();
@@ -199,7 +198,7 @@ describe('commands', () => {
       throw Object.assign(new Error('x'), { code: 'no-player' });
     });
     const { bridge } = isolatedSide(win);
-    await tick(20);
+    await vi.waitFor(() => expect(bridge.connected).toBe(true));
     await expect(bridge.command('yt-reload', { at: 3 })).resolves.toEqual({ videoId: 'UF8uR6Z6KLc', at: 3 });
     await expect(bridge.command('yt-captions-on')).rejects.toMatchObject({ code: 'no-player' });
     bridge.close();

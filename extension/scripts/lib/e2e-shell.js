@@ -49,13 +49,16 @@ function channelLogger() {
 }
 
 // The sandbox (with the listen packs linked in), its screenshot folder and
-// the real companion server and engine; Firefox's shell uses it too.
+// the real companion server and engine, for scripts with another browser or
+// none (no browserExe).
 async function startCompanion({ name, step, version, packsDir, browserExe }) {
   const box = sandbox(name);
   const shotsDir = path.resolve(arg('--out') || path.join(box.dir, 'shots'));
   fs.mkdirSync(shotsDir, { recursive: true });
   linkPacks(packsDir, path.join(process.env.TT_MODELS_ROOT, 'asr-models'));
-  console.log(`sandbox: ${box.dir}\nbrowser: ${browserExe}${has('--headed') ? ' (window)' : ' (headless)'}\nscreenshots: ${shotsDir}\n`);
+  console.log(`sandbox: ${box.dir}`);
+  if (browserExe) console.log(`browser: ${browserExe}${has('--headed') ? ' (window)' : ' (headless)'}\nscreenshots: ${shotsDir}`);
+  console.log('');
 
   const engineManager = require('../../../electron/listen/audio-engine-manager');
   const { initCompanion } = require('../../../electron/companion');
@@ -67,7 +70,7 @@ async function startCompanion({ name, step, version, packsDir, browserExe }) {
   };
   engineManager.configureTranslation({ translateStream });
   const { logger, routes } = channelLogger();
-  const companion = initCompanion({ store, engineManager, translateStream, logger, version: version, getPrivacyMode: () => 'standard' });
+  const companion = initCompanion({ store, engineManager, translateStream, logger, version, getPrivacyMode: () => 'standard' });
   await companion.ready();
   step('companion channel up', companion.status().running === true, `port ${companion.status().port}`);
   return { box, shotsDir, companion, engineManager, routes };

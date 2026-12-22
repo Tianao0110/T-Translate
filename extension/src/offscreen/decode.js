@@ -83,9 +83,6 @@ export async function createAudioDecoder({ track, onPcm, onError = () => {}, Aud
       closed = true;
       if (decoder.state !== 'closed') decoder.close();
     },
-    get queueSize() {
-      return decoder.decodeQueueSize;
-    },
   };
 }
 
