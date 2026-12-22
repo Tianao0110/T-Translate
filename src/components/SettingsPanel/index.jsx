@@ -10,6 +10,7 @@ import { useShallow } from 'zustand/react/shallow';
 import useTranslationStore from '../../stores/translation-store';
 import i18n from '../../i18n.js';
 import createLogger from '../../core/logger.js';
+import { PRIVACY_MODES } from '../../config/constants.js';
 import './styles.css';
 
 import {
@@ -464,6 +465,8 @@ const SettingsPanel = ({ showNotification, initialSection, onSectionConsumed }) 
 
       // zustand-persisted preference fields (reset by field).
       useTranslationStore.getState().resetPreferences?.();
+      // The main process holds its own copy of the privacy mode.
+      try { await window.electron?.privacy?.setMode?.(PRIVACY_MODES.STANDARD); } catch { /* ignore */ }
 
       // Reset the live theme + language the user is looking at right now.
       document.documentElement.setAttribute('data-theme', 'light');

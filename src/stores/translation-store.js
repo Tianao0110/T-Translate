@@ -182,6 +182,34 @@ const getMainTranslation = async () => {
   return _mainTranslation;
 };
 
+// Secure-mode round-trip: stash history / stats on enter, restore on exit.
+function applyTranslationMode(state, mode) {
+  const previousMode = state.translationMode;
+  state.translationMode = mode;
+
+  if (mode === PRIVACY_MODES.SECURE && previousMode !== PRIVACY_MODES.SECURE) {
+    state._savedHistory = [...state.history];
+    state._savedStatistics = { ...state.statistics };
+    state.history = [];
+    state.statistics = {
+      totalTranslations: 0,
+      totalCharacters: 0,
+      todayTranslations: 0,
+    };
+  }
+
+  if (mode !== PRIVACY_MODES.SECURE && previousMode === PRIVACY_MODES.SECURE) {
+    if (state._savedHistory) {
+      state.history = state._savedHistory;
+      state._savedHistory = null;
+    }
+    if (state._savedStatistics) {
+      state.statistics = state._savedStatistics;
+      state._savedStatistics = null;
+    }
+  }
+}
+
 const useTranslationStore = create(
   // subscribeWithSelector: required by sync-to-electron.js.
   subscribeWithSelector(persist(
@@ -248,33 +276,9 @@ const useTranslationStore = create(
 
       // ===== Actions =====
 
-      // Secure-mode round-trip: stash history / stats on enter, restore on exit.
       setTranslationMode: (mode) =>
         set((state) => {
-          const previousMode = state.translationMode;
-          state.translationMode = mode;
-
-          if (mode === PRIVACY_MODES.SECURE && previousMode !== PRIVACY_MODES.SECURE) {
-            state._savedHistory = [...state.history];
-            state._savedStatistics = { ...state.statistics };
-            state.history = [];
-            state.statistics = {
-              totalTranslations: 0,
-              totalCharacters: 0,
-              todayTranslations: 0,
-            };
-          }
-
-          if (mode !== PRIVACY_MODES.SECURE && previousMode === PRIVACY_MODES.SECURE) {
-            if (state._savedHistory) {
-              state.history = state._savedHistory;
-              state._savedHistory = null;
-            }
-            if (state._savedStatistics) {
-              state.statistics = state._savedStatistics;
-              state._savedStatistics = null;
-            }
-          }
+          applyTranslationMode(state, mode);
         }),
 
       setUseStreamOutput: (value) =>
@@ -514,7 +518,7 @@ const useTranslationStore = create(
       // Resets only the persisted preference fields (Settings "reset all").
       resetPreferences: () =>
         set((state) => {
-          state.translationMode = PRIVACY_MODES.STANDARD;
+          applyTranslationMode(state, PRIVACY_MODES.STANDARD);
           state.useStreamOutput = true;
           state.autoTranslate = false;
           state.autoTranslateDelay = 500;

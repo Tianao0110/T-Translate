@@ -411,40 +411,36 @@ function register(ctx) {
 
   // ===== OCR =====
 
-  ipcMain.handle(CHANNELS.STACK.OCR_RECOGNIZE, async (event, payload = {}) => {
-    if (!stack) return unavailable();
-    const { imageData, options = {} } = payload;
-    const mode = getPrivacyMode();
-    // The engine allowlist is injected from the live mode; a renderer cannot
-    // widen it.
-    const { allowedEngines: _ae, ...rest } = options;
-    try {
-      return await stack.ocr.recognize(imageData, {
-        ...rest,
-        allowedEngines: stack.privacyModes.getPrivacyModeConfig(mode).allowedOcrEngines || undefined,
-      });
-    } catch (e) {
-      logger.error('ocr recognize failed:', e);
-      return { success: false, error: e.message };
-    }
-  });
-
-  // Path B carries a screen capture: same allowlist as OCR, plus offline's
-  // local-endpoint rule, both injected here.
-  function visionGate(mode) {
+  // Which engines may see a capture, plus offline's local-endpoint rule for
+  // the vision engine. Injected from the live mode; a renderer cannot widen it.
+  function ocrGate(mode) {
     return {
       allowedEngines: stack.privacyModes.getPrivacyModeConfig(mode).allowedOcrEngines || undefined,
       requireLocalVision: mode === 'offline',
     };
   }
 
+  ipcMain.handle(CHANNELS.STACK.OCR_RECOGNIZE, async (event, payload = {}) => {
+    if (!stack) return unavailable();
+    const { imageData, options = {} } = payload;
+    const mode = getPrivacyMode();
+    const { allowedEngines: _ae, requireLocalVision: _rl, ...rest } = options;
+    try {
+      return await stack.ocr.recognize(imageData, { ...rest, ...ocrGate(mode) });
+    } catch (e) {
+      logger.error('ocr recognize failed:', e);
+      return { success: false, error: e.message };
+    }
+  });
+
+  // Path B carries a screen capture: same gate as OCR.
   ipcMain.handle(CHANNELS.STACK.VISION_CHAT, async (event, payload = {}) => {
     if (!stack) return unavailable();
     const { messages, imageData, options = {} } = payload;
     const mode = getPrivacyMode();
     const { allowedEngines: _ae, requireLocalVision: _rl, ...rest } = options;
     try {
-      return await stack.ocr.visionChat(messages, imageData, { ...rest, ...visionGate(mode) });
+      return await stack.ocr.visionChat(messages, imageData, { ...rest, ...ocrGate(mode) });
     } catch (e) {
       logger.error('vision chat failed:', e);
       return { success: false, error: e.message };
@@ -454,7 +450,7 @@ function register(ctx) {
   ipcMain.handle(CHANNELS.STACK.VISION_CAPABILITY, () => {
     if (!stack) return { available: false, reason: unavailable().error };
     try {
-      return stack.ocr.getVisionCapability(visionGate(getPrivacyMode()));
+      return stack.ocr.getVisionCapability(ocrGate(getPrivacyMode()));
     } catch (e) {
       logger.error('vision capability probe failed:', e);
       return { available: false, reason: e.message };

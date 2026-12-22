@@ -143,13 +143,24 @@ export class OCREngineManager {
     return instance;
   }
 
+  _visionEndpoint() {
+    return this.configs['llm-vision']?.endpoint || DEFAULT_VISION_ENDPOINT;
+  }
+
+  // Whether the privacy mode behind this request lets engine `id` have the
+  // image. `allowedEngines` (null / undefined = unrestricted) and
+  // `requireLocalVision` are injected by the IPC facade.
+  _isAllowed(id, { allowedEngines, requireLocalVision = false } = {}) {
+    if (allowedEngines && !allowedEngines.includes(id)) return false;
+    return !(id === 'llm-vision' && requireLocalVision && !isLoopbackEndpoint(this._visionEndpoint()));
+  }
+
   async recognize(input, options = {}) {
-    const { allowedEngines, priority } = options;
+    const { priority } = options;
     let { engine: preferredEngine } = options;
 
-    // Engine allowlist (null / undefined = unrestricted), injected by the IPC
-    // facade. A disallowed preferred engine falls through to the chain.
-    if (preferredEngine && allowedEngines && !allowedEngines.includes(preferredEngine)) {
+    // A disallowed preferred engine falls through to the chain.
+    if (preferredEngine && !this._isAllowed(preferredEngine, options)) {
       logger.debug(`Preferred engine ${preferredEngine} not allowed in current privacy mode`);
       preferredEngine = null;
     }
@@ -207,7 +218,7 @@ export class OCREngineManager {
     let weakest = null;
     for (const id of order) {
       if (id === 'llm-vision' && this._visionLocked) continue;
-      if (allowedEngines && !allowedEngines.includes(id)) continue;
+      if (!this._isAllowed(id, options)) continue;
 
       const instance = this.getOrCreate(id);
       if (!instance) continue;
@@ -238,7 +249,12 @@ export class OCREngineManager {
     return { success: false, error: _t('ocr.allEnginesFailed', 'All OCR engines failed') };
   }
 
+  // Every named-engine call and fallback goes through here, so the privacy
+  // check holds for all of them.
   async _recognizeWithEngine(engineId, input, options) {
+    if (!this._isAllowed(engineId, options)) {
+      return { success: false, error: `Engine ${engineId} not allowed in current privacy mode` };
+    }
     const instance = this.getOrCreate(engineId);
     if (!instance) {
       return { success: false, error: `Engine ${engineId} not available` };
@@ -280,7 +296,7 @@ export class OCREngineManager {
   // Whether path B may run at all. Does not probe the network; the caller
   // degrades on failure.
   getVisionCapability(options = {}) {
-    const { allowedEngines, requireLocalVision = false } = options;
+    const { allowedEngines } = options;
 
     if (allowedEngines && !allowedEngines.includes('llm-vision')) {
       return { available: false, reason: _t('ocr.visionBlockedByPrivacy', '当前隐私模式已禁用视觉模型') };
@@ -289,10 +305,10 @@ export class OCREngineManager {
       return { available: false, reason: _t('ocr.visionLocked', 'LLM 视觉识别已因多次失败被禁用') };
     }
 
-    const endpoint = this.configs['llm-vision']?.endpoint || DEFAULT_VISION_ENDPOINT;
+    const endpoint = this._visionEndpoint();
     const local = isLoopbackEndpoint(endpoint);
     // Offline: a remote vision endpoint is refused.
-    if (requireLocalVision && !local) {
+    if (!this._isAllowed('llm-vision', options)) {
       return { available: false, reason: _t('ocr.visionNotLocal', '离线模式只允许本机视觉模型') };
     }
 
@@ -426,6 +442,7 @@ export class OCREngineManager {
     let lastResult = null;
     let weakest = null;
     for (const engineId of chain) {
+      if (!this._isAllowed(engineId, options)) continue;
       const instance = this.getOrCreate(engineId);
       if (!instance || !(await instance.isAvailable())) continue;
 

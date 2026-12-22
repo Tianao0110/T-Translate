@@ -3,9 +3,10 @@
 // stack registry + real provider classes with an injected mock fetch — no
 // network, no electron.
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { TranslationService, promptContext } from '../../../src/stack/service.js';
 import { configureRuntime } from '../../../src/stack/runtime.js';
+import { detectErrorType, ERROR_TYPES } from '../../../src/core/error-handler.js';
 
 // Two cloud providers, both configured; priority = openai then deepseek.
 const SETTINGS = {
@@ -26,6 +27,27 @@ function okChatResponse(text) {
     ok: true,
     status: 200,
     json: async () => ({ choices: [{ message: { content: text } }] }),
+    text: async () => '',
+  };
+}
+
+function okSseResponse(text) {
+  const payload =
+    `data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n` +
+    'data: [DONE]\n\n';
+  const bytes = new TextEncoder().encode(payload);
+  let sent = false;
+  return {
+    ok: true,
+    status: 200,
+    body: {
+      getReader: () => ({
+        read: async () => (sent ? { done: true, value: undefined } : (sent = true, { done: false, value: bytes })),
+        cancel: async () => {},
+        releaseLock: () => {},
+      }),
+    },
+    json: async () => ({}),
     text: async () => '',
   };
 }
@@ -234,27 +256,6 @@ describe('language-coverage reorder', () => {
   // SSE stream shaped like LM Studio's /chat/completions output — the local
   // model must be able to "succeed" for the test to prove it was demoted
   // rather than merely failing over.
-  function okSseResponse(text) {
-    const payload =
-      `data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n` +
-      'data: [DONE]\n\n';
-    const bytes = new TextEncoder().encode(payload);
-    let sent = false;
-    return {
-      ok: true,
-      status: 200,
-      body: {
-        getReader: () => ({
-          read: async () => (sent ? { done: true, value: undefined } : (sent = true, { done: false, value: bytes })),
-          cancel: async () => {},
-          releaseLock: () => {},
-        }),
-      },
-      json: async () => ({}),
-      text: async () => '',
-    };
-  }
-
   function makeRoutedFetch() {
     return vi.fn(async (url) => {
       if (String(url).includes('localhost:1234')) {
@@ -492,4 +493,104 @@ describe('chat capability', () => {
 
     expect(fetchMock).toHaveBeenCalled();
   });
+});
+
+describe('provider failures, cancels and the cache', () => {
+  const failing = (message = 'down', status = 500) => ({
+    ok: false, status, json: async () => ({ error: { message } }), text: async () => JSON.stringify({ error: { message } }),
+  });
+  const isOpenai = (url) => String(url).includes('api.openai.com');
+  const hang = (init) => new Promise((_, reject) => {
+    const fail = () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+    if (init.signal.aborted) fail();
+    else init.signal.addEventListener('abort', fail);
+  });
+
+  // Runs the same case through both schedulers.
+  const PATHS = [
+    ['translate', (s, text, options) => s.translate(text, options)],
+    ['translateStream', (s, text, options) => s.translateStream(text, options, () => {})],
+  ];
+
+  const answer = (init, text) => (JSON.parse(init.body).stream ? okSseResponse(text) : okChatResponse(text));
+
+  // openai does what `state.openai` says; deepseek always answers.
+  async function setup(state) {
+    const fetchMock = vi.fn(async (url, init) => (isOpenai(url) ? state.openai(init) : answer(init, 'FROM-DEEPSEEK')));
+    configureRuntime({ fetch: fetchMock });
+    const s = makeService(makeFakeL2());
+    await s.init(SETTINGS);
+    return { s, openaiCalls: () => fetchMock.mock.calls.filter((c) => isOpenai(c[0])).length, fetchMock };
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('a provider left out after three failures is tried again a minute later', async () => {
+    let now = 1_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const state = { openai: () => failing() };
+    const { s, openaiCalls } = await setup(state);
+    const ask = async (n) => (await s.translate(`text ${n}`, { useCache: false })).provider;
+
+    for (let i = 0; i < 3; i++) await ask(i);
+    expect(openaiCalls()).toBe(3);
+    await ask(3);
+    expect(openaiCalls()).toBe(3);
+
+    // Still down: one try, then out for another minute.
+    now += 61_000;
+    await ask(4);
+    await ask(5);
+    expect(openaiCalls()).toBe(4);
+
+    now += 61_000;
+    state.openai = (init) => answer(init, 'FROM-OPENAI');
+    expect(await ask(6)).toBe('openai');
+    expect(await ask(7)).toBe('openai');
+  });
+
+  for (const [name, run] of PATHS) {
+    it(`${name}: a cancel is no failure and tries no other provider`, async () => {
+      const state = { openai: hang };
+      const { s, fetchMock } = await setup(state);
+      for (let i = 0; i < 4; i++) {
+        const controller = new AbortController();
+        const pending = run(s, `text ${i}`, { useCache: false, signal: controller.signal });
+        setTimeout(() => controller.abort(), 5);
+        expect(await pending).toMatchObject({ success: false, cancelled: true });
+      }
+      expect(fetchMock.mock.calls.every((c) => isOpenai(c[0]))).toBe(true);
+
+      const calls = fetchMock.mock.calls.length;
+      const gone = await run(s, 'already gone', { useCache: false, signal: AbortSignal.abort() });
+      expect(gone.cancelled).toBe(true);
+      expect(fetchMock.mock.calls.length).toBe(calls);
+    });
+
+    it(`${name}: a fallback's answer is cached as its own, not the first provider's`, async () => {
+      const state = { openai: () => failing() };
+      const { s, fetchMock } = await setup(state);
+      expect((await run(s, 'cache me', {})).text).toBe('FROM-DEEPSEEK');
+
+      // Asked again while the first is still down: the fallback is not paid twice.
+      const again = await run(s, 'cache me', {});
+      expect(again).toMatchObject({ text: 'FROM-DEEPSEEK', fromCache: true });
+      expect(fetchMock.mock.calls.filter((c) => !isOpenai(c[0]))).toHaveLength(1);
+
+      state.openai = (init) => answer(init, 'FROM-OPENAI');
+      expect(await run(s, 'cache me', {})).toMatchObject({ text: 'FROM-OPENAI', provider: 'openai', fromCache: false });
+    });
+
+    it(`${name}: when all fail the error says why and who`, async () => {
+      configureRuntime({ fetch: vi.fn(async () => failing('Incorrect API key provided', 401)) });
+      const s = makeService(makeFakeL2());
+      await s.init(SETTINGS);
+      const result = await run(s, 'hello', { useCache: false });
+      expect(result).toMatchObject({ success: false, provider: 'deepseek' });
+      expect(result.error).toBe(`${result.detail} (openai, deepseek)`);
+      expect(detectErrorType(result.error)).toBe(ERROR_TYPES.API_KEY);
+    });
+  }
 });

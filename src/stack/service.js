@@ -114,6 +114,11 @@ function resolveSystemPrompt(provider, template, targetLang, custom = null) {
     : own || getSystemPrompt(template, targetLang);
 }
 
+// A provider that failed this many times in a row is left out for this long,
+// then tried again; one more failure leaves it out again.
+const SKIP_AFTER_FAILURES = 3;
+const SKIP_FOR_MS = 60 * 1000;
+
 export class TranslationService {
   /**
    * @param {object} deps
@@ -131,8 +136,7 @@ export class TranslationService {
 
     this._initialized = false;
     this._userPriority = null;
-    this._failureCount = {};
-    this._skipThreshold = 3; // consecutive failures before a provider is skipped
+    this._failures = {}; // id -> { count, at }: consecutive failures, time of the last
 
     this._filters = [];
     this._filtersInitialized = false;
@@ -227,7 +231,7 @@ export class TranslationService {
 
   async reload(settings) {
     this._initialized = false;
-    this._failureCount = {};
+    this._failures = {};
     this._filtersInitialized = false;
     await this.init(settings);
   }
@@ -328,6 +332,22 @@ export class TranslationService {
     const hash = ((h1 >>> 0) * 4096 + (h2 >>> 0)).toString(36);
     // model is part of the key.
     return `${targetLang}-${template}-${providerId}-${model}-${hash}`;
+  }
+
+  // Where one provider's answer to a request is cached, and whether it may be.
+  _cacheSlot(providerId, { processed, targetLang, template, promptTerms, context, options }) {
+    return {
+      cacheKey: this._getCacheKey(processed, {
+        targetLang,
+        template,
+        providerId,
+        model: getProvider(providerId)?.config?.model || '',
+        terms: this._keyTerms(providerId, promptTerms),
+      }),
+      useCache: (options.useCache ?? true)
+        && !this._readsContext(providerId, context)
+        && !options.systemPrompt?.content,
+    };
   }
 
   // The one place a cached entry becomes text again: returns a string or
@@ -470,6 +490,40 @@ export class TranslationService {
     return null;
   }
 
+  _isBenched(id) {
+    const failed = this._failures[id];
+    return !!failed && failed.count >= SKIP_AFTER_FAILURES && Date.now() - failed.at < SKIP_FOR_MS;
+  }
+
+  _recordFailure(id) {
+    const count = (this._failures[id]?.count || 0) + 1;
+    this._failures[id] = { count, at: Date.now() };
+    logger.warn(`Provider ${id} failed (${count}/${SKIP_AFTER_FAILURES})`);
+  }
+
+  _recordSuccess(id) {
+    delete this._failures[id];
+  }
+
+  // The caller gave up on the request: no provider failed, none is tried next.
+  _cancelled() {
+    return { success: false, error: _t('svc.cancelled', '已取消'), cancelled: true };
+  }
+
+  // Nobody translated it. `error` leads with the last provider's own words, so
+  // every caller can classify and show the reason; `detail` is those words alone.
+  _allFailed(tried, lastError) {
+    if (tried.length === 0) {
+      return { success: false, error: _t('svc.noProvider', '没有可用的翻译源') };
+    }
+    return {
+      success: false,
+      error: `${lastError || _t('svc.allFailed', '所有翻译源均失败')} (${tried.join(', ')})`,
+      provider: tried[tried.length - 1],
+      ...(lastError ? { detail: lastError } : {}),
+    };
+  }
+
   // Filters the priority list to providers usable right now, then demotes
   // providers whose loaded model is documented not to cover the target
   // language. No-op when nothing is known about the loaded model.
@@ -477,20 +531,15 @@ export class TranslationService {
     const usable = [];
     for (const id of this.getPriority()) {
       if (this.providerGate(id, privacyMode)) continue;
-      if (this._failureCount[id] >= this._skipThreshold) continue;
+      if (this._isBenched(id)) continue;
       usable.push(id);
     }
 
-    const usableProviders = reorderForLanguage(
+    return reorderForLanguage(
       usable,
       targetLang,
       (id) => getProvider(id)?.config?.model || ''
     );
-    const firstAvailableId = usableProviders[0] || '';
-    const firstModel = firstAvailableId
-      ? (getProvider(firstAvailableId)?.config?.model || '')
-      : '';
-    return { usableProviders, firstAvailableId, firstModel };
   }
 
   // Success finalization shared by every scheduler exit: placeholder restore,
@@ -507,6 +556,15 @@ export class TranslationService {
       text,
       originalText: replacements.length > 0 ? restored : null,
       glossaryReplacements: replacements,
+    };
+  }
+
+  _fromCache(cached, ctx) {
+    return {
+      success: true,
+      ...this._textFields(cached.text, ctx),
+      fromCache: true,
+      cacheSource: cached.source,
     };
   }
 
@@ -540,7 +598,6 @@ export class TranslationService {
       template = 'natural',
       enableFallback = true,
       privacyMode = PRIVACY_MODE_IDS.STANDARD,
-      useCache = true,
       signal = undefined,
     } = options;
     const glossaryTerms = this._termsFor(options, targetLang);
@@ -549,23 +606,7 @@ export class TranslationService {
     const promptTerms = termsForPrompt(glossaryTerms, processed);
     const context = promptContext(options.context);
 
-    const { usableProviders, firstAvailableId, firstModel } = this._selectProviders({ privacyMode, targetLang });
-
-    // Cache key bound to the first available provider + model.
-    const cacheKey = this._getCacheKey(processed, { targetLang, template, providerId: firstAvailableId, model: firstModel, terms: this._keyTerms(firstAvailableId, promptTerms) });
-    const cacheable = useCache && !this._readsContext(firstAvailableId, context) && !options.systemPrompt?.content;
-    const cached = this._checkCache(cacheKey, { useCache: cacheable, privacyMode });
-
-    const finalizeCtx = { protectedMap, glossaryTerms, sourceText: text, cacheKey, useCache: cacheable, privacyMode, sourceLang, targetLang };
-
-    if (cached) {
-      return {
-        success: true,
-        ...this._textFields(cached.text, finalizeCtx),
-        fromCache: true,
-        cacheSource: cached.source,
-      };
-    }
+    const usableProviders = this._selectProviders({ privacyMode, targetLang });
 
     const tried = [];
     let lastError = null;
@@ -573,6 +614,14 @@ export class TranslationService {
     for (const id of usableProviders) {
       const provider = getProvider(id);
       if (!provider) continue;
+      if (signal?.aborted) return this._cancelled();
+
+      const finalizeCtx = {
+        protectedMap, glossaryTerms, sourceText: text, privacyMode, sourceLang, targetLang,
+        ...this._cacheSlot(id, { processed, targetLang, template, promptTerms, context, options }),
+      };
+      const cached = this._checkCache(finalizeCtx.cacheKey, finalizeCtx);
+      if (cached) return this._fromCache(cached, finalizeCtx);
 
       tried.push(id);
 
@@ -608,23 +657,22 @@ export class TranslationService {
         }
 
         if (result.success) {
-          this._failureCount[id] = 0;
+          this._recordSuccess(id);
           return this._finalize(result.text, id, finalizeCtx);
         }
+        if (signal?.aborted) return this._cancelled();
         lastError = result.error;
 
         // skipFailureCount: a deterministic "can't do this input" is not a failure.
-        if (!result.skipFailureCount) {
-          this._failureCount[id] = (this._failureCount[id] || 0) + 1;
-          logger.warn(`Provider ${id} failed (${this._failureCount[id]}/${this._skipThreshold})`);
-        }
+        if (!result.skipFailureCount) this._recordFailure(id);
 
         if (!enableFallback) {
           return { success: false, error: result.error, provider: id };
         }
 
       } catch (error) {
-        this._failureCount[id] = (this._failureCount[id] || 0) + 1;
+        if (signal?.aborted) return this._cancelled();
+        this._recordFailure(id);
         logger.error(`Provider ${id} error:`, error);
         lastError = error.message;
 
@@ -635,20 +683,13 @@ export class TranslationService {
     }
 
     // Every provider was tried or skipped: clear the skip-list and retry once.
-    if (usableProviders.length === 0 && Object.keys(this._failureCount).length > 0) {
+    if (usableProviders.length === 0 && Object.keys(this._failures).length > 0) {
       logger.debug('All providers skipped, resetting failure counts...');
-      this._failureCount = {};
+      this._failures = {};
       return this.translate(text, options);
     }
 
-    // `detail`: the last provider's own words, for callers that show them.
-    return {
-      success: false,
-      error: tried.length > 0
-        ? _t('svc.allFailed', '所有翻译源均失败') + ` (${tried.join(', ')})`
-        : _t('svc.noProvider', '没有可用的翻译源'),
-      ...(lastError ? { detail: lastError } : {}),
-    };
+    return this._allFailed(tried, lastError);
   }
 
   // Streaming variant. Same shape as translate() but pipes chunks through
@@ -664,7 +705,6 @@ export class TranslationService {
       template = 'natural',
       enableFallback = true,
       privacyMode = PRIVACY_MODE_IDS.STANDARD,
-      useCache = true,
       signal = undefined,
     } = options;
     const glossaryTerms = this._termsFor(options, targetLang);
@@ -673,36 +713,27 @@ export class TranslationService {
     const promptTerms = termsForPrompt(glossaryTerms, processed);
     const context = promptContext(options.context);
 
-    const { usableProviders, firstAvailableId, firstModel } = this._selectProviders({ privacyMode, targetLang });
-
-    const cacheKey = this._getCacheKey(processed, { targetLang, template, providerId: firstAvailableId, model: firstModel, terms: this._keyTerms(firstAvailableId, promptTerms) });
-    const cacheable = useCache && !this._readsContext(firstAvailableId, context) && !options.systemPrompt?.content;
-    const cached = this._checkCache(cacheKey, { useCache: cacheable, privacyMode });
-
-    const finalizeCtx = { protectedMap, glossaryTerms, sourceText: text, cacheKey, useCache: cacheable, privacyMode, sourceLang, targetLang };
-
-    if (cached) {
-      const fields = this._textFields(cached.text, finalizeCtx);
-
-      // Replay the cached result as a single chunk.
-      if (onChunk) {
-        onChunk(fields.text);
-      }
-
-      return {
-        success: true,
-        ...fields,
-        fromCache: true,
-      };
-    }
+    const usableProviders = this._selectProviders({ privacyMode, targetLang });
 
     const tried = [];
     let lastError = null;
 
     for (const id of usableProviders) {
-
       const provider = getProvider(id);
       if (!provider) continue;
+      if (signal?.aborted) return this._cancelled();
+
+      const finalizeCtx = {
+        protectedMap, glossaryTerms, sourceText: text, privacyMode, sourceLang, targetLang,
+        ...this._cacheSlot(id, { processed, targetLang, template, promptTerms, context, options }),
+      };
+      const cached = this._checkCache(finalizeCtx.cacheKey, finalizeCtx);
+      if (cached) {
+        const result = this._fromCache(cached, finalizeCtx);
+        // Replay the cached result as a single chunk.
+        if (onChunk) onChunk(result.text);
+        return result;
+      }
 
       tried.push(id);
 
@@ -738,13 +769,12 @@ export class TranslationService {
           }
 
           if (result.success) {
-            this._failureCount[id] = 0;
+            this._recordSuccess(id);
             return this._finalize(result.text || fullText, id, finalizeCtx);
           }
+          if (signal?.aborted) return this._cancelled();
           lastError = result.error;
-          if (!result.skipFailureCount) {
-            this._failureCount[id] = (this._failureCount[id] || 0) + 1;
-          }
+          if (!result.skipFailureCount) this._recordFailure(id);
           if (!enableFallback) {
             return { success: false, error: lastError || _t('svc.translateFailed', '翻译失败'), provider: id };
           }
@@ -760,7 +790,7 @@ export class TranslationService {
           });
 
           if (result.success) {
-            this._failureCount[id] = 0;
+            this._recordSuccess(id);
 
             const finalized = this._finalize(result.text, id, finalizeCtx);
             if (onChunk) {
@@ -768,18 +798,18 @@ export class TranslationService {
             }
             return finalized;
           }
+          if (signal?.aborted) return this._cancelled();
           lastError = result.error;
-          if (!result.skipFailureCount) {
-            this._failureCount[id] = (this._failureCount[id] || 0) + 1;
-          }
+          if (!result.skipFailureCount) this._recordFailure(id);
           if (!enableFallback) {
             return { success: false, error: lastError || _t('svc.translateFailed', '翻译失败'), provider: id };
           }
         }
 
       } catch (error) {
+        if (signal?.aborted) return this._cancelled();
         lastError = error.message;
-        this._failureCount[id] = (this._failureCount[id] || 0) + 1;
+        this._recordFailure(id);
         logger.error(`Stream provider ${id} error:`, error);
 
         if (!enableFallback) {
@@ -788,19 +818,13 @@ export class TranslationService {
       }
     }
 
-    if (usableProviders.length === 0 && Object.keys(this._failureCount).length > 0) {
+    if (usableProviders.length === 0 && Object.keys(this._failures).length > 0) {
       logger.debug('All stream providers skipped, resetting...');
-      this._failureCount = {};
+      this._failures = {};
       return this.translateStream(text, options, onChunk);
     }
 
-    // Mirror translate(): a real last error beats "no providers available".
-    return {
-      success: false,
-      error: tried.length > 0
-        ? (lastError || _t('svc.allFailed', '所有翻译源均失败')) + ` (${tried.join(', ')})`
-        : _t('svc.noProvider', '没有可用的翻译源'),
-    };
+    return this._allFailed(tried, lastError);
   }
 
   // ===== Batch =====

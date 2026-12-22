@@ -274,6 +274,16 @@ export function getShortErrorMessage(error, options = {}) {
 
   // Locale-appropriate separator.
   const sep = i18n.language?.startsWith('zh') ? '：' : ': ';
+
+  // An unclassified error carries its own text.
+  if (formatted.type === ERROR_TYPES.UNKNOWN) {
+    const raw = String(formatted.detail).trim();
+    if (raw && !['undefined', 'null', '[object Object]'].includes(raw)) {
+      const shown = raw.length > 160 ? `${raw.slice(0, 159)}…` : raw;
+      return `${formatted.title}${sep}${shown}`;
+    }
+  }
+
   return `${formatted.title}${sep}${formatted.message}`;
 }
 

@@ -221,6 +221,30 @@ describe('document segment notes', () => {
       expect(result.current.notes[0]).toBe('note');
     });
 
+    it('ends with its document: late notes are dropped and the next batch is free to run', async () => {
+      const releases = [];
+      runAiAction.mockImplementation(() => new Promise((r) => { releases.push(r); }));
+      const { result } = renderHook(() => useSegmentNotes(options));
+      const long = Array.from({ length: 5 }, (_, i) => seg(i, `old ${i}`));
+
+      let old;
+      act(() => { old = result.current.explainAll(long, { concurrency: 1 }); });
+      act(() => { result.current.reset(); });
+      expect(result.current.batch).toBeNull();
+
+      let next;
+      act(() => { next = result.current.explainAll([seg(0, 'new 0')], { concurrency: 1 }); });
+      await act(async () => { releases[0]({ success: true, content: 'old note' }); await old; });
+
+      expect(await old).toBeNull();
+      expect(result.current.notes).toEqual({});
+      expect(result.current.batch).toEqual({ done: 0, total: 1 });
+
+      await act(async () => { releases[1]({ success: true, content: 'new note' }); await next; });
+      expect(result.current.notes).toEqual({ 0: 'new note' });
+      expect(runAiAction).toHaveBeenCalledTimes(2);
+    });
+
     it('refuses to start while a single explanation is in flight', async () => {
       let release;
       runAiAction.mockReturnValue(new Promise((r) => { release = r; }));

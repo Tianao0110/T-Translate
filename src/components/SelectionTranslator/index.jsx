@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pin, Volume2, VolumeX, X, Loader2 } from 'lucide-react';
+import { v4 as uuidv4 } from 'uuid';
 import translationService from '../../translation/stack-client.js';
 import ttsManager, { TTS_STATUS } from '../../tts/index.js';
 import AiActionIcon from '../shared/AiActionIcon.jsx';
@@ -9,7 +10,7 @@ import { resolveActionLabel, runAiAction } from '../../ai/ai-action-runner.js';
 import { classifyContent } from '../../ai/content-kind.js';
 import { getUnderstandAction } from '../../config/ai-actions.js';
 import createLogger from '../../core/logger.js';
-import { getShortErrorMessage } from '../../core/error-handler.js';
+import { detectErrorType, ERROR_TYPES, getShortErrorMessage } from '../../core/error-handler.js';
 import { resolveSameLanguageTarget, detectLanguage } from '../../core/text.js';
 import './styles.css';
 
@@ -108,6 +109,8 @@ const SelectionTranslator = () => {
   const prefetchedTextRef = useRef(null);
   // Bumped by resetSession; async paths bail when a newer session started.
   const generationRef = useRef(0);
+  // Id of the model request behind the card, for the next session to cancel.
+  const requestIdRef = useRef(null);
   // Work area of the display the selection happened on; placement clamps to it.
   const screenBoundsRef = useRef(null);
   // True while adjustWindowToContent is moving the window programmatically.
@@ -153,6 +156,8 @@ const SelectionTranslator = () => {
   // scrubs the previous session and bumps the generation.
   const resetSession = () => {
     generationRef.current += 1;
+    if (requestIdRef.current) translationService.abortRequest(requestIdRef.current);
+    requestIdRef.current = null;
     ttsManager.stop();
     if (autoHideTimerRef.current) { clearTimeout(autoHideTimerRef.current); autoHideTimerRef.current = null; }
     if (triggerReadyTimerRef.current) { clearTimeout(triggerReadyTimerRef.current); triggerReadyTimerRef.current = null; }
@@ -549,7 +554,23 @@ const SelectionTranslator = () => {
     return () => clearTimeout(timer);
   }, [mode, isFrozen, cardHovered, settings.triggerTimeout]);
 
+  const cancellable = async (send) => {
+    const requestId = uuidv4();
+    requestIdRef.current = requestId;
+    try {
+      return await send(requestId);
+    } finally {
+      if (requestIdRef.current === requestId) requestIdRef.current = null;
+    }
+  };
+
+  // Throws when a newer session took over; the caller drops the outcome.
+  const assertCurrent = (gen) => {
+    if (gen !== generationRef.current) throw new Error('superseded');
+  };
+
   const translateText = async (text, retryCount = 0, overrideTargetLang = null, overrideSourceLang = null, overrideBehavior = null) => {
+    const gen = generationRef.current;
     // Override > state > default.
     const requestedTarget = overrideTargetLang || translation.targetLanguage || 'zh';
     const sourceLang = overrideSourceLang || translation.sourceLanguage || 'auto';
@@ -558,6 +579,7 @@ const SelectionTranslator = () => {
     // Text already in the target language: per
     // settings.translation.sameLanguageBehavior (resolveSameLanguageTarget).
     const detected = await translationService.detectLanguage(text, requestedTarget);
+    assertCurrent(gen);
     const resolved = resolveSameLanguageTarget(detected.inTarget, requestedTarget, behavior, sourceLang);
     const targetLang = resolved.targetLang;
 
@@ -576,14 +598,13 @@ const SelectionTranslator = () => {
 
     try {
       // Privacy fields are injected by the main-process facade.
-      const result = await translationService.translate(text, {
+      const result = await cancellable((requestId) => translationService.translate(text, {
         sourceLang: sourceLang,
         targetLang: targetLang,
-      });
+      }, { requestId }));
 
       if (!result.success) {
-        const errorMsg = getShortErrorMessage(result.error, { provider: result.provider });
-        throw new Error(errorMsg);
+        throw Object.assign(new Error(result.error), { provider: result.provider });
       }
 
       if (!result.text) {
@@ -592,16 +613,17 @@ const SelectionTranslator = () => {
 
       return result.text;
     } catch (err) {
+      assertCurrent(gen);
       // One automatic retry for transient network failures only.
-      if (retryCount < 1 && /fetch|network|timeout|ECONN|连接|超时|网络/i.test(err.message || '')) {
+      if (retryCount < 1 && [ERROR_TYPES.NETWORK, ERROR_TYPES.TIMEOUT].includes(detectErrorType(err))) {
         logger.debug('Retrying translation...');
         await new Promise(r => setTimeout(r, 1000));
+        assertCurrent(gen);
         // Forward override langs on retry.
         return translateText(text, retryCount + 1, overrideTargetLang, overrideSourceLang, overrideBehavior);
       }
 
-      const errorMsg = getShortErrorMessage(err);
-      throw new Error(errorMsg);
+      throw new Error(getShortErrorMessage(err, { provider: err.provider }));
     }
   };
 
@@ -641,18 +663,21 @@ const SelectionTranslator = () => {
   // the setting allows it and a chat model is there; otherwise, or when the
   // explanation fails, it is translated (docs/design/renderer.md §3).
   const produceCardText = async (text, cardSettings, overrideTargetLang = null, overrideSourceLang = null, overrideBehavior = null) => {
+    const gen = generationRef.current;
     explainedRef.current = null;
     const kind = cardSettings.autoExplain === false ? 'text' : classifyContent(text);
     const action = kind !== 'text' && ai.capabilities.text ? getUnderstandAction(ai.imported) : null;
     if (action) {
       const targetLanguage = overrideTargetLang || translation.targetLanguage || 'zh';
-      const result = await runAiAction(action, {
+      const result = await cancellable((requestId) => runAiAction(action, {
         sourceText: text,
         sourceLanguage: 'auto',
         targetLanguage,
         capabilities: { text: true },
         contentKind: kind,
-      });
+        requestId,
+      }));
+      assertCurrent(gen);
       if (result.success) {
         lastResolvedLangsRef.current = { sourceLanguage: detectLanguage(text), targetLanguage, passthrough: false };
         explainedRef.current = { actionId: action.id, record: action.history === 'attach' };

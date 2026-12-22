@@ -9,7 +9,8 @@ const MAX_CONSECUTIVE_FAILURES = 3;
  * Per-paragraph explanations for a document, keyed by segment. Same fold
  * contract as use-ai-actions: the first click runs the action, later clicks
  * put the note away and back. Notes live in a ref as well as state so
- * `explain` keeps its identity. reset() clears them for a new document.
+ * `explain` keeps its identity. reset() clears them for a new document and
+ * drops whatever was still running for the old one.
  */
 export default function useSegmentNotes({ capabilities, sourceLang, targetLang, onError }) {
   const [notes, setNotes] = useState({});
@@ -20,7 +21,10 @@ export default function useSegmentNotes({ capabilities, sourceLang, targetLang, 
 
   const notesRef = useRef({});
   const busyRef = useRef(false);
-  const stopRef = useRef(false);
+  // The batch in progress; each one gets its own object.
+  const batchRef = useRef({ stopped: true });
+  // Which document the notes belong to; reset() moves on to the next.
+  const epochRef = useRef(0);
 
   const putNote = useCallback((id, content) => {
     notesRef.current = { ...notesRef.current, [id]: content };
@@ -31,6 +35,7 @@ export default function useSegmentNotes({ capabilities, sourceLang, targetLang, 
   const runOne = useCallback(async (segment) => {
     const action = getAiAction('explain');
     if (!action) return 'no action';
+    const epoch = epochRef.current;
     const result = await runAiAction(action, {
       sourceText: segment.original,
       translatedText: segment.translated || '',
@@ -38,6 +43,7 @@ export default function useSegmentNotes({ capabilities, sourceLang, targetLang, 
       targetLanguage: targetLang,
       capabilities,
     });
+    if (epoch !== epochRef.current) return null;
     if (result.success) {
       putNote(segment.id, result.content);
       return null;
@@ -52,22 +58,26 @@ export default function useSegmentNotes({ capabilities, sourceLang, targetLang, 
     }
     if (busyRef.current) return;
 
+    const epoch = epochRef.current;
     busyRef.current = true;
     setRunningId(segment.id);
     try {
       const error = await runOne(segment);
       if (error) onError?.(error);
     } finally {
-      busyRef.current = false;
-      setRunningId(null);
+      if (epoch === epochRef.current) {
+        busyRef.current = false;
+        setRunningId(null);
+      }
     }
   }, [runOne, onError]);
 
   /**
    * Explain every paragraph that has no note yet (worker pool). Resolves
-   * with the finished note map as well as the counts.
+   * with the finished note map as well as the counts, or null when it could
+   * not run or the document changed under it.
    *
-   * @returns {{done: number, failed: number, skipped: number, stopped: boolean, notes: object}}
+   * @returns {{done: number, failed: number, skipped: number, stopped: boolean, notes: object} | null}
    */
   const explainAll = useCallback(async (segments, { concurrency = 2 } = {}) => {
     if (busyRef.current) return null;
@@ -80,8 +90,10 @@ export default function useSegmentNotes({ capabilities, sourceLang, targetLang, 
       return { done: 0, failed: 0, skipped, stopped: false, notes: notesRef.current };
     }
 
+    const epoch = epochRef.current;
+    const run = { stopped: false };
+    batchRef.current = run;
     busyRef.current = true;
-    stopRef.current = false;
     setBatch({ done: 0, total: pending.length });
 
     let cursor = 0;
@@ -92,16 +104,17 @@ export default function useSegmentNotes({ capabilities, sourceLang, targetLang, 
 
     const worker = async () => {
       for (;;) {
-        if (stopRef.current) return;
+        if (run.stopped) return;
         const index = cursor++;
         if (index >= pending.length) return;
 
         const error = await runOne(pending[index]);
+        if (epoch !== epochRef.current) return;
         if (error) {
           failed += 1;
           streak += 1;
           if (!firstError) firstError = error;
-          if (streak >= MAX_CONSECUTIVE_FAILURES) stopRef.current = true;
+          if (streak >= MAX_CONSECUTIVE_FAILURES) run.stopped = true;
         } else {
           done += 1;
           streak = 0;
@@ -115,16 +128,19 @@ export default function useSegmentNotes({ capabilities, sourceLang, targetLang, 
         Array.from({ length: Math.max(1, concurrency) }, () => worker())
       );
     } finally {
-      busyRef.current = false;
-      setBatch(null);
+      if (epoch === epochRef.current) {
+        busyRef.current = false;
+        setBatch(null);
+      }
     }
+    if (epoch !== epochRef.current) return null;
 
     // One report for the batch.
     if (firstError) onError?.(firstError);
-    return { done, failed, skipped, stopped: stopRef.current, notes: notesRef.current };
+    return { done, failed, skipped, stopped: run.stopped, notes: notesRef.current };
   }, [runOne, onError]);
 
-  const stopBatch = useCallback(() => { stopRef.current = true; }, []);
+  const stopBatch = useCallback(() => { batchRef.current.stopped = true; }, []);
 
   // Restore path: re-seat notes saved with the document's progress blob.
   // Existing notes win; non-string values are dropped.
@@ -140,9 +156,14 @@ export default function useSegmentNotes({ capabilities, sourceLang, targetLang, 
   }, []);
 
   const reset = useCallback(() => {
+    epochRef.current += 1;
+    batchRef.current.stopped = true;
+    busyRef.current = false;
     notesRef.current = {};
     setNotes({});
     setFolded({});
+    setRunningId(null);
+    setBatch(null);
   }, []);
 
   return { notes, folded, runningId, batch, explain, explainAll, stopBatch, seed, reset };

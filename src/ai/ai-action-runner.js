@@ -192,7 +192,7 @@ function normalizeReply(action, result, path) {
 async function runTextPath(action, context) {
   const messages = buildActionMessages(action, context, i18n.language || 'zh', 'text');
   if (!messages) return { success: false, error: _t('aiActions.badConfig', '动作配置无效') };
-  const result = await translationService.chatCompletion(messages, { requireChat: true });
+  const result = await translationService.chatCompletion(messages, { requireChat: true }, { requestId: context.requestId });
   return normalizeReply(action, result, 'text');
 }
 

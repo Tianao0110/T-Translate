@@ -3,6 +3,7 @@
 // heuristics: docs/design/main-process.md §6.
 
 const { desktopCapturer, nativeImage } = require('electron');
+const { pickMonitorForRect } = require('./monitor-match');
 
 let nodeScreenshots = null;
 try {
@@ -152,8 +153,14 @@ async function captureWithDesktopCapturer(displays, primaryDisplay, totalBounds,
   }
 }
 
-// `bounds` is in Electron logical coordinates; monitors are matched by
-// physical position first, then logical.
+// The capture monitor showing an Electron display.
+function monitorForDisplay(display, monitors) {
+  const { screen } = require('electron');
+  const rect = screen.dipToScreenRect(null, display.bounds);
+  return pickMonitorForRect(rect, monitors) || monitors[0];
+}
+
+// `bounds` is in Electron logical coordinates.
 function cropFromNodeScreenshots(data, bounds) {
   const { monitors, displays } = data;
 
@@ -176,28 +183,7 @@ function cropFromNodeScreenshots(data, bounds) {
 
   const scaleFactor = targetDisplay.scaleFactor;
 
-  let targetMonitor = monitors[0];
-
-  const physicalCenterX = centerX * scaleFactor;
-  const physicalCenterY = centerY * scaleFactor;
-
-  for (const monitor of monitors) {
-    if (physicalCenterX >= monitor.x && physicalCenterX < monitor.x + monitor.width &&
-        physicalCenterY >= monitor.y && physicalCenterY < monitor.y + monitor.height) {
-      targetMonitor = monitor;
-      break;
-    }
-  }
-
-  if (targetMonitor === monitors[0]) {
-    for (const monitor of monitors) {
-      if (centerX >= monitor.x && centerX < monitor.x + monitor.width &&
-          centerY >= monitor.y && centerY < monitor.y + monitor.height) {
-        targetMonitor = monitor;
-        break;
-      }
-    }
-  }
+  const targetMonitor = monitorForDisplay(targetDisplay, monitors);
 
   console.log('[Screenshot] Target monitor (node-screenshots):', targetMonitor.id,
     'at', targetMonitor.x, targetMonitor.y,
@@ -397,30 +383,7 @@ module.exports = {
 
       const scaleFactor = targetDisplay.scaleFactor;
 
-      // Match the monitor by physical origin (mixed-DPI safe), then by heuristics.
-      let targetMonitor = null;
-      const nativeOrigin = targetDisplay.nativeOrigin;
-      if (nativeOrigin) {
-        targetMonitor = processedMonitors.find(m =>
-          Math.abs(m.x - nativeOrigin.x) <= 1 && Math.abs(m.y - nativeOrigin.y) <= 1
-        ) || null;
-      }
-
-      if (!targetMonitor) {
-        const physicalCenterX = centerX * scaleFactor;
-        const physicalCenterY = centerY * scaleFactor;
-        targetMonitor = processedMonitors.find(m =>
-          physicalCenterX >= m.x && physicalCenterX < m.x + m.width &&
-          physicalCenterY >= m.y && physicalCenterY < m.y + m.height
-        ) || null;
-      }
-
-      if (!targetMonitor) {
-        targetMonitor = processedMonitors.find(m =>
-          centerX >= m.x && centerX < m.x + m.width &&
-          centerY >= m.y && centerY < m.y + m.height
-        ) || processedMonitors[0];
-      }
+      const targetMonitor = monitorForDisplay(targetDisplay, processedMonitors);
 
       console.log('[Screenshot] Target monitor:', targetMonitor.id,
         'at', targetMonitor.x, targetMonitor.y,

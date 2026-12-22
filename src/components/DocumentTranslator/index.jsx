@@ -431,7 +431,21 @@ const DocumentTranslator = ({
   const [isTranslating, setIsTranslating] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const pauseRef = useRef(false);
-  const abortRef = useRef(false);
+  const pausedAtRef = useRef(null);
+  // The pool run in progress; each start gets its own object.
+  const runRef = useRef({ stopped: true, docToken: 0 });
+  // Which document the paragraphs on screen belong to. Async work notes it at
+  // the start and drops its result once another document is open.
+  const docTokenRef = useRef(0);
+
+  // Paragraphs already sent finish and keep their result; no new ones start.
+  const stopTranslation = useCallback(() => {
+    runRef.current.stopped = true;
+    pauseRef.current = false;
+    pausedAtRef.current = null;
+    setIsPaused(false);
+    setIsTranslating(false);
+  }, []);
   
   const [parallelMode, setParallelMode] = useState(true);
   // Wired to settings.document.concurrency in loadDocumentSettings below.
@@ -513,6 +527,7 @@ const DocumentTranslator = ({
       .map((seg) => ({ text: textById[seg.id], sectionStart: sectionStarts.has(seg.id) }));
     if (!items.length) return false;
 
+    const docToken = docTokenRef.current;
     setDigestRunning(true);
     try {
       const stagePrompts = { whole: action.prompts, ...action.stagePrompts };
@@ -526,6 +541,7 @@ const DocumentTranslator = ({
         budget: capabilities.textLocal ? LOCAL_BUDGET : ONLINE_BUDGET,
         run,
       });
+      if (docToken !== docTokenRef.current) return false;
       if (result.success) {
         setDigest(result.content);
         setDigestWholeDoc(wholeDoc);
@@ -561,13 +577,14 @@ const DocumentTranslator = ({
       return;
     }
 
+    const docToken = docTokenRef.current;
     const todo = explainable.filter((s) => !aiNotes[s.id]).length;
     if (todo > 0) {
       const ok = await confirm(
         t('documentTranslator.summarizeAllConfirm', { count: todo }),
         { danger: false }
       );
-      if (!ok) return;
+      if (!ok || docToken !== docTokenRef.current) return;
     }
 
     const outcome = await explainAll(explainable, { concurrency });
@@ -842,6 +859,19 @@ const DocumentTranslator = ({
     return `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
   };
 
+  // Lets go of the open document: its run, notes, summary and glossary fixes
+  // are all keyed by paragraph ids the next document reuses.
+  const leaveDocument = useCallback(() => {
+    docTokenRef.current += 1;
+    stopTranslation();
+    resetNotes();
+    setDigest(null);
+    setTermModal(null);
+    setTermFixes([]);
+    setUndoneTerms(new Set());
+    setTermPopover(null);
+  }, [stopTranslation, resetNotes]);
+
   // Drag-drop handlers
   const handleDragOver = useCallback((e) => {
     e.preventDefault();
@@ -895,6 +925,7 @@ const DocumentTranslator = ({
         sourcePasswordRef.current = filePassword;
         setPreviewTarget(null);
 
+        leaveDocument();
         setDocument({
           filename: result.filename,
           format: result.format,
@@ -904,9 +935,6 @@ const DocumentTranslator = ({
         });
         setSegments(result.segments);
         setOutline(result.outline || []);
-        // Notes are keyed by segment id; a new document starts clean.
-        resetNotes();
-        setDigest(null);
         // A fresh parse lifts the secure-mode taint and drops the in-memory
         // translation cache with it.
         if (secureTaintRef.current) {
@@ -969,7 +997,7 @@ const DocumentTranslator = ({
       setIsLoading(false);
       setParseProgress(null);
     }
-  }, [sourceLang, targetLang, translationMode, resetNotes, notify, t]);
+  }, [sourceLang, targetLang, translationMode, leaveDocument, notify, t]);
 
   // Submit password
   const handlePasswordSubmit = useCallback(async () => {
@@ -1027,7 +1055,8 @@ const DocumentTranslator = ({
     setIsTranslating(true);
     setIsPaused(false);
     pauseRef.current = false;
-    abortRef.current = false;
+    const run = { stopped: false, docToken: docTokenRef.current };
+    runRef.current = run;
     setStartTime(Date.now());
     
     // Collect pending segments
@@ -1068,32 +1097,32 @@ const DocumentTranslator = ({
     // Re-read so a settings change applies to the next run without remount.
     const docSettings = await readDocumentSettings();
     setConcurrency(docSettings.concurrency);
-    await translateWithPool(toTranslate, parallelMode ? docSettings.concurrency : 1);
+    await translateWithPool(toTranslate, parallelMode ? docSettings.concurrency : 1, run);
 
+    // Stopped: a newer run may own the state by now.
+    if (run.stopped) return;
     setIsTranslating(false);
-    if (!abortRef.current) {
-      notify?.(t('documentTranslator.notify.translationComplete'), 'success');
-      notifyTaskDone(
-        t('documentTranslator.sysNotify.translateDoneTitle'),
-        t('documentTranslator.sysNotify.translateDoneBody', { name: document?.filename || '' }),
-        onActivate
-      );
-    }
+    notify?.(t('documentTranslator.notify.translationComplete'), 'success');
+    notifyTaskDone(
+      t('documentTranslator.sysNotify.translateDoneTitle'),
+      t('documentTranslator.sysNotify.translateDoneBody', { name: document?.filename || '' }),
+      onActivate
+    );
   };
 
   // Worker pool over single-segment translation; each segment gets its own
   // success / error state.
-  const translateWithPool = async (toTranslate, poolSize) => {
+  const translateWithPool = async (toTranslate, poolSize, run) => {
     let cursor = 0;
     const worker = async () => {
       for (;;) {
-        while (pauseRef.current && !abortRef.current) {
+        while (pauseRef.current && !run.stopped) {
           await new Promise(resolve => setTimeout(resolve, 100));
         }
-        if (abortRef.current) return;
+        if (run.stopped) return;
         const index = cursor++;
         if (index >= toTranslate.length) return;
-        await translateSingleSegment(toTranslate[index]);
+        await translateSingleSegment(toTranslate[index], run.docToken);
       }
     };
     await Promise.all(
@@ -1101,11 +1130,16 @@ const DocumentTranslator = ({
     );
   };
 
-  const translateSingleSegment = async (segment) => {
-    setSegments(prev => prev.map(s => 
-      s.id === segment.id ? { ...s, status: STATUS.TRANSLATING } : s
-    ));
-    
+  // Updates one paragraph; false once the document it was for is gone.
+  const patchSegment = (docToken, segmentId, patch) => {
+    if (docToken !== docTokenRef.current) return false;
+    setSegments(prev => prev.map(s => (s.id === segmentId ? { ...s, ...patch } : s)));
+    return true;
+  };
+
+  const translateSingleSegment = async (segment, docToken) => {
+    if (!patchSegment(docToken, segment.id, { status: STATUS.TRANSLATING })) return;
+
     try {
       const result = await translationService.translate(segment.original, {
         sourceLang,
@@ -1118,29 +1152,15 @@ const DocumentTranslator = ({
       if (!translated) {
         throw new Error(result.error || 'Empty translation result');
       }
+      if (!patchSegment(docToken, segment.id, { status: STATUS.COMPLETED, translated })) return;
       const cacheKey = `${segment.original}|${sourceLang}|${targetLang}`;
       translationCache.current.set(cacheKey, translated);
-
-      setSegments(prev => prev.map(s =>
-        s.id === segment.id ? {
-          ...s,
-          status: STATUS.COMPLETED,
-          translated,
-        } : s
-      ));
     } catch (error) {
-      setSegments(prev => prev.map(s => 
-        s.id === segment.id ? { 
-          ...s, 
-          status: STATUS.ERROR, 
-          error: error.message,
-        } : s
-      ));
+      patchSegment(docToken, segment.id, { status: STATUS.ERROR, error: error.message });
     }
   };
 
   // Pause / resume: resuming shifts the timer epoch by the paused span.
-  const pausedAtRef = useRef(null);
   const togglePause = () => {
     const next = !pauseRef.current;
     pauseRef.current = next;
@@ -1153,23 +1173,13 @@ const DocumentTranslator = ({
     }
   };
 
-  // Stop translation
-  const stopTranslation = () => {
-    abortRef.current = true;
-    pauseRef.current = false;
-    pausedAtRef.current = null;
-    setIsPaused(false);
-    setIsTranslating(false);
-  };
-
   // Retry one segment
   const retrySegment = async (segmentId) => {
     const segment = segments.find(s => s.id === segmentId);
     if (!segment) return;
-    
-    setSegments(prev => prev.map(s => 
-      s.id === segmentId ? { ...s, status: STATUS.TRANSLATING } : s
-    ));
+
+    const docToken = docTokenRef.current;
+    patchSegment(docToken, segmentId, { status: STATUS.TRANSLATING });
     
     try {
       const result = await translationService.translate(segment.original, {
@@ -1179,34 +1189,22 @@ const DocumentTranslator = ({
         context: contextFor(segment),
       });
 
-      if (result.success) {
-        setSegments(prev => prev.map(s =>
-          s.id === segmentId ? {
-            ...s,
-            status: STATUS.COMPLETED,
-            translated: result.text || result.translatedText || '',
-          } : s
-        ));
-        notify?.(t('documentTranslator.notify.retrySuccess'), 'success');
-      } else {
-        throw new Error(result.error);
-      }
+      if (!result.success) throw new Error(result.error);
+      const translated = result.text || result.translatedText || '';
+      if (!patchSegment(docToken, segmentId, { status: STATUS.COMPLETED, translated })) return;
+      notify?.(t('documentTranslator.notify.retrySuccess'), 'success');
     } catch (error) {
-      setSegments(prev => prev.map(s => 
-        s.id === segmentId ? { 
-          ...s, 
-          status: STATUS.ERROR, 
-          error: error.message,
-        } : s
-      ));
+      if (!patchSegment(docToken, segmentId, { status: STATUS.ERROR, error: error.message })) return;
       notify?.(t('documentTranslator.notify.retryFailed', { error: error.message }), 'error');
     }
   };
 
   // Retry all failed
   const retryAllFailed = async () => {
+    const docToken = docTokenRef.current;
     const failedIds = segments.filter(s => s.status === STATUS.ERROR).map(s => s.id);
     for (const id of failedIds) {
+      if (docToken !== docTokenRef.current) return;
       await retrySegment(id);
     }
   };
@@ -1217,17 +1215,18 @@ const DocumentTranslator = ({
     if (!segment || segment.status !== STATUS.COMPLETED) return;
     const cacheKey = `${segment.original}|${sourceLang}|${targetLang}`;
     translationCache.current.delete(cacheKey);
-    setSegments(prev => prev.map(s => s.id === segmentId ? { ...s, status: STATUS.TRANSLATING, edited: false } : s));
+    const docToken = docTokenRef.current;
+    patchSegment(docToken, segmentId, { status: STATUS.TRANSLATING, edited: false });
     try {
       const result = await translationService.translate(segment.original, { sourceLang, targetLang, ...buildTranslateOptions(), context: contextFor(segment) });
       if (result.success) {
         const translated = result.text || result.translatedText || '';
+        if (!patchSegment(docToken, segmentId, { status: STATUS.COMPLETED, translated, edited: false })) return;
         translationCache.current.set(cacheKey, translated);
-        setSegments(prev => prev.map(s => s.id === segmentId ? { ...s, status: STATUS.COMPLETED, translated, edited: false } : s));
         notify?.(t('documentTranslator.notify.retranslateSuccess'), 'success');
       } else { throw new Error(result.error); }
     } catch (error) {
-      setSegments(prev => prev.map(s => s.id === segmentId ? { ...s, status: STATUS.ERROR, error: error.message } : s));
+      if (!patchSegment(docToken, segmentId, { status: STATUS.ERROR, error: error.message })) return;
       notify?.(t('documentTranslator.notify.retryFailed', { error: error.message }), 'error');
     }
   };
@@ -1403,14 +1402,10 @@ const DocumentTranslator = ({
 
   // Clear current document
   const clearDocument = () => {
-    if (isTranslating) {
-      stopTranslation();
-    }
+    leaveDocument();
     setDocument(null);
     setSegments([]);
     setOutline([]);
-    resetNotes();
-    setDigest(null);
     setStartTime(null);
     setElapsedTime(0);
     setPendingRestore(null);

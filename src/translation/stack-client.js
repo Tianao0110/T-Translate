@@ -60,11 +60,12 @@ class StackClient {
     return b.reload();
   }
 
-  async translate(text, options = {}) {
+  // `requestId`: the caller's own id for abortRequest().
+  async translate(text, options = {}, { requestId } = {}) {
     const b = bridge();
     if (!b) return NO_BRIDGE;
     try {
-      return await b.translate({ text, options: stripPrivacy(options) });
+      return await b.translate({ text, options: stripPrivacy(options), ...(requestId ? { requestId } : {}) });
     } catch (e) {
       logger.error('translate IPC failed:', e);
       return { success: false, error: e.message };
@@ -174,11 +175,11 @@ class StackClient {
     await b.abort(sid).catch(() => {});
   }
 
-  async chatCompletion(messages, options = {}) {
+  async chatCompletion(messages, options = {}, { requestId } = {}) {
     const b = bridge();
     if (!b) return NO_BRIDGE;
     try {
-      return await b.chat({ messages, options: stripPrivacy(options) });
+      return await b.chat({ messages, options: stripPrivacy(options), ...(requestId ? { requestId } : {}) });
     } catch (e) {
       logger.error('chat IPC failed:', e);
       return { success: false, error: e.message };

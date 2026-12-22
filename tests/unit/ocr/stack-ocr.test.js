@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { OCREngineManager } from '../../../src/stack/ocr/manager.js';
 import { configureRuntime } from '../../../src/stack/runtime.js';
+import { getPrivacyModeConfig } from '../../../src/stack/privacy-modes.js';
 
 const IMG = 'data:image/png;base64,AAAA';
 
@@ -146,5 +147,60 @@ describe('stack OCREngineManager', () => {
     // Next request without priority uses the default order again
     const next = await manager.recognize(IMG, {});
     expect(next.engine).toBe('rapid-ocr');
+  });
+});
+
+describe('privacy modes hold on every path to an engine', () => {
+  const OFFLINE = { allowedEngines: getPrivacyModeConfig('offline').allowedOcrEngines, requireLocalVision: true };
+  const SECURE = { allowedEngines: getPrivacyModeConfig('secure').allowedOcrEngines };
+  const REMOTE = { llmEndpoint: 'http://192.168.1.20:1234/v1', llmModel: 'vlm' };
+  const unreadable = async () => ({ success: false, error: 'nothing' });
+  const seen = () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ choices: [{ message: { content: 'seen' } }], usage: { prompt_tokens: 640 } }),
+    text: async () => '',
+  });
+
+  it('offline: a remote vision endpoint never gets the image, named or in the walk', async () => {
+    const fetchMock = vi.fn(async () => seen());
+    configureRuntime({ fetch: fetchMock, localOcr: { paddle: unreadable, windows: unreadable, isWindows: true } });
+    const manager = await makeManager(REMOTE);
+
+    expect((await manager.recognize(IMG, { engine: 'llm-vision', ...OFFLINE })).success).toBe(false);
+    expect((await manager.recognize(IMG, { ...OFFLINE })).success).toBe(false);
+    expect((await manager.recognize(IMG, { priority: ['llm-vision'], ...OFFLINE })).success).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('offline: naming the remote vision engine still gets a local read', async () => {
+    const manager = await makeManager(REMOTE);
+    const result = await manager.recognize(IMG, { engine: 'llm-vision', ...OFFLINE });
+    expect(result.success).toBe(true);
+    expect(result.engine).toBe('rapid-ocr');
+  });
+
+  it('offline: a vision endpoint on this machine keeps working', async () => {
+    const fetchMock = vi.fn(async () => seen());
+    configureRuntime({ fetch: fetchMock });
+    const manager = await makeManager({ llmEndpoint: 'http://127.0.0.1:1234/v1', llmModel: 'vlm' });
+    const result = await manager.recognize(IMG, { engine: 'llm-vision', ...OFFLINE });
+    expect(result.text).toBe('seen');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('secure: no fallback reaches Windows OCR', async () => {
+    const missing = async () => ({ success: false, error: 'missing', errorCode: 'BASE_MODELS_MISSING' });
+    configureRuntime({ localOcr: { paddle: missing, windows: windowsMock, isWindows: true } });
+    const manager = await makeManager();
+
+    const named = await manager.recognize(IMG, { engine: 'rapid-ocr', ...SECURE });
+    expect(named).toMatchObject({ success: false, errorCode: 'BASE_MODELS_MISSING' });
+    await manager.recognize(IMG, { engine: 'tengine-vision', ...SECURE });
+    await manager._recognizeWithLocalChain(IMG, SECURE);
+    expect(windowsMock).not.toHaveBeenCalled();
+
+    // Standard mode still degrades to it.
+    expect((await manager.recognize(IMG, { engine: 'rapid-ocr' })).engine).toBe('windows-ocr');
   });
 });

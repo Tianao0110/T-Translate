@@ -16,6 +16,9 @@ const VISION_PROMPT_TOKEN_FLOOR = 150;
 // both the 400-body sniff and the token floor produce it.
 const VISION_UNSUPPORTED = 'Model does not support vision / 当前模型不支持图片识别，请加载视觉模型 (Qwen-VL, LLaVA)';
 
+// A whole reply that only says the image holds no text.
+const NOTHING_FOUND_REPLY = /^[\s\p{P}\p{S}]*(?:no text(?: (?:was |is )?(?:detected|found))?|(?:i )?(?:cannot|can['’]t) detect any text)(?: in (?:the|this) image)?[\s\p{P}\p{S}]*$/iu;
+
 function isVisionRejection(status, errorText) {
   const lower = errorText.toLowerCase();
   return status === 400 && (
@@ -238,9 +241,7 @@ ${langHint ? `5. The text is likely in ${langHint}` : ''}`;
       })
       .trim();
 
-    if (cleaned.includes('[NO TEXT DETECTED]') ||
-        cleaned.toLowerCase().includes('no text') ||
-        cleaned.toLowerCase().includes('cannot detect')) {
+    if (cleaned.includes('[NO TEXT DETECTED]') || NOTHING_FOUND_REPLY.test(cleaned)) {
       return '';
     }
 

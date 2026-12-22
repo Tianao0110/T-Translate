@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { detectErrorType, ERROR_TYPES } from '../../../src/core/error-handler.js';
+import { detectErrorType, getShortErrorMessage, ERROR_TYPES } from '../../../src/core/error-handler.js';
+import i18n from '../../../src/i18n.js';
 
 // Provider-layer strings were migrated to i18n (both languages). detectErrorType
 // must keep classifying them from EITHER locale, or the English UI loses the
@@ -35,4 +36,30 @@ describe('detectErrorType — bilingual provider messages', () => {
       expect(detectErrorType(input)).toBe(expected);
     });
   }
+});
+
+describe('getShortErrorMessage', () => {
+  const sep = () => (i18n.language?.startsWith('zh') ? '：' : ': ');
+  const short = (type) => `${i18n.t(`errors.${type}.title`)}${sep()}`;
+  const generic = () => short('unknown') + i18n.t('errors.unknown.message');
+
+  it('shows the raw text of an unknown error', () => {
+    expect(getShortErrorMessage('  model file is corrupted ')).toBe(`${short('unknown')}model file is corrupted`);
+    expect(getShortErrorMessage(new Error('disk full'))).toBe(`${short('unknown')}disk full`);
+  });
+
+  it('cuts a long raw text at 160 characters', () => {
+    expect(getShortErrorMessage('x'.repeat(160))).toBe(short('unknown') + 'x'.repeat(160));
+    expect(getShortErrorMessage('x'.repeat(161))).toBe(`${short('unknown')}${'x'.repeat(159)}…`);
+  });
+
+  for (const input of ['', '   ', undefined, null, {}]) {
+    it(`keeps the generic wording for ${JSON.stringify(input)}`, () => {
+      expect(getShortErrorMessage(input)).toBe(generic());
+    });
+  }
+
+  it('leaves a known type unchanged', () => {
+    expect(getShortErrorMessage('请求超时')).toBe(short('timeout') + i18n.t('errors.timeout.message'));
+  });
 });
