@@ -90,8 +90,8 @@ const electronAPI = {
     },
   },
   clipboard: {
-    readText: () => ipcRenderer.invoke("read-clipboard-text"),
-    writeText: (text) => ipcRenderer.send("write-clipboard-text", text),
+    readText: () => ipcRenderer.invoke("clipboard:read-text"),
+    writeText: (text) => ipcRenderer.invoke("clipboard:write-text", text),
   },
   // Reads one JSON file; no other file access.
   fs: {

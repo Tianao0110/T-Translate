@@ -6,7 +6,7 @@ import { describe, it, expect, vi } from 'vitest';
 vi.mock('../../../src/translation/stack-client.js', () => ({ default: {} }));
 vi.mock('../../../src/core/logger.js', () => ({ default: () => ({ error: vi.fn() }) }));
 
-const { cleanProofread, canProofread } = await import('../../../src/components/TranslationPanel/hooks/useProofread.js');
+const { cleanProofread, canProofread } = await import('../../../src/components/TranslationPanel/hooks/use-proofread.js');
 
 describe('cleanProofread', () => {
   it('takes a corrected sentence as is', () => {

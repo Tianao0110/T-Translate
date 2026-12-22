@@ -1,13 +1,12 @@
-﻿/* src/styles/App.css */
-/* 全局共享样式 + 遗留组件样式 (待逐步迁移到各组件目录) */
+﻿
+/* Shared global styles */
 
-/* ==================== 根变量定义 ==================== */
+/* ===== Root variables ===== */
 :root {
-  /* 字体大小（用户可调整） */
+  /* User adjustable */
   --base-font-size: 14px;
   
-  /* 浅色主题 · 石板蓝灰（2026-07 柔化：中性色注入冷石板色相、边框后退半档、
-     对比回收——纯灰=毛坯感的病根，见主题提案 v4） */
+  /* Light theme: slate blue-gray */
   --bg-primary: #fbfcfd;
   --bg-secondary: #f3f5f8;
   --bg-tertiary: #e9edf2;
@@ -50,12 +49,12 @@
   --transition: all 0.2s ease;
 }
 
-/* 应用基础字体大小 */
+/* Base font size */
 body {
   font-size: var(--base-font-size);
 }
 
-/* 主要内容区域使用基础字体 */
+/* Main content uses the base font */
 .translation-panel,
 .setting-content,
 .sel-text,
@@ -63,8 +62,7 @@ body {
   font-size: var(--base-font-size);
 }
 
-/* 深色主题 · 琥珀夜读（2026-07 护眼向：暖中性炭底座去蓝光、柔白降眩光、
-   琥珀强调色——金底上必须用深字，全仓 text-on-accent 已随迁） */
+/* Dark theme: warm charcoal and amber. Text on amber must be dark. */
 [data-theme="dark"] {
   --bg-primary: #191817;
   --bg-secondary: #211f1d;
@@ -90,45 +88,44 @@ body {
   --shadow-lg: 0 10px 25px rgba(0, 0, 0, 0.45);
 }
 
-/* 🌿 青绿主题 · 青碧水色（2026-07：底色从"泛青冷白"加饱和到湖水青碧，
-   文字换同族墨青——修的是"太白/太冷"，翡翠强调与渐变元素全部保留） */
+/* Fresh theme: aqua with ink-green text */
 [data-theme="fresh"] {
-  /* 背景：青碧水色（色相 ~170°，有真实色量而非泛白） */
+  /* Background */
   --bg-primary: #ecf6f4;
   --bg-secondary: #dfeeeb;
   --bg-tertiary: #cfe5e0;
   --bg-hover: rgba(13, 148, 136, 0.08);
   --bg-active: rgba(13, 148, 136, 0.15);
 
-  /* 文字：墨青（与底同族，告别冷石板灰） */
+  /* Text */
   --text-primary: #1e3431;
   --text-secondary: #4a625d;
   --text-tertiary: #7f938f;
   --text-inverse: #ffffff;
 
-  /* 边框：青碧 tint，米白底上比旧值加强半档 */
+  /* Borders */
   --border-primary: rgba(13, 148, 136, 0.25);
   --border-secondary: rgba(13, 148, 136, 0.15);
 
-  /* 强调色：翡翠不动（fresh 的灵魂） */
+  /* Accent */
   --accent-primary: #10b981;
   --accent-hover: #059669;
   --accent-active: #047857;
   --text-on-accent: #ffffff;
 
-  /* 状态色 */
+  /* Status */
   --success: #22c55e;
   --warning: #f59e0b;
   --error: #ef4444;
   --info: #0ea5e9;
 
-  /* 柔和阴影 */
+  /* Soft shadows */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.06);
   --shadow-lg: 0 10px 20px rgba(0, 0, 0, 0.08);
 }
 
-/* ==================== 全局样式 ==================== */
+/* ===== Global ===== */
 * {
   margin: 0;
   padding: 0;
@@ -145,7 +142,7 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* ==================== 应用容器 ==================== */
+/* ===== App container ===== */
 .app {
   display: flex;
   flex-direction: column;
@@ -157,7 +154,7 @@ body {
   height: 100vh;
 }
 
-/* ==================== 侧边栏 ==================== */
+/* ===== Sidebar ===== */
 .sidebar {
   position: relative;
   width: 200px;
@@ -172,7 +169,7 @@ body {
   width: 60px;
 }
 
-/* 工具栏 */
+/* Toolbar */
 .toolbar {
   display: flex;
   align-items: center;
@@ -183,29 +180,7 @@ body {
   gap: 16px;
 }
 
-.language-select {
-  padding: 6px 12px;
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-md);
-  background-color: var(--bg-primary);
-  color: var(--text-primary);
-  font-size: 14px;
-  cursor: pointer;
-  transition: var(--transition);
-  min-width: 120px;
-}
-
-.language-select:hover {
-  border-color: var(--accent-primary);
-}
-
-.language-select:focus {
-  outline: none;
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-primary) 10%, transparent);
-}
-
-/* 翻译内容区 */
+/* Translation content */
 
 .char-count {
   font-size: 12px;
@@ -213,9 +188,7 @@ body {
   font-weight: normal;
 }
 
-/* 翻译按钮区 */
-
-/* ==================== 历史面板 ==================== */
+/* ===== History panel ===== */
 .history-panel {
   height: 100%;
   overflow: auto;
@@ -273,7 +246,7 @@ body {
   color: var(--success);
 }
 
-/* ==================== 设置面板 ==================== */
+/* ===== Settings panel ===== */
 .settings-panel {
   height: 100%;
   overflow: auto;
@@ -323,7 +296,7 @@ body {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-primary) 10%, transparent);
 }
 
-/* ==================== 空状态 ==================== */
+/* ===== Empty state ===== */
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -342,7 +315,7 @@ body {
   font-size: 14px;
 }
 
-/* ==================== 通知 ==================== */
+/* ===== Notification ===== */
 .notification {
   position: fixed;
   bottom: 20px;
@@ -391,13 +364,13 @@ body {
   }
 }
 
-/* ==================== 动画 ==================== */
+/* ===== Animations ===== */
 @keyframes pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.5; }
 }
 
-/* ==================== 滚动条样式 ==================== */
+/* ===== Scrollbar ===== */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -416,29 +389,29 @@ body {
   background: var(--text-secondary);
 }
 
-/* ==================== 选中文本样式 ==================== */
+/* ===== Text selection ===== */
 ::selection {
   background-color: color-mix(in srgb, var(--accent-primary) 20%, transparent);
   color: var(--text-primary);
 }
 
-/* ==================== Electron 窗口化专用样式 ==================== */
+/* ===== Electron window chrome ===== */
 
-/* 自定义标题栏容器 */
+/* Custom title bar */
 .titlebar {
-  height: 32px; /* 标准标题栏高度 */
+  height: 32px;
   background-color: var(--bg-secondary);
   display: flex;
   justify-content: space-between;
   align-items: center;
   border-bottom: 1px solid var(--border-primary);
-  /* 🔴 核心：允许拖动窗口 */
+  /* Drags the window */
   -webkit-app-region: drag; 
   user-select: none;
-  flex-shrink: 0; /* 防止被压缩 */
+  flex-shrink: 0; /* Do not shrink */
 }
 
-/* 标题栏文字拖动区 */
+/* Title drag area */
 .title-drag-region {
   flex: 1;
   height: 100%;
@@ -450,11 +423,11 @@ body {
   font-weight: 500;
 }
 
-/* 窗口控制按钮区域 (最小化/关闭) */
+/* Window controls */
 .window-controls {
   display: flex;
   height: 100%;
-  /* 🔴 核心：按钮区域必须设为不可拖动，否则无法点击 */
+  /* Must be no-drag or the buttons cannot be clicked */
   -webkit-app-region: no-drag; 
 }
 
@@ -476,13 +449,12 @@ body {
   background-color: var(--bg-hover);
 }
 
-/* 关闭按钮特殊样式 (红色背景) */
+/* Red close button */
 .window-control-btn.close:hover {
   background-color: #e81123;
   color: white;
 }
 
-/* 图标微调 */
 .window-control-btn svg {
   width: 14px;
   height: 14px;

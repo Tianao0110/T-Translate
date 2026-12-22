@@ -1,7 +1,6 @@
-/* SettingsPanel - 表单控件 */
-/* 输入框, 开关, 复选框, 滑块, Toggle, 按钮 */
+/* SettingsPanel form controls */
 
-/* ==================== 输入框和选择器 ==================== */
+/* ===== Inputs and selects ===== */
 
 .setting-input {
   flex: 1;
@@ -39,7 +38,6 @@
   font-size: 12px;
 }
 
-/* 数字输入框 */
 .setting-input[type="number"] {
   -moz-appearance: textfield;
 }
@@ -50,7 +48,7 @@
   margin: 0;
 }
 
-/* ==================== 美化开关 (Switch) ==================== */
+/* ===== Switch ===== */
 .setting-switch {
   display: flex;
   align-items: center;
@@ -99,7 +97,7 @@ input:checked + .switch-slider::before {
   color: var(--text-primary);
 }
 
-/* ==================== 美化复选框 (Checkbox) ==================== */
+/* ===== Checkbox ===== */
 .setting-toggle {
   display: flex;
   align-items: center;
@@ -158,7 +156,7 @@ input:checked + .switch-slider::before {
   color: var(--text-primary);
 }
 
-/* ==================== 美化滑块 (Range) ==================== */
+/* ===== Range slider ===== */
 .setting-row {
   display: flex;
   align-items: center;
@@ -169,7 +167,7 @@ input:checked + .switch-slider::before {
   gap: 20px;
 }
 
-/* 设置行内图标按钮 */
+/* Icon button in a setting row */
 .setting-btn-icon {
   display: flex;
   align-items: center;
@@ -241,7 +239,7 @@ input:checked + .switch-slider::before {
   cursor: pointer;
 }
 
-/* ==================== 小号按钮 ==================== */
+/* ===== Small buttons ===== */
 /* Secondary actions beside an engine's main button (rescan, open folder,
    recheck, details). Without its own border and background it fell back to
    the browser's default button frame. */
@@ -285,7 +283,7 @@ input:checked + .switch-slider::before {
   border-color: var(--error);
 }
 
-/* ==================== 链接按钮 ==================== */
+/* ===== Link button ===== */
 .link-button {
   display: inline-flex;
   align-items: center;
@@ -318,7 +316,7 @@ input:checked + .switch-slider::before {
   font-size: 12px;
 }
 
-/* ==================== 进度条 ==================== */
+/* ===== Progress bar ===== */
 .progress-bar {
   height: 6px;
   background: var(--bg-tertiary);
@@ -340,7 +338,7 @@ input:checked + .switch-slider::before {
   text-align: right;
 }
 
-/* ==================== 中性操作按钮 ==================== */
+/* ===== Neutral button ===== */
 .neutral-button {
   display: inline-flex;
   align-items: center;
@@ -362,7 +360,7 @@ input:checked + .switch-slider::before {
   background: color-mix(in srgb, var(--accent-primary) 8%, transparent);
 }
 
-/* ==================== 危险按钮 ==================== */
+/* ===== Danger button ===== */
 .danger-button {
   display: inline-flex;
   align-items: center;
@@ -383,7 +381,7 @@ input:checked + .switch-slider::before {
   color: white;
 }
 
-/* ==================== 信息框 ==================== */
+/* ===== Info box ===== */
 
 .checkbox-label {
   display: flex;
@@ -438,7 +436,7 @@ input:checked + .switch-slider::before {
   color: var(--text-primary);
 }
 
-/* ==================== 输入框优化 ==================== */
+/* ===== Input refinements ===== */
 .setting-input {
   flex: 1;
   padding: 12px 14px;
@@ -466,7 +464,7 @@ input:checked + .switch-slider::before {
   opacity: 0.7;
 }
 
-/* ==================== 开关优化 ==================== */
+/* ===== Switch refinements ===== */
 .switch-slider {
   position: relative;
   width: 48px;
@@ -500,7 +498,6 @@ input:checked + .switch-slider::before {
   transform: translateX(22px);
 }
 
-/* 悬停效果 */
 .setting-switch:hover .switch-slider {
   border-color: var(--border-secondary);
 }
@@ -509,7 +506,7 @@ input:checked + .switch-slider::before {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 20%, transparent);
 }
 
-/* ==================== 复选框优化 ==================== */
+/* ===== Checkbox refinements ===== */
 .setting-toggle {
   display: flex;
   align-items: center;
@@ -559,7 +556,7 @@ input:checked + .switch-slider::before {
   transform: rotate(45deg);
 }
 
-/* ==================== 滑块优化 ==================== */
+/* ===== Slider refinements ===== */
 .setting-range {
   flex: 1;
   height: 8px;
@@ -588,7 +585,7 @@ input:checked + .switch-slider::before {
   box-shadow: 0 4px 12px color-mix(in srgb, var(--accent-primary) 50%, transparent);
 }
 
-/* 主要按钮 */
+/* Primary button */
 .btn-primary {
   display: inline-flex;
   align-items: center;
@@ -614,7 +611,7 @@ input:checked + .switch-slider::before {
   transform: translateY(0);
 }
 
-/* 危险按钮 */
+/* Danger button */
 .btn-danger {
   display: inline-flex;
   align-items: center;
@@ -634,7 +631,7 @@ input:checked + .switch-slider::before {
   background: color-mix(in srgb, var(--error) 16%, var(--bg-primary));
 }
 
-/* ==================== 分段开关（所有"选择"的统一样式） ==================== */
+/* ===== Segmented control (every choice uses it) ===== */
 .seg {
   display: inline-flex;
   gap: 2px;
@@ -682,7 +679,7 @@ input:checked + .switch-slider::before {
   font-size: 12px;
 }
 
-/* ==================== 并排滑块 ==================== */
+/* ===== Side-by-side sliders ===== */
 /* One slider fills its card; three share the row. */
 .sliders {
   display: grid;

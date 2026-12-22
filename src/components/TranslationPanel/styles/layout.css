@@ -1,7 +1,5 @@
 /* TranslationPanel — core layout: containers, selectors, areas, controls, responsive, animations */
 
-/* src/styles/components/TranslationPanel.css */
-
 /* ==================== Panel container ==================== */
 .translation-panel {
   display: flex;
@@ -33,46 +31,6 @@
   align-items: center;
   gap: 12px;
   flex: 1;
-}
-
-.language-select {
-  flex: 1;
-  padding: 10px 16px;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
-  color: var(--text-primary);
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  max-width: 200px;
-}
-
-.language-select:hover {
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 10%, transparent);
-}
-
-.language-select:focus {
-  outline: none;
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 20%, transparent);
-}
-
-/* Compact variant for toolbar usage (e.g. DocumentTranslator) */
-.language-select.language-select-compact {
-  flex: none;
-  padding: 4px 10px;
-  font-size: 13px;
-  font-weight: 400;
-  max-width: 140px;
-  border-radius: 6px;
-}
-
-.language-select:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .swap-button {
@@ -273,7 +231,7 @@
 
 /* Ghost completion over the source textarea: typed part transparent, suffix
    grey. Font metrics and size are copied from the textarea at runtime
-   (hooks/useInputCompletion.js). */
+   (hooks/use-input-completion.js). */
 .textarea-stack {
   flex: 1;
   display: flex;

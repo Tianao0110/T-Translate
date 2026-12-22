@@ -2,7 +2,7 @@
 // favorites text that extends what was typed; these pin the matching rules.
 
 import { describe, it, expect } from 'vitest';
-import { findCompletion, capCompletion } from '../../../src/components/TranslationPanel/hooks/useInputCompletion.js';
+import { findCompletion, capCompletion } from '../../../src/components/TranslationPanel/hooks/use-input-completion.js';
 
 const list = (...texts) => texts.map((sourceText) => ({ sourceText }));
 

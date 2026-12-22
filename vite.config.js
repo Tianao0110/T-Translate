@@ -1,5 +1,4 @@
-﻿// vite.config.js
-import { defineConfig } from 'vite';
+﻿import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import fs from 'fs';
@@ -11,7 +10,7 @@ export default defineConfig(({ mode }) => {
   const isDev = mode === 'development';
   const isProd = mode === 'production';
 
-  console.log(`🔧 Building in ${mode} mode...`);
+  console.log(`Building in ${mode} mode...`);
 
   return {
     // HTML entries live in public/, so it doubles as the vite root.
@@ -62,12 +61,7 @@ export default defineConfig(({ mode }) => {
         }
       },
 
-      // No explicit hmr.port: it was pinned to 5174 regardless of the server
-      // port, so ANY second vite instance (a screenshot run on --port 5199,
-      // say) stole 5174 from the real dev server. The failure was silent and
-      // looked like an app bug — the floating window is frameless+transparent,
-      // so a page that never loads reads as "the window disappeared".
-      // HMR shares the server port, which is vite's own default.
+      // HMR shares the server port, so two dev servers never fight over one.
       hmr: {
         overlay: true
       },
@@ -244,15 +238,15 @@ export default defineConfig(({ mode }) => {
 });
 
 process.on('exit', () => {
-  console.log('✨ Build process completed');
+  console.log('Build process completed');
 });
 
 process.on('uncaughtException', (error) => {
-  console.error('❌ Build error:', error);
+  console.error('Build error:', error);
   process.exit(1);
 });
 
 process.on('unhandledRejection', (reason, promise) => {
-  console.error('❌ Unhandled Rejection at:', promise, 'reason:', reason);
+  console.error('Unhandled Rejection at:', promise, 'reason:', reason);
   process.exit(1);
 });

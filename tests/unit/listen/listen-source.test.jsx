@@ -6,7 +6,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
-import useListenSession from '../../../src/components/FloatingWindow/useListenSession.js';
+import useListenSession from '../../../src/components/FloatingWindow/use-listen-session.js';
 
 let audioEngine;
 let startCalls;

@@ -1,6 +1,6 @@
-/* SettingsPanel - 「音频」节
- * 顶部「听 / 读」两个页签（各带一个状态标签），所有"选择"用分段开关（用户定的统一样式）；
- * 朗读页的「当前朗读」状态行、紧凑音色行、并排滑块；音色选择面板。 */
+/* SettingsPanel: Audio section. Listen and Read tabs (each with a status tag),
+   segmented controls for every choice; current-voice row, compact voice rows,
+   side-by-side sliders and the voice picker. */
 
 .audio-tabs {
   margin-bottom: 18px;
@@ -11,14 +11,15 @@
   font-size: 10px;
 }
 
-/* 读页签：语音包列在朗读设置下面，与上面隔一条线（朗读设置最后一组没有下边线） */
+/* Read tab: voice packs sit under the read settings behind a divider (the last
+   group has no bottom border) */
 .audio-packs {
   margin-top: 24px;
   padding-top: 24px;
   border-top: 1px solid var(--border-primary);
 }
 
-/* ==================== 朗读页：当前朗读状态行 ==================== */
+/* ===== Read tab: current voice ===== */
 .tts-now {
   display: flex;
   align-items: center;
@@ -64,7 +65,7 @@
   flex: none;
 }
 
-/* ==================== 朗读页：紧凑音色行 ==================== */
+/* ===== Read tab: compact voice rows ===== */
 .tts-voices-head {
   display: flex;
   align-items: center;
@@ -98,7 +99,7 @@
   height: 30px;
 }
 
-/* ==================== 音色选择面板 ==================== */
+/* ===== Voice picker ===== */
 .vp-wrap {
   position: relative;
   flex: 1;

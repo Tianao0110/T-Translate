@@ -1,6 +1,5 @@
-/* TranslationPanel - 深色模式 */
+/* TranslationPanel dark theme */
 
-/* ==================== 深色模式优化 ==================== */
 [data-theme="dark"] .translation-box {
   background: var(--bg-secondary);
 }

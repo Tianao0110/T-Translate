@@ -1,6 +1,6 @@
-/* SettingsPanel - OCR 引擎 */
+/* SettingsPanel OCR engines */
 
-/* ==================== OCR 引擎列表 ==================== */
+/* ===== OCR engine list ===== */
 .ocr-engines-list {
   display: flex;
   flex-direction: column;
@@ -159,7 +159,7 @@
   cursor: not-allowed;
 }
 
-/* 下载进度 */
+/* Download progress */
 .engine-download-progress {
   display: flex;
   align-items: center;
@@ -187,7 +187,7 @@
   min-width: 40px;
 }
 
-/* ==================== OCR 引擎卡片优化 ==================== */
+/* ===== OCR engine card refinements ===== */
 .ocr-engine-item {
   display: flex;
   align-items: flex-start;
@@ -234,7 +234,7 @@
   white-space: nowrap;
 }
 
-/* ==================== 引擎健康检查 & 修复 ==================== */
+/* ===== Engine health and repair ===== */
 
 .ocr-engine-item.engine-broken {
   border-color: #ef4444;
@@ -322,7 +322,7 @@
   animation: spin 1s linear infinite;
 }
 
-/* ==================== 语言包管理 ==================== */
+/* ===== Language packs ===== */
 
 .ocr-pack-section-header {
   display: flex;

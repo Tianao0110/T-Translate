@@ -1,8 +1,7 @@
-/* SettingsPanel - 功能区块 */
-/* 主题, 语言, 模式卡片, 帮助框, 关于, TTS, 格式标签 */
+/* SettingsPanel feature sections */
 
-/* ==================== 关于页面 ==================== */
-/* 顶部一行：图标、名称与版本、检查更新。页面较长，常用按钮放在最上面，不用往下翻。 */
+/* ===== About page ===== */
+/* Top row: icon, name, version, update check. Common buttons stay at the top of a long page. */
 .about-header {
   display: flex;
   align-items: center;
@@ -59,7 +58,7 @@
   color: var(--text-tertiary);
 }
 
-/* 换行到第二行时仍靠右 */
+/* Stays right when wrapped */
 .about-actions {
   display: flex;
   flex-direction: column;
@@ -108,7 +107,7 @@
   color: var(--accent-primary);
 }
 
-/* 功能与技术栈：静态介绍，放在状态卡片之后 */
+/* Static intro, after the status cards */
 .info-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -152,7 +151,7 @@
   margin: 0;
 }
 
-/* 核心特性：一张卡，宽时两列 */
+/* Features: one card, two columns when wide */
 .about-features {
   columns: 2;
   column-gap: 32px;
@@ -168,7 +167,7 @@
   }
 }
 
-/* 页脚：署名在左，重置全部设置在右，远离常用按钮 */
+/* Footer: credit left, reset all on the right, away from common buttons */
 .about-footer {
   display: flex;
   align-items: center;
@@ -208,7 +207,7 @@
   color: var(--error);
 }
 
-/* 宽排版下 .setting-content 是网格，行距由 row-gap 给，块自身不再留外边距 */
+/* Wide layout is a grid: row-gap spaces blocks, so no outer margins */
 @container settings (min-width: 1040px) {
   .about-section > .about-header,
   .about-section > .info-cards,
@@ -217,14 +216,14 @@
   }
 }
 
-/* ==================== 子设置 ==================== */
+/* ===== Sub settings ===== */
 .sub-setting {
   margin-left: 28px;
   padding-left: 12px;
   border-left: 2px solid var(--border-primary);
 }
 
-/* ==================== OCR 引擎卡片优化 ==================== */
+/* ===== OCR engine card refinements ===== */
 .ocr-engine-item {
   display: flex;
   align-items: flex-start;
@@ -279,7 +278,7 @@
   color: var(--accent-primary);
 }
 
-/* ==================== AI 动作 ==================== */
+/* ===== AI actions ===== */
 .ai-action-list {
   display: flex;
   flex-direction: column;
@@ -363,7 +362,7 @@
   color: var(--accent-primary);
 }
 
-/* ==================== label/value 网格（隐私页数据管理、本地引擎卡、本地模型运行状态） ==================== */
+/* ===== Label/value grid (data management, local engine card, model status) ===== */
 .storage-grid {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -424,8 +423,8 @@
   color: var(--error);
 }
 
-/* ==================== 本地模型页：本地引擎卡 ==================== */
-/* 引擎名 | 跑在哪（显卡开关可用时）| 宿主状态。窗口窄时设备徽标折行，状态列至少留 9em */
+/* ===== Local model page: engine card ===== */
+/* Name, device (when the GPU switch is available), host state. The badge wraps when narrow; state keeps at least 9em. */
 .engines-grid.with-device {
   grid-template-columns: max-content minmax(0, max-content) minmax(9em, 1fr);
 }
@@ -472,8 +471,8 @@
   .engine-working::before { animation: none; }
 }
 
-/* ==================== 悬浮窗口页：引擎与快捷键 ==================== */
-/* 快捷键是多行，标签贴顶对齐 */
+/* ===== Floating window page ===== */
+/* Shortcuts span lines, so labels align to the top */
 .floating-info {
   align-items: start;
 }
@@ -483,8 +482,8 @@
   gap: 4px 10px;
 }
 
-/* ==================== 文档翻译页 / 界面外观页 ==================== */
-/* 标签网格里放分段控件：值列按内容宽，不拉伸；文档页的数字框另外定宽 */
+/* ===== Document and appearance pages ===== */
+/* Segmented controls size to content; document number inputs have their own width */
 .doc-fields,
 .iface-fields {
   grid-template-columns: max-content auto;
@@ -495,7 +494,7 @@
   width: 96px;
 }
 
-/* 「跳过过短段落」与它的最小字符数在同一行 */
+/* Skip short paragraphs and its minimum length share a row */
 .doc-filter-row {
   display: flex;
   align-items: center;
@@ -511,7 +510,7 @@
   margin-top: 10px;
 }
 
-/* 版面分析模型：名称、状态、大小和按钮一行，按钮靠右 */
+/* Layout model: name, state, size, button on one row, button right */
 .layout-model-head {
   display: flex;
   align-items: center;
@@ -538,14 +537,14 @@
   margin-top: 8px;
 }
 
-/* 宽窗口：智能过滤占右栏两行，版面分析模型接在左栏字段组下面 */
+/* Wide: smart filter takes two rows on the right, layout model sits under the left fields */
 @container settings (min-width: 1040px) {
   .setting-content > .doc-filter-group {
     grid-row: span 2;
   }
 }
 
-/* 「总结」行右侧的字数门槛 */
+/* Length threshold beside the Summary row */
 .ai-action-threshold {
   display: inline-flex;
   align-items: center;

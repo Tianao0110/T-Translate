@@ -54,9 +54,6 @@ function createOCREngine(id, config = {}) {
 // Mirrors LLMVisionEngine's own default.
 const DEFAULT_VISION_ENDPOINT = 'http://localhost:1234/v1';
 
-// Offline mode allows llm-vision only while it points at this machine.
-export const isLoopbackEndpoint = isLoopbackUrl;
-
 // LLM Vision auto-degrade: "vision unsupported" retries on rapid-ocr (the
 // result carries fallbackFrom); after 2 consecutive failures llm-vision is
 // locked until the user re-enables it from settings.
@@ -152,7 +149,8 @@ export class OCREngineManager {
   // `requireLocalVision` are injected by the IPC facade.
   _isAllowed(id, { allowedEngines, requireLocalVision = false } = {}) {
     if (allowedEngines && !allowedEngines.includes(id)) return false;
-    return !(id === 'llm-vision' && requireLocalVision && !isLoopbackEndpoint(this._visionEndpoint()));
+    // Offline mode allows llm-vision only while it points at this machine.
+    return !(id === 'llm-vision' && requireLocalVision && !isLoopbackUrl(this._visionEndpoint()));
   }
 
   async recognize(input, options = {}) {
@@ -306,7 +304,7 @@ export class OCREngineManager {
     }
 
     const endpoint = this._visionEndpoint();
-    const local = isLoopbackEndpoint(endpoint);
+    const local = isLoopbackUrl(endpoint);
     // Offline: a remote vision endpoint is refused.
     if (!this._isAllowed('llm-vision', options)) {
       return { available: false, reason: _t('ocr.visionNotLocal', '离线模式只允许本机视觉模型') };

@@ -1,5 +1,4 @@
-/* src/components/SelectionTranslator/styles.css */
-/* 划词翻译窗口样式 - 修复版 v3 (保留彩虹色) */
+/* Selection translation window */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -11,9 +10,7 @@ html, body, #root {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
-/* ==========================================
-   🔧 关键修复：根元素完全透明
-   ========================================== */
+/* ===== Root, fully transparent ===== */
 .sel-root {
   width: 100%;
   height: 100%;
@@ -45,9 +42,7 @@ html, body, #root {
 .sel-root[data-theme="dark"]  { --sel-accent: #d6a854; --sel-accent-hi: #c9973f; --sel-on-accent: #241c0e; --sel-rainbow-alpha: 0.22; --sel-source-alpha: 0.13; }
 .sel-root[data-theme="fresh"] { --sel-accent: #10b981; --sel-accent-hi: #34d399; }
 
-/* ==========================================
-   触发圆点 - 保留原样式
-   ========================================== */
+/* ===== Trigger dot ===== */
 .sel-trigger {
   /* Locked square: aspect-ratio + flex:0 0 auto means the flex parent can never
      stretch it, so border-radius:50% is always a true circle. Sized well inside
@@ -108,9 +103,7 @@ html, body, #root {
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
 }
 
-/* ==========================================
-   加载状态 - 保留圆形
-   ========================================== */
+/* ===== Loading, round ===== */
 .sel-loading {
   /* Same locked-square treatment and size as .sel-trigger so the
      trigger -> loading swap doesn't visually jump. */
@@ -147,9 +140,7 @@ html, body, #root {
   animation: spin 0.8s linear infinite;
 }
 
-/* ==========================================
-   卡片主体
-   ========================================== */
+/* ===== Card ===== */
 .sel-card {
   width: 100%;
   height: 100%;
@@ -183,10 +174,8 @@ html, body, #root {
   backdrop-filter: blur(12px);
 }
 
-/* ==========================================
-   工具栏缩小30%
-   ========================================== */
-/* 工具条 —— 默认随主题（浅石板 / 暗暖炭 / fresh 青碧） */
+/* ===== Toolbar ===== */
+/* Follows the theme (light slate, dark charcoal, fresh aqua) */
 .sel-toolbar {
   display: flex;
   align-items: center;
@@ -208,7 +197,6 @@ html, body, #root {
   border-color: rgba(13, 148, 136, 0.15);
 }
 
-/* 按钮 */
 .sel-btn {
   -webkit-app-region: no-drag;
   padding: 2px 8px;
@@ -243,7 +231,7 @@ html, body, #root {
   box-shadow: 0 1px 3px color-mix(in srgb, var(--sel-accent) 30%, transparent);
 }
 
-/* fresh 的翡翠→青渐变激活钮，与悬浮窗 fresh 同语言 */
+/* Fresh: emerald to cyan active button, same as the floating window */
 [data-theme="fresh"] .sel-btn.active {
   background: linear-gradient(135deg, #10b981, #06b6d4);
   border-color: transparent;
@@ -256,7 +244,6 @@ html, body, #root {
   box-shadow: 0 1px 3px rgba(34, 197, 94, 0.3);
 }
 
-/* 关闭按钮 */
 .sel-btn-close {
   width: 18px;
   height: 18px;
@@ -280,9 +267,7 @@ html, body, #root {
 
 .sel-spacer { flex: 1; }
 
-/* ==========================================
-   内容区
-   ========================================== */
+/* ===== Content ===== */
 .sel-content {
   flex: 1;
   padding: 8px 12px;
@@ -303,7 +288,7 @@ html, body, #root {
   color: #3c514c;
 }
 
-/* 原文显示 —— 默认随主题 */
+/* Source text, follows the theme */
 .sel-source {
   padding: 6px 8px;
   margin-bottom: 8px;
@@ -328,7 +313,7 @@ html, body, #root {
   border-left-color: #10b981;
 }
 
-/* 译文 */
+/* Translation */
 .sel-text {
   color: #1e293b;
   white-space: pre-wrap;
@@ -344,11 +329,9 @@ html, body, #root {
   color: #2c423d;
 }
 
-/* ==========================================
-   状态样式
-   ========================================== */
+/* ===== States ===== */
 
-/* 已复制状态 — crisp ring only (2px fits inside the window's 4px margin) */
+/* Copied: crisp ring only (2px fits inside the window's 4px margin) */
 .sel-card.copied {
   border-color: #86efac;
   box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.2);
@@ -359,7 +342,7 @@ html, body, #root {
   box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.2);
 }
 
-/* 固定模式 — crisp ring only, same reasoning as .copied */
+/* Pinned: crisp ring only, same reasoning as .copied */
 .sel-card.frozen {
   border-color: #fbbf24;
   box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.3);
@@ -385,9 +368,7 @@ html, body, #root {
   );
 }
 
-/* ==========================================
-   错误状态
-   ========================================== */
+/* ===== Error ===== */
 /* Non-fatal degrade hint (e.g. vision engine fell back to local OCR).
    Inherits card text color at reduced emphasis — no --accent-* here
    (standalone-window token rule). */
@@ -445,9 +426,7 @@ html, body, #root {
   border-color: #cbd5e1;
 }
 
-/* ==========================================
-   固定模式徽章
-   ========================================== */
+/* ===== Pinned badge ===== */
 .sel-frozen-badge {
   font-size: 9px;
   margin-right: 2px;
@@ -477,9 +456,7 @@ html, body, #root {
   100% { transform: scale(1); }
 }
 
-/* ==========================================
-   滚动条
-   ========================================== */
+/* ===== Scrollbar ===== */
 .sel-content::-webkit-scrollbar {
   width: 4px;
 }
@@ -505,12 +482,10 @@ html, body, #root {
   background: #5c574e;
 }
 
-/* ==========================================
-   🌈 彩虹签名（settings.selection.rainbowWindow 开关）
-   开启后接管全部主题的划词窗铬件：八色粉彩工具条、紫粉触发点/激活钮、
-   粉彩原文条——卡片地板仍随主题。.sel-root.sel-rainbow 的特异性(0,3,0)
-   压过所有 [data-theme] 主题规则(0,2,0)。
-   ========================================== */
+/* ===== Rainbow signature (settings.selection.rainbowWindow) =====
+   Takes over the window chrome in every theme: pastel toolbar, pink-purple
+   trigger and active buttons, pastel source bar. The card base still follows
+   the theme. .sel-root.sel-rainbow (0,3,0) beats all [data-theme] rules (0,2,0). */
 .sel-root.sel-rainbow .sel-trigger {
   background: linear-gradient(135deg, var(--sel-rainbow-a), var(--sel-rainbow-b));
   box-shadow: 0 1px 3px color-mix(in srgb, var(--sel-rainbow-b) 35%, transparent);
@@ -545,9 +520,7 @@ html, body, #root {
   border-left-color: var(--sel-rainbow-a);
 }
 
-/* ==========================================
-   动画
-   ========================================== */
+/* ===== Animations ===== */
 @keyframes cardIn {
   from {
     opacity: 0;

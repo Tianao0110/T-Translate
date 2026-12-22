@@ -413,7 +413,7 @@ function register(ctx) {
     return closeAllChildPaneWindows();
   });
 
-  ipcMain.on('child-pane:close', (event) => {
+  ipcMain.on(CHANNELS.FLOATING_WINDOW.CHILD_PANE_CLOSE, (event) => {
     for (const data of childPaneWindows.values()) {
       if (data.window && data.window.webContents === event.sender) {
         try {
@@ -424,7 +424,7 @@ function register(ctx) {
     }
   });
 
-  ipcMain.on('child-pane:resize', (event, width, height) => {
+  ipcMain.on(CHANNELS.FLOATING_WINDOW.CHILD_PANE_RESIZE, (event, width, height) => {
     for (const data of childPaneWindows.values()) {
       if (data.window && data.window.webContents === event.sender) {
         try {

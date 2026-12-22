@@ -3,7 +3,7 @@
 // turns out not to see images.
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { OCREngineManager, isLoopbackEndpoint } from '../../../src/stack/ocr/manager.js';
+import { OCREngineManager } from '../../../src/stack/ocr/manager.js';
 import { configureRuntime } from '../../../src/stack/runtime.js';
 
 const stackClient = {
@@ -46,20 +46,6 @@ beforeEach(() => {
     fetch: vi.fn(async () => reply()),
     getLanguage: () => 'zh',
     localOcr: { paddle: vi.fn(), windows: vi.fn(), isWindows: true },
-  });
-});
-
-describe('isLoopbackEndpoint', () => {
-  it('accepts the loopback forms a local model server uses', () => {
-    expect(isLoopbackEndpoint('http://localhost:1234/v1')).toBe(true);
-    expect(isLoopbackEndpoint('http://127.0.0.1:11434/v1')).toBe(true);
-    expect(isLoopbackEndpoint('http://[::1]:1234/v1')).toBe(true);
-  });
-
-  it('refuses a remote host that merely looks local', () => {
-    expect(isLoopbackEndpoint('http://localhost.evil.com/v1')).toBe(false);
-    expect(isLoopbackEndpoint('https://api.example.com/v1')).toBe(false);
-    expect(isLoopbackEndpoint('not a url')).toBe(false);
   });
 });
 

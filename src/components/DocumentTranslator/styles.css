@@ -43,7 +43,7 @@
   gap: 10px;
 }
 
-/* Language selector container — actual <select> uses shared .language-select.language-select-compact */
+/* The language pair in the toolbar */
 .dt-lang-selector {
   display: flex;
   align-items: center;

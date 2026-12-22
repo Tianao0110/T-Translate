@@ -134,7 +134,7 @@ function register(ctx) {
     }
   });
 
-  // Progress goes out on 'update:download-progress'. The renderer's
+  // Progress goes out on APP.DOWNLOAD_PROGRESS. The renderer's
   // {downloadUrl, downloadName} is ignored; electron-updater uses the feed.
   ipcMain.handle(CHANNELS.APP.DOWNLOAD_UPDATE, async () => {
     const blocked = updateBlockedOffline();
@@ -151,7 +151,7 @@ function register(ctx) {
         _downloadProgress = progress;
         const mainWindow = getMainWindow();
         if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('update:download-progress', progress);
+          mainWindow.webContents.send(CHANNELS.APP.DOWNLOAD_PROGRESS, progress);
         }
       });
 

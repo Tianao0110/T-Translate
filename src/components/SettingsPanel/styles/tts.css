@@ -1,6 +1,6 @@
-/* ==================== TTS 朗读设置样式 ==================== */
+/* Read-aloud settings */
 
-/* ====== 自定义语音下拉 ====== */
+/* ===== Voice dropdown ===== */
 .tts-dropdown {
   position: relative;
   flex: 1;
@@ -54,7 +54,7 @@
   transform: rotate(180deg);
 }
 
-/* 语速/音调/音量滑块区域 */
+/* Rate, pitch and volume sliders */
 
 .tts-slider-value {
   font-size: 12px;
@@ -67,7 +67,7 @@
   text-align: center;
 }
 
-/* 语音数量标签 */
+/* Voice count */
 .tts-voice-count {
   display: inline-flex;
   align-items: center;
@@ -85,7 +85,7 @@
   color: #d97706;
 }
 
-/* ==================== 深色主题 ==================== */
+/* ===== Dark theme ===== */
 [data-theme="dark"] .tts-dropdown-trigger {
   background: var(--bg-secondary);
   border-color: var(--border-primary);
@@ -103,7 +103,7 @@
   background: rgba(245, 158, 11, 0.15);
 }
 
-/* ==================== 清新主题 ==================== */
+/* ===== Fresh theme ===== */
 [data-theme="fresh"] .tts-dropdown-trigger.open {
   border-color: #14b8a6;
   box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.1);

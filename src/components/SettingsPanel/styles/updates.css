@@ -1,6 +1,6 @@
-/* SettingsPanel - 更新弹窗 */
+/* SettingsPanel update dialog */
 
-/* ==================== 更新弹窗 ==================== */
+/* ===== Update dialog ===== */
 .update-modal-overlay {
   position: fixed;
   top: 0;
@@ -199,7 +199,7 @@
   box-shadow: 0 4px 12px color-mix(in srgb, var(--accent-primary) 40%, transparent);
 }
 
-/* ==================== 下载进度 ==================== */
+/* ===== Download progress ===== */
 
 .update-download-progress {
   padding: 12px 0;
@@ -247,7 +247,7 @@
   text-align: center;
 }
 
-/* ==================== 下载完成 ==================== */
+/* ===== Download complete ===== */
 
 /* Column-centered like .empty-state, not text-align alone: the reset makes
    every svg display:block (styles/index.css), and a block box ignores the
@@ -279,7 +279,7 @@
   margin: 0;
 }
 
-/* ==================== 安装中 ==================== */
+/* ===== Installing ===== */
 
 .update-installing {
   display: flex;
@@ -295,7 +295,7 @@
   font-size: 14px;
 }
 
-/* ==================== 错误状态 ==================== */
+/* ===== Error ===== */
 
 .update-error {
   display: flex;
@@ -323,7 +323,7 @@
   margin: 0;
 }
 
-/* ==================== 下载信息 ==================== */
+/* ===== Download info ===== */
 
 .download-info {
   /* Flex (not text-align): the leading lucide icon is block-level per the

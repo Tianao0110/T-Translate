@@ -1,6 +1,5 @@
-/* TranslationPanel - 术语一致性提示 */
+/* TranslationPanel term consistency */
 
-/* ==================== 术语一致性提示 ==================== */
 .term-suggestions {
   margin: 0;
   padding: 12px;
@@ -126,7 +125,7 @@
   color: var(--accent-primary);
 }
 
-/* 响应式 */
+/* Responsive */
 @media (max-width: 600px) {
   .term-suggestion-item {
     flex-direction: column;
@@ -141,7 +140,7 @@
   }
 }
 
-/* ==================== 术语库自动替换提示 ==================== */
+/* ===== Glossary auto-replace notice ===== */
 .glossary-applied-notice {
   display: flex;
   flex-wrap: wrap;

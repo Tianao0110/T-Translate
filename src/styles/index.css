@@ -1,5 +1,3 @@
-/* src/styles/index.css */
-
 /* ==================== CSS Reset ==================== */
 *, *::before, *::after {
   box-sizing: border-box;
@@ -52,7 +50,7 @@ p, h1, h2, h3, h4, h5, h6 {
   height: 100%;
 }
 
-/* ==================== 基础样式 ==================== */
+/* ===== Base ===== */
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 
                'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 
@@ -61,7 +59,7 @@ body {
   font-weight: 400;
 }
 
-/* ==================== 通用工具类 ==================== */
+/* ===== Utilities ===== */
 .hidden {
   display: none !important;
 }
@@ -70,7 +68,7 @@ body {
   visibility: hidden !important;
 }
 
-/* ==================== 布局工具类 ==================== */
+/* ===== Layout utilities ===== */
 .flex {
   display: flex;
 }
@@ -79,7 +77,7 @@ body {
   display: inline-flex;
 }
 
-/* ==================== 加载动画 ==================== */
+/* ===== Loading animation ===== */
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -96,7 +94,7 @@ body {
   }
 }
 
-/* ==================== 滚动条全局样式 ==================== */
+/* ===== Global scrollbar ===== */
 * {
   scrollbar-width: thin;
   scrollbar-color: rgba(155, 155, 155, 0.5) transparent;
@@ -121,7 +119,7 @@ body {
   background-color: rgba(155, 155, 155, 0.7);
 }
 
-/* ==================== 焦点样式 ==================== */
+/* ===== Focus ===== */
 :focus {
   outline: 2px solid transparent;
   outline-offset: 2px;
@@ -137,13 +135,13 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
-/* ==================== 禁用状态 ==================== */
+/* ===== Disabled ===== */
 :disabled {
   cursor: not-allowed;
   opacity: 0.5;
 }
 
-/* ==================== 打印样式 ==================== */
+/* ===== Print ===== */
 @media print {
   body {
     background: white;
@@ -151,14 +149,14 @@ button:focus-visible {
   }
 }
 
-/* ==================== 特殊处理 ==================== */
-/* 防止 Electron 窗口闪烁 */
+/* ===== Special cases ===== */
+/* Prevent Electron window flash */
 body {
   background-color: var(--bg-primary, #ffffff);
   overflow: hidden;
 }
 
-/* 防止文本选择（除了输入框） */
+/* No text selection except inputs */
 body {
   -webkit-user-select: none;
   user-select: none;
@@ -169,13 +167,13 @@ input, textarea, [contenteditable] {
   user-select: text;
 }
 
-/* 防止图片拖拽 */
+/* No image drag */
 img {
   -webkit-user-drag: none;
   user-drag: none;
 }
 
-/* 平滑字体渲染 */
+/* Font smoothing */
 body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

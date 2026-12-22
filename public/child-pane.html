@@ -25,15 +25,15 @@
       right: 0;
       bottom: 0;
       background: rgba(255, 255, 255, 0.95);
-      /* 透明独立窗口：backdrop-filter 采不到桌面、贴边 box-shadow 会被窗口
-         边界硬裁——一律不用，边界感交给实线边框（项目透明窗口铁律） */
+      /* Transparent window: no backdrop-filter (cannot see the desktop) and no edge
+         box-shadow (clipped by the window bounds). Use a solid border. */
       border: 1px solid rgba(59, 130, 246, 0.45);
       border-radius: 6px;
       display: flex;
       align-items: stretch;
       cursor: grab;
       user-select: none;
-      /* 整个窗口可拖动 */
+      /* Whole window drags */
       -webkit-app-region: drag;
     }
     
@@ -41,7 +41,6 @@
       cursor: grabbing;
     }
     
-    /* 内容区 */
     .pane-content {
       flex: 1;
       padding: 6px 10px;
@@ -49,7 +48,7 @@
       align-items: flex-start;
       min-width: 0;
       overflow: auto;
-      /* 继承父级可拖动 */
+      /* Inherits drag from the parent */
     }
     
     .pane-text {
@@ -60,7 +59,6 @@
       white-space: pre-wrap;
     }
     
-    /* 控制按钮 */
     .pane-controls {
       display: flex;
       flex-direction: column;
@@ -98,12 +96,10 @@
       height: 12px;
     }
     
-    /* 复制成功状态 */
     .pane-btn.copied {
       color: #10b981;
     }
     
-    /* 调整大小手柄 */
     .resize-handle {
       position: absolute;
       right: 0;
@@ -125,7 +121,7 @@
       border-bottom: 2px solid rgba(59, 130, 246, 0.4);
     }
     
-    /* 深色主题 */
+    /* Dark theme */
     [data-theme="dark"] .child-pane {
       background: rgba(30, 41, 59, 0.95);
       border-color: rgba(59, 130, 246, 0.4);
@@ -151,12 +147,10 @@
 </head>
 <body>
   <div class="child-pane" id="pane">
-    <!-- 内容 -->
     <div class="pane-content">
       <div class="pane-text" id="text">加载中...</div>
     </div>
     
-    <!-- 控制按钮 -->
     <div class="pane-controls">
       <button class="pane-btn close" id="closeBtn" title="关闭">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -166,25 +160,21 @@
       </button>
     </div>
     
-    <!-- 调整大小手柄 -->
     <div class="resize-handle" id="resizeHandle"></div>
   </div>
   
   <script>
-    // 从 URL 参数获取数据。URLSearchParams.get 已完成百分号解码——再包一层
-    // decodeURIComponent 会让含 % 的译文（如 "50% off"）抛 URIError 杀死整个脚本
+    // URLSearchParams.get already percent-decodes. A second decodeURIComponent
+    // throws URIError on text like "50% off" and kills the script.
     const params = new URLSearchParams(window.location.search);
     const paneId = params.get('id');
     const text = params.get('text') || '';
     const theme = params.get('theme') || 'light';
     
-    // 设置主题
     document.documentElement.setAttribute('data-theme', theme);
     
-    // 设置文本
     document.getElementById('text').textContent = text || '(无内容)';
     
-    // 关闭按钮
     document.getElementById('closeBtn').addEventListener('click', () => {
       if (window.electronChildPane) {
         window.electronChildPane.close();
@@ -193,7 +183,7 @@
       }
     });
     
-    // 手动实现调整大小（透明窗口在 Windows 上 resizable 可能不工作）
+    // Manual resize: resizable may not work on transparent windows on Windows
     const resizeHandle = document.getElementById('resizeHandle');
     let isResizing = false;
     let startX, startY, startWidth, startHeight;
@@ -211,7 +201,7 @@
     
     document.addEventListener('mousemove', (e) => {
       if (!isResizing) return;
-      // 鼠标跑出小窗后松键，mouseup 收不到——按键已抬起就终止，防卡死
+      // A release outside the window sends no mouseup: stop once the button is up
       if ((e.buttons & 1) === 0) {
         isResizing = false;
         document.body.style.cursor = '';

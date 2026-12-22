@@ -20,14 +20,14 @@ import './styles.css';
 import { PRIVACY_MODES, TRANSLATION_STATUS, LANGUAGES } from '../../config/constants.js';
 
 import { useTTS, useTermCheck, useStyleRewrite, useSaveModal, useInputCompletion, useProofread } from './hooks';
-import { canProofread } from './hooks/useProofread.js';
+import { canProofread } from './hooks/use-proofread.js';
 import useAiActions from '../../ai/use-ai-actions.js';
 import { resolveActionLabel } from '../../ai/ai-action-runner.js';
 import AiActionIcon from '../shared/AiActionIcon.jsx';
 import OneTimeHint from '../shared/OneTimeHint.jsx';
 import useOnboarding from '../../core/use-onboarding.js';
 
-import { StyleModal, SaveModal } from './components.jsx';
+import { StyleModal, SaveModal } from './modals.jsx';
 import LanguagePicker from '../shared/LanguagePicker.jsx';
 import { mergeLanguages, customCodesOf } from '../../config/custom-languages.js';
 

@@ -1,6 +1,6 @@
-/* SettingsPanel - 快捷键 */
+/* SettingsPanel shortcuts */
 
-/* ==================== 快捷键显示 ==================== */
+/* ===== Shortcut display ===== */
 .shortcut-info {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -24,9 +24,9 @@
   color: var(--text-secondary);
 }
 
-/* ==================== 快捷键编辑器 ==================== */
-/* 紧凑列表：一行一个快捷键，行间细分隔线（此前每行一张带渐变的卡片，五行占四百多像素）。
-   右边的按键组可点，点了换成录入框。 */
+/* ===== Shortcut editor ===== */
+/* Compact list: one shortcut per line with thin dividers. Click the key group
+   to record a new one. */
 .shortcut-editor {
   display: flex;
   flex-direction: column;

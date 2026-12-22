@@ -294,8 +294,7 @@ const PrivacySection = ({
       <h3>{t('settingsNav.privacy')}</h3>
 
       {/* The picker, then what each mode allows, all three side by side with
-          the current one highlighted. The old per-mode list was one column of
-          this table and the full table sat behind a 详细 button. */}
+          the current one highlighted. */}
       <div className="setting-group wide">
         <div className="seg">
           {modeIds.map((id) => {

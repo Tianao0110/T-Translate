@@ -13,7 +13,7 @@ import ChildPane from './ChildPane.jsx';
 import AiActionIcon from '../shared/AiActionIcon.jsx';
 import AiBadge from '../shared/AiBadge.jsx';
 import useAiActions from '../../ai/use-ai-actions.js';
-import useListenSession from './useListenSession.js';
+import useListenSession from './use-listen-session.js';
 import ListenPanel from './ListenPanel.jsx';
 import ListenLevel from './ListenLevel.jsx';
 import { getUnderstandAction } from '../../config/ai-actions.js';

@@ -1,8 +1,9 @@
-/* SettingsPanel - 隐私模式 */
+/* SettingsPanel privacy mode */
 
-/* ==================== 数据管理 ==================== */
-/* 一张 label/value 网格：目录 → 占用 → 自动删除 → 迁移、清除，分隔线隔成三段，
-   标签列全组对齐。进度条、提示、分隔线和占用方块占满整行。 */
+/* ===== Data management ===== */
+/* One label/value grid: folder and usage, auto delete, then migrate and clear,
+   split by dividers with labels aligned. Progress, hints, dividers and usage
+   blocks span the full row. */
 .data-grid {
   gap: 10px 16px;
 }
@@ -19,7 +20,7 @@
   background: var(--border-primary);
 }
 
-/* 目录读不到（旧 preload）时不留开头那条线 */
+/* No leading divider when the folder cannot be read (old preload) */
 .data-grid > .data-divider:first-child {
   display: none;
 }
@@ -33,12 +34,12 @@
   gap: 8px;
 }
 
-/* 目录行的按钮一律靠右，和是否有路径无关 */
+/* Folder row buttons align right, with or without a path */
 .data-grid .storage-value > .link-button {
   margin-left: auto;
 }
 
-/* 占用：两行四格，先条数后大小；窄窗口两列 */
+/* Usage: four cells in two rows, counts then sizes. Two columns when narrow. */
 .data-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -81,7 +82,8 @@
   color: var(--text-tertiary);
 }
 
-/* 组里的按钮统一成小号：白底细边，文字色区分用途；危险操作悬停才变红框 */
+/* Group buttons are small and outlined, text color shows purpose; destructive
+   ones turn red only on hover */
 .data-grid .link-button,
 .data-grid .neutral-button,
 .data-grid .danger-button {
@@ -120,13 +122,13 @@
   cursor: default;
 }
 
-/* 输入框后缀 */
+/* Input suffix */
 .input-suffix {
   font-size: 13px;
   color: var(--text-tertiary);
 }
 
-/* 迁移包导入确认弹窗 */
+/* Migration import dialog */
 .migration-modal-overlay {
   position: fixed;
   inset: 0;

@@ -1,7 +1,6 @@
-/* SettingsPanel - 主题覆盖 */
-/* 深色模式, 青绿主题 */
+/* SettingsPanel theme overrides */
 
-/* ==================== 深色模式适配 ==================== */
+/* ===== Dark theme ===== */
 [data-theme="dark"] .setting-input {
   background: rgba(255, 255, 255, 0.05);
 }
@@ -18,14 +17,14 @@
   background: rgba(255, 255, 255, 0.03);
 }
 
-/* ==================== 深色模式补充 ==================== */
+/* ===== More dark theme ===== */
 [data-theme="dark"] .search-input {
   background: rgba(255, 255, 255, 0.05);
 }
 
-/* ==================== 青绿主题全局样式 ==================== */
+/* ===== Fresh theme ===== */
 
-/* 侧边栏 - 青绿色渐变 */
+/* Sidebar gradient */
 [data-theme="fresh"] .settings-sidebar {
   background: linear-gradient(180deg, 
     #ecfdf5 0%,
@@ -35,14 +34,14 @@
   border-right-color: rgba(16, 185, 129, 0.15) !important;
 }
 
-/* 导航激活项 - 青绿色 */
+/* Active nav item */
 [data-theme="fresh"] .nav-item.active {
   background: linear-gradient(135deg, #10b981, #059669) !important;
   color: white !important;
   box-shadow: 0 2px 8px rgba(16, 185, 129, 0.25) !important;
 }
 
-/* 标题 - 青绿渐变文字 */
+/* Gradient title text */
 [data-theme="fresh"] .setting-content h3 {
   background: linear-gradient(90deg, 
     #059669, #10b981, #34d399, #6ee7b7
@@ -52,23 +51,19 @@
   background-clip: text !important;
 }
 
-/* 开关 - 青绿色 */
 [data-theme="fresh"] input:checked + .switch-slider {
   background: linear-gradient(135deg, #34d399, #10b981) !important;
 }
 
-/* 复选框 */
 [data-theme="fresh"] .setting-toggle input[type="checkbox"]:checked {
   background: linear-gradient(135deg, #34d399, #10b981) !important;
   border-color: transparent !important;
 }
 
-/* 滑块 - 青绿色 */
 [data-theme="fresh"] .setting-range::-webkit-slider-thumb {
   background: linear-gradient(135deg, #34d399, #10b981) !important;
 }
 
-/* 主按钮 - 青绿色 */
 [data-theme="fresh"] .btn-primary,
 [data-theme="fresh"] .save-button {
   background: linear-gradient(135deg, #10b981, #059669) !important;
@@ -80,13 +75,12 @@
   box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35) !important;
 }
 
-/* 输入框聚焦 - 青绿色 */
+/* Input focus */
 [data-theme="fresh"] .setting-input:focus {
   border-color: #34d399 !important;
   box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1) !important;
 }
 
-/* 信息卡片 */
 [data-theme="fresh"] .info-card {
   border-color: rgba(16, 185, 129, 0.15) !important;
 }
@@ -95,12 +89,12 @@
   box-shadow: 0 4px 12px rgba(16, 185, 129, 0.1) !important;
 }
 
-/* 版本标签 */
+/* Version tag */
 [data-theme="fresh"] .about-name-row .version-tag {
   background: linear-gradient(135deg, #10b981, #059669) !important;
 }
 
-/* 分割线 - 青绿渐变 */
+/* Divider gradient */
 [data-theme="fresh"] .nav-divider {
   background: linear-gradient(90deg, 
     rgba(110, 231, 183, 0.5),
@@ -110,7 +104,6 @@
   height: 2px !important;
 }
 
-/* 滚动条 - 青绿色 */
 [data-theme="fresh"] .setting-content::-webkit-scrollbar-thumb {
   background: linear-gradient(180deg, 
     #6ee7b7, #34d399, #10b981
@@ -118,7 +111,6 @@
   border-radius: 3px !important;
 }
 
-/* 设置描述文字 */
 [data-theme="fresh"] .setting-description,
 [data-theme="fresh"] .setting-hint {
   color: #6b7280 !important;
@@ -132,7 +124,6 @@
   color: #9ca3af !important;
 }
 
-/* 翻译源卡片 */
 [data-theme="fresh"] .ps-card {
   border-color: rgba(16, 185, 129, 0.15) !important;
 }
@@ -150,9 +141,9 @@
   background: linear-gradient(135deg, #34d399, #10b981) !important;
 }
 
-/* ==================== 青绿主题补充样式 ==================== */
+/* ===== More fresh theme ===== */
 
-/* 侧边栏底部操作按钮区域 - 使用与侧边栏一致的渐变 */
+/* Sidebar actions, same gradient as the sidebar */
 [data-theme="fresh"] .settings-actions {
   background: linear-gradient(180deg, 
     #a7f3d0 0%,
@@ -161,12 +152,12 @@
   border-top-color: rgba(16, 185, 129, 0.2) !important;
 }
 
-/* 内容区域背景确保正确 */
+/* Content background */
 [data-theme="fresh"] .settings-content-wrapper {
   background: #fafffe !important;
 }
 
-/* 页脚保存按钮区域 */
+/* Save footer */
 [data-theme="fresh"] .settings-footer {
   background: #fafffe !important;
   border-top-color: rgba(16, 185, 129, 0.12) !important;

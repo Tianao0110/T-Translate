@@ -1,10 +1,9 @@
-/* src/components/ProviderSettings/styles.css */
-/* 翻译源设置 - 分组面板风格 */
+/* Provider settings, grouped panel */
 /* Themed via CSS variables (App.css) — no per-theme override blocks. The only
    raw colors left are: --accent (provider brand color, passed inline as data)
    and #fff on fixed-color surfaces (switch knob, tag/active-btn text). */
 
-/* ========== 容器 ========== */
+/* ===== Container ===== */
 .ps-container {
   display: flex;
   flex-direction: column;
@@ -12,7 +11,7 @@
   padding: 4px 0;
 }
 
-/* ========== 区域 ========== */
+/* ===== Section ===== */
 .ps-section {
   display: flex;
   flex-direction: column;
@@ -69,7 +68,7 @@
   padding-left: 16px;
 }
 
-/* ========== 空状态 ========== */
+/* ===== Empty state ===== */
 .ps-empty {
   display: flex;
   align-items: center;
@@ -83,14 +82,14 @@
   font-size: 13px;
 }
 
-/* ========== 已启用列表 ========== */
+/* ===== Enabled list ===== */
 .ps-active-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-/* ========== 已启用卡片 ========== */
+/* ===== Enabled card ===== */
 .ps-card {
   position: relative;
   background: var(--bg-primary);
@@ -142,7 +141,7 @@
   border-radius: 2px;
 }
 
-/* 拖拽手柄 (隐藏，hover 时显示) */
+/* Drag handle, shown on hover */
 .ps-drag-hint {
   position: absolute;
   left: 5px;
@@ -158,7 +157,7 @@
   opacity: 1;
 }
 
-/* ========== 卡片头部 ========== */
+/* ===== Card header ===== */
 .ps-card-header {
   display: flex;
   align-items: center;
@@ -167,7 +166,7 @@
   cursor: pointer;
 }
 
-/* 优先级数字 */
+/* Priority number */
 .ps-priority {
   font-size: 22px;
   font-weight: 700;
@@ -178,7 +177,6 @@
   opacity: 0.7;
 }
 
-/* 图标 */
 .ps-icon {
   width: 36px;
   height: 36px;
@@ -198,7 +196,6 @@
   object-fit: contain;
 }
 
-/* 信息区 */
 .ps-info {
   flex: 1;
   min-width: 0;
@@ -236,7 +233,7 @@
   text-overflow: ellipsis;
 }
 
-/* ========== 卡片操作区 ========== */
+/* ===== Card actions ===== */
 .ps-card-actions {
   display: flex;
   align-items: center;
@@ -244,7 +241,6 @@
   flex-shrink: 0;
 }
 
-/* 配置按钮 */
 .ps-config-btn {
   width: 32px;
   height: 32px;
@@ -271,7 +267,7 @@
   color: var(--text-on-accent); /* on the accent fill */
 }
 
-/* ========== 开关 ========== */
+/* ===== Switch ===== */
 .ps-switch {
   display: flex;
   align-items: center;
@@ -312,15 +308,15 @@
   transform: translateX(18px);
 }
 
-/* ========== 展开内容 ========== */
+/* ===== Expanded content ===== */
 .ps-expand-content {
   padding: 14px 20px 16px;
   border-top: 1px solid var(--border-secondary);
   background: var(--bg-secondary);
 }
 
-/* ========== 配置表单 ========== */
-/* 两列网格：短字段（密钥、模型名、超时）成对并排，其余占整行；窄窗口全部整行 */
+/* ===== Config form ===== */
+/* Two columns: short fields (key, model, timeout) pair up, the rest span the row. One column when narrow. */
 .ps-config-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -431,7 +427,7 @@
   cursor: pointer;
 }
 
-/* 在测试行最右边 */
+/* At the far right of the test row */
 .ps-help-link {
   display: inline-flex;
   align-items: center;
@@ -446,7 +442,7 @@
   text-decoration: underline;
 }
 
-/* ========== 测试区域 ========== */
+/* ===== Test area ===== */
 .ps-test-row {
   display: flex;
   align-items: center;
@@ -508,8 +504,8 @@
   background: var(--text-tertiary);
 }
 
-/* ========== 未启用网格 ========== */
-/* 至少 280px 一格：名字不折行、简介能看全；窄窗口一列 */
+/* ===== Disabled grid ===== */
+/* 280px minimum so names do not wrap and descriptions fit. One column when narrow. */
 .ps-disabled-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -584,7 +580,6 @@
   text-overflow: ellipsis;
 }
 
-/* 启用按钮 */
 .ps-enable-btn {
   display: flex;
   align-items: center;
@@ -607,13 +602,13 @@
   border-color: color-mix(in srgb, var(--accent-primary) 40%, transparent);
 }
 
-/* mini-card 的展开内容 */
+/* Expanded content of a mini card */
 .ps-mini-card .ps-expand-content {
   padding: 12px 14px 14px;
   border-top: 1px solid var(--border-secondary);
 }
 
-/* ========== 动画 ========== */
+/* ===== Animations ===== */
 @keyframes spin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
@@ -623,7 +618,7 @@
   animation: spin 1s linear infinite;
 }
 
-/* ========== 响应式 ========== */
+/* ===== Responsive ===== */
 @media (max-width: 550px) {
   .ps-disabled-grid {
     grid-template-columns: 1fr;

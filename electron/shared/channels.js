@@ -33,6 +33,7 @@ const CHANNELS = {
     SET_AUTO_LAUNCH: 'app:set-auto-launch',
     GET_AUTO_LAUNCH: 'app:get-auto-launch',
     GET_DATA_STATS: 'app:get-data-stats',
+    DOWNLOAD_PROGRESS: 'update:download-progress',
   },
   LOGS: {
     OPEN_DIRECTORY: 'logs:open-directory',
@@ -91,6 +92,9 @@ const CHANNELS = {
     // Child pane standalone windows
     CREATE_CHILD_WINDOW: 'floating-window:create-child-window',
     CLOSE_ALL_CHILD_WINDOWS: 'floating-window:close-all-child-windows',
+    // Sent by a child pane about itself
+    CHILD_PANE_CLOSE: 'child-pane:close',
+    CHILD_PANE_RESIZE: 'child-pane:resize',
   },
   SELECTION: {
     TOGGLE: 'selection:toggle',
@@ -113,8 +117,6 @@ const CHANNELS = {
   CLIPBOARD: {
     WRITE_TEXT: 'clipboard:write-text',
     READ_TEXT: 'clipboard:read-text',
-    WRITE_TEXT_LEGACY: 'write-clipboard-text',
-    READ_TEXT_LEGACY: 'read-clipboard-text',
   },
   OCR: {
     CHECK_WINDOWS_OCR: 'ocr:check-windows-ocr',

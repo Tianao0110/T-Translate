@@ -1,7 +1,6 @@
-// Memoized sub-components for TranslationPanel — split out to keep the main
-// component's re-render footprint small.
+// The style and save dialogs of TranslationPanel.
 
-import { memo, useCallback } from 'react';
+import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   X, Check, Palette,
@@ -245,42 +244,3 @@ export const SaveModal = memo(({
   );
 });
 SaveModal.displayName = 'SaveModal';
-
-// Shared language selector across TranslationPanel, DocumentTranslator, etc.
-// size: 'default' for hero selectors, 'compact' for toolbar usage.
-const LanguageSelector = memo(({
-  value,
-  options,
-  onChange,
-  size = 'default',
-  showFlag = true,
-  disabled = false,
-  title,
-}) => {
-  const { t } = useTranslation();
-  const handleChange = useCallback((e) => {
-    onChange(e.target.value);
-  }, [onChange]);
-
-  const className = size === 'compact'
-    ? 'language-select language-select-compact'
-    : 'language-select';
-
-  return (
-    <select
-      className={className}
-      value={value}
-      onChange={handleChange}
-      disabled={disabled}
-      title={title}
-    >
-      {options.map(lang => (
-        <option key={lang.code} value={lang.code}>
-          {showFlag && lang.flag ? `${lang.flag} ` : ''}
-          {t(`languages.${lang.code}`, lang.nativeName || lang.name)}
-        </option>
-      ))}
-    </select>
-  );
-});
-LanguageSelector.displayName = 'LanguageSelector';

@@ -1,10 +1,8 @@
-/* SettingsPanel - 布局与结构 */
-/* 面板容器, 侧边栏, 内容区, 设置组, 底部栏, 搜索, 动画, 响应式 */
+/* SettingsPanel layout */
 
-/* src/styles/components/SettingsPanel.css */
-/* ==================== 设置面板 - 现代化重构 ==================== */
+/* ===== Settings panel ===== */
 
-/* 容器布局：左侧导航 + 右侧内容 */
+/* Sidebar left, content right */
 .settings-panel {
   display: flex;
   height: 100%;
@@ -12,7 +10,7 @@
   overflow: hidden;
 }
 
-/* ==================== 左侧侧边栏 ==================== */
+/* ===== Sidebar ===== */
 .settings-sidebar {
   width: 200px;
   background: var(--bg-secondary);
@@ -31,7 +29,7 @@
   gap: 2px;
 }
 
-/* 导航分组 */
+/* Nav group */
 
 .nav-group-title {
   font-size: 10px;
@@ -87,7 +85,7 @@
   flex-shrink: 0;
 }
 
-/* 底部操作按钮 */
+/* Bottom actions */
 .settings-actions {
   position: relative; /* anchors the one-time .mode-hint bubble */
   display: flex;
@@ -137,7 +135,7 @@
   text-decoration: underline;
 }
 
-/* ==================== 右侧内容区 ==================== */
+/* ===== Content area ===== */
 .settings-content-wrapper {
   flex: 1;
   display: flex;
@@ -152,11 +150,11 @@
   padding: 28px 32px 28px 32px;
   overflow-y: auto;
   overflow-x: hidden;
-  /* 滚动条贴近内容 */
+  /* Scrollbar hugs the content */
   max-width: 100%;
 }
 
-/* 页面标题 */
+/* Page title */
 .setting-content h3 {
   font-size: 20px;
   font-weight: 600;
@@ -172,7 +170,7 @@
   margin: 0 0 24px 0;
 }
 
-/* ==================== 设置组 ==================== */
+/* ===== Setting group ===== */
 .setting-group {
   margin-bottom: 24px;
 }
@@ -181,7 +179,6 @@
   margin-bottom: 0;
 }
 
-/* 设置标签 */
 .setting-label {
   display: flex;
   align-items: center;
@@ -192,7 +189,6 @@
   margin-bottom: 8px;
 }
 
-/* 设置提示 */
 .setting-hint {
   font-size: 12px;
   color: var(--text-tertiary);
@@ -209,7 +205,7 @@
   gap: 4px;
 }
 
-/* ==================== 底部保存栏 ==================== */
+/* ===== Save footer ===== */
 .settings-footer {
   padding: 16px 48px;
   border-top: 1px solid var(--border-primary);
@@ -246,7 +242,7 @@
   cursor: not-allowed;
 }
 
-/* ==================== 动画 ==================== */
+/* ===== Animations ===== */
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -267,7 +263,7 @@
   to { transform: rotate(360deg); }
 }
 
-/* ==================== 响应式适配 ==================== */
+/* ===== Responsive ===== */
 @media (max-width: 768px) {
   .settings-sidebar {
     width: 160px;
@@ -282,7 +278,7 @@
   }
 }
 
-/* ==================== 搜索框 ==================== */
+/* ===== Search box ===== */
 .settings-search {
   padding: 12px;
   border-bottom: 1px solid var(--border-primary);
@@ -309,7 +305,7 @@
   color: var(--text-tertiary);
 }
 
-/* 搜索无结果 */
+/* No search results */
 .nav-empty {
   padding: 20px 12px;
   text-align: center;
@@ -321,14 +317,14 @@
   margin: 0;
 }
 
-/* ==================== 页面切换动画 ==================== */
+/* ===== Page transition ===== */
 .setting-content-animated {
   animation: settingFadeIn 0.2s ease-out;
   flex: 1;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  min-height: 0; /* 关键：允许flex子元素滚动 */
+  min-height: 0; /* Lets the flex child scroll */
 }
 
 @keyframes settingFadeIn {
@@ -346,7 +342,7 @@
   animation: fadeIn 0.2s ease-out;
 }
 
-/* ==================== 可折叠区域 ==================== */
+/* ===== Collapsible section ===== */
 
 .section-title {
   /* Flex so the leading lucide icon (block-level per the global svg reset)
@@ -365,7 +361,7 @@
   flex-shrink: 0;
 }
 
-/* ==================== 未保存更改提示 ==================== */
+/* ===== Unsaved indicator ===== */
 .unsaved-indicator {
   display: flex;
   align-items: center;
@@ -390,7 +386,7 @@
   50% { opacity: 0.5; }
 }
 
-/* ==================== 搜索高亮 ==================== */
+/* ===== Search highlight ===== */
 .search-highlight {
   background: color-mix(in srgb, var(--accent-primary) 20%, transparent);
   padding: 0 2px;
@@ -406,7 +402,7 @@
   color: var(--accent-primary);
 }
 
-/* ==================== 侧边栏优化 ==================== */
+/* ===== Sidebar refinements ===== */
 .settings-sidebar {
   width: 220px;
   background: linear-gradient(180deg, var(--bg-secondary) 0%, var(--bg-primary) 100%);
@@ -416,7 +412,7 @@
   flex-shrink: 0;
 }
 
-/* 导航分组标题 */
+/* Nav group title */
 .nav-group-title {
   font-size: 10px;
   font-weight: 700;
@@ -428,7 +424,7 @@
   opacity: 0.7;
 }
 
-/* 导航项 - 更精致的样式 */
+/* Nav item */
 .nav-item {
   display: flex;
   align-items: center;
@@ -488,7 +484,7 @@
   opacity: 1;
 }
 
-/* ==================== 内容区优化 ==================== */
+/* ===== Content refinements ===== */
 .settings-content-wrapper {
   flex: 1;
   display: flex;
@@ -497,7 +493,7 @@
   background: var(--bg-primary);
 }
 
-/* 页面标题 - 补充样式 */
+/* Page title extras */
 .setting-content h3 {
   font-size: 22px;
   font-weight: 700;
@@ -513,7 +509,7 @@
   line-height: 1.5;
 }
 
-/* ==================== 设置组优化 ==================== */
+/* ===== Setting group refinements ===== */
 .setting-group {
   margin-bottom: 24px;
   padding-bottom: 24px;
@@ -526,7 +522,6 @@
   border-bottom: none;
 }
 
-/* 设置标签 */
 .setting-label {
   display: flex;
   align-items: center;
@@ -542,7 +537,7 @@
   opacity: 0.8;
 }
 
-/* ==================== 滚动条美化 ==================== */
+/* ===== Scrollbar ===== */
 .setting-content::-webkit-scrollbar {
   width: 6px;
 }
@@ -560,7 +555,7 @@
   background: #9ca3af;
 }
 
-/* ==================== 动画 ==================== */
+/* ===== Animations ===== */
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -576,7 +571,7 @@
   animation: fadeIn 0.3s ease-out;
 }
 
-/* 加载动画 */
+/* Spinner */
 .spinning {
   animation: spin 1s linear infinite;
 }
@@ -605,7 +600,7 @@
   color: var(--accent-primary);
 }
 
-/* ==================== 宽 / 紧两档排版 ==================== */
+/* ===== Wide and compact layouts ===== */
 /* The content column is a container; classic pages (top-level setting groups)
    become cards that flow into two columns once the column is wide enough.
    Pages built from their own blocks (audio, privacy, about) keep a single

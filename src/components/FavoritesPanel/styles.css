@@ -1,7 +1,6 @@
-/* src/styles/components/FavoritesPanel.css */
-/* Muse Memory - 灵感记忆收藏面板 */
+/* Favorites panel */
 
-/* ==================== 主容器 ==================== */
+/* ===== Container ===== */
 .favorites-panel {
   display: flex;
   height: 100%;
@@ -9,7 +8,7 @@
   overflow: hidden;
 }
 
-/* ==================== 左侧边栏 ==================== */
+/* ===== Sidebar ===== */
 .favorites-sidebar {
   width: 240px;
   background: var(--bg-secondary);
@@ -56,7 +55,7 @@
   color: var(--text-on-accent);
 }
 
-/* 新建文件夹表单 */
+/* New folder form */
 .add-folder-form {
   padding: 12px 16px;
   background: var(--bg-tertiary);
@@ -157,7 +156,6 @@
   background: var(--accent-hover);
 }
 
-/* 文件夹列表 */
 .folder-list {
   flex: 1;
   overflow-y: auto;
@@ -277,7 +275,7 @@
   color: white;
 }
 
-/* 术语库导入导出按钮 */
+/* Glossary import and export */
 .folder-item-actions.glossary-actions {
   display: flex;
 }
@@ -381,7 +379,7 @@
   margin: 8px 12px;
 }
 
-/* 标签区域 */
+/* Tags */
 .sidebar-section-title {
   display: flex;
   align-items: center;
@@ -460,7 +458,7 @@
   color: var(--text-on-accent);
 }
 
-/* ==================== 右侧主内容区 ==================== */
+/* ===== Main area ===== */
 .favorites-main {
   flex: 1;
   display: flex;
@@ -535,7 +533,6 @@
   border-radius: 2px;
 }
 
-/* 工具栏 */
 .favorites-toolbar {
   display: flex;
   align-items: center;
@@ -639,7 +636,7 @@
   color: var(--text-tertiary);
 }
 
-/* ==================== 收藏内容区 ==================== */
+/* ===== Items ===== */
 .favorites-content {
   flex: 1;
   overflow-y: auto;
@@ -659,10 +656,10 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: 16px;
-  align-items: start;  /* 🔧 修复：让每个卡片高度独立，不会被拉伸 */
+  align-items: start;  /* Cards keep their own height instead of stretching */
 }
 
-/* ==================== 收藏卡片 ==================== */
+/* ===== Favorite card ===== */
 .favorite-card {
   background: var(--bg-secondary);
   border: 1px solid var(--border-primary);
@@ -761,7 +758,6 @@
   font-weight: 500;
 }
 
-/* 标签 */
 .card-tags {
   display: flex;
   flex-wrap: wrap;
@@ -784,7 +780,7 @@
   color: var(--text-tertiary);
 }
 
-/* 笔记 */
+/* Note */
 .card-note {
   display: flex;
   align-items: flex-start;
@@ -803,7 +799,7 @@
   margin-top: 2px;
 }
 
-/* 编辑表单 */
+/* Edit form */
 .card-edit-form {
   padding: 14px;
   background: var(--bg-tertiary);
@@ -839,7 +835,7 @@
   margin-bottom: 6px;
 }
 
-/* AI 生成按钮 */
+/* AI generate button */
 .btn-ai-generate {
   display: inline-flex;
   align-items: center;
@@ -931,7 +927,7 @@
   background: var(--accent-hover);
 }
 
-/* 操作按钮 */
+/* Card actions */
 .card-actions {
   display: flex;
   justify-content: flex-end;
@@ -969,7 +965,7 @@
   color: var(--error);
 }
 
-/* 移动菜单 */
+/* Move menu */
 .move-menu-wrapper {
   position: relative;
 }
@@ -1031,7 +1027,7 @@
   margin: 4px 0;
 }
 
-/* ==================== 空状态 ==================== */
+/* ===== Empty state ===== */
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -1057,7 +1053,7 @@
   font-size: 13px;
 }
 
-/* ==================== 搜索高亮 ==================== */
+/* ===== Search highlight ===== */
 .search-highlight {
   background: rgba(251, 191, 36, 0.4);
   color: inherit;
@@ -1065,7 +1061,7 @@
   border-radius: 2px;
 }
 
-/* ==================== 响应式 ==================== */
+/* ===== Responsive ===== */
 @media (max-width: 900px) {
   .favorites-sidebar {
     width: 200px;
@@ -1108,7 +1104,7 @@
   }
 }
 
-/* ==================== 风格库文件夹特殊样式 ==================== */
+/* ===== Style library folder ===== */
 .folder-item.system-folder {
   background: linear-gradient(135deg, rgba(139, 92, 246, 0.08), transparent);
 }
@@ -1132,7 +1128,7 @@
   color: white;
 }
 
-/* ==================== 风格参考复选框样式 ==================== */
+/* ===== Style reference checkbox ===== */
 .style-ref-toggle {
   padding: 12px 14px;
   background: rgba(139, 92, 246, 0.06);
@@ -1150,7 +1146,7 @@
   color: var(--text-primary);
 }
 
-/* 正方形复选框 16x16 */
+/* Square 16x16 */
 .style-ref-toggle .checkbox-label input[type="checkbox"] {
   -webkit-appearance: none;
   -moz-appearance: none;
@@ -1179,7 +1175,7 @@
   border-color: #8b5cf6;
 }
 
-/* 勾号居中 */
+/* Center the tick */
 .style-ref-toggle .checkbox-label input[type="checkbox"]:checked::after {
   content: '';
   position: absolute;
@@ -1205,7 +1201,7 @@
   color: var(--text-tertiary);
 }
 
-/* ==================== 术语库表格 ==================== */
+/* ===== Glossary table ===== */
 .glossary-table-wrapper {
   overflow-x: auto;
   padding: 0 4px;
@@ -1304,7 +1300,7 @@
   color: var(--error-color);
 }
 
-/* 术语库编辑状态 */
+/* Row being edited */
 .glossary-table tr.glossary-editing {
   background: var(--bg-tertiary);
 }

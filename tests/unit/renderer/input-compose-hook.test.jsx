@@ -11,7 +11,7 @@ vi.mock('../../../src/translation/stack-client.js', () => ({
   default: { compose: (...a) => compose(...a), composeWarm: (...a) => composeWarm(...a) },
 }));
 
-const { default: useInputCompletion } = await import('../../../src/components/TranslationPanel/hooks/useInputCompletion.js');
+const { default: useInputCompletion } = await import('../../../src/components/TranslationPanel/hooks/use-input-completion.js');
 
 const setup = (props) => {
   const textareaRef = { current: null };

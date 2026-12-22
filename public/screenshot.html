@@ -31,7 +31,7 @@
         height: 100%;
       }
 
-      /* 选区框样式 - 可自定义 */
+      /* Selection box, customizable */
       #selection {
         position: fixed;
         border: 2px solid rgba(255, 255, 255, 0.9);
@@ -69,54 +69,47 @@
         z-index: 1000;
       }
 
-      /*=============================================
-      确认按钮样式 
-    =============================================*/
+      /* ===== Confirm buttons ===== */
 
-      /* --- 1. 容器：深色方块 --- */
+      /* Container */
       #action-buttons {
-        /* JS 控制显示 */
+        /* Shown by JS */
         display: none;
         position: fixed;
         z-index: 1001;
 
-        /* 布局：水平排列 (左取消，右确认) */
+        /* Cancel left, confirm right */
         flex-direction: row;
         align-items: center;
         justify-content: center;
 
-        /* 尺寸与间距 */
         padding: 4px;
-        gap: 4px; /* 两个按钮之间有一点点缝隙 */
+        gap: 4px;
 
-        /* 【方块感】小圆角矩形 */
         border-radius: 8px;
 
-        /* 材质：深色科技风 HUD */
-        background: rgba(15, 15, 15, 0.9); /* 比之前更黑一点，对比度更高 */
+        /* Dark HUD */
+        background: rgba(15, 15, 15, 0.9);
         backdrop-filter: blur(12px);
         -webkit-backdrop-filter: blur(12px);
 
-        /* 边框：极细的深灰边 */
         border: 1px solid rgba(255, 255, 255, 0.15);
-        /* 投影：带一点点光晕 */
         box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
       }
 
-      /* 兼容补丁 */
+      /* Shown by an inline display:block, laid out as flex */
       #action-buttons[style*="display: block"],
       #action-buttons[style*="display:block"] {
         display: flex !important;
       }
 
-      /* --- 2. 按钮通用样式 --- */
+      /* Shared button style */
       .action-btn {
-        /* 方形按钮 */
         width: 32px;
         height: 32px;
 
-        border: 1px solid transparent; /* 预留边框位置，防止悬停抖动 */
-        border-radius: 6px; /* 按钮也是小方块 */
+        border: 1px solid transparent; /* Reserved border, no hover jitter */
+        border-radius: 6px;
         margin: 0;
         padding: 0;
         cursor: pointer;
@@ -125,67 +118,54 @@
         align-items: center;
         justify-content: center;
 
-        /* 默认：完全透明 */
         background: transparent;
-        color: rgba(255, 255, 255, 0.4); /* 平时很暗，像未激活 */
+        color: rgba(255, 255, 255, 0.4); /* Dim when idle */
 
-        transition: all 0.15s ease-out; /* 快速响应 */
+        transition: all 0.15s ease-out;
       }
 
       .action-btn svg {
         width: 18px;
         height: 18px;
-        stroke-width: 2; /* 线条粗一点，更极客 */
+        stroke-width: 2;
         display: block;
       }
 
-      /* --- 3. 极客交互风格 (Geek/Neon Style) --- */
+      /* Hover and press styles */
 
-      /* === 取消按钮 (左边) === */
+      /* Cancel button (left) */
       .action-btn.cancel:hover {
-        /* 背景：极淡的红色，不遮挡截图内容 */
+        /* Faint fill keeps the capture visible */
         background: rgba(239, 68, 68, 0.15);
 
-        /* 边框：亮红霓虹色 */
         border-color: rgba(248, 113, 113, 0.6);
 
-        /* 图标：高亮白/红 */
         color: #f87171;
 
-        /* 投影：红色微光晕 */
         box-shadow: 0 0 12px rgba(239, 68, 68, 0.25);
       }
 
-      /* 点击时的反馈 */
       .action-btn.cancel:active {
         background: rgba(239, 68, 68, 0.3);
         transform: scale(0.95);
       }
 
-      /* === 确认按钮 (右边) === */
+      /* Confirm button (right) */
       .action-btn.confirm:hover {
-        /* 背景：极淡的绿色 */
         background: rgba(34, 197, 94, 0.15);
 
-        /* 边框：亮绿霓虹色 */
         border-color: rgba(74, 222, 128, 0.6);
 
-        /* 图标：高亮白/绿 */
         color: #4ade80;
 
-        /* 投影：绿色微光晕 */
         box-shadow: 0 0 12px rgba(34, 197, 94, 0.25);
       }
 
-      /* 点击时的反馈 */
       .action-btn.confirm:active {
         background: rgba(34, 197, 94, 0.3);
         transform: scale(0.95);
       }
 
-      /*=============================================
-      确认按钮样式结束
-    =============================================*/
     </style>
   </head>
   <body>
@@ -194,7 +174,6 @@
     <div id="size-indicator"></div>
     <div id="tips"></div>
 
-    <!-- 确认/取消按钮 -->
     <div id="action-buttons">
       <button class="action-btn cancel" id="btn-cancel">
         <svg
@@ -227,7 +206,7 @@
     </div>
 
     <script>
-      // 使用 preload 暴露的安全 API
+      // Safe API from the preload
       const screenshot = window.electronScreenshot;
 
       const overlay = document.getElementById("overlay");
@@ -239,16 +218,15 @@
       const btnCancel = document.getElementById("btn-cancel");
 
       let isSelecting = false;
-      let isDragging = false; // 拖动选区
+      let isDragging = false; // Moving the selection
       let hasSelection = false;
       let startX = 0;
       let startY = 0;
       let dragOffsetX = 0;
       let dragOffsetY = 0;
       let selectionBounds = null;
-      let showConfirmButtons = true; // 可通过 IPC 配置
+      let showConfirmButtons = true; // Configurable over IPC
 
-      // 接收配置
       screenshot.onConfig((config) => {
         if (config.showConfirmButtons !== undefined) {
           showConfirmButtons = config.showConfirmButtons;
@@ -261,13 +239,13 @@
         }
       });
 
-      // 确保窗口获得焦点以接收键盘事件
+      // Focus the window so it gets key events
       window.addEventListener("load", () => {
         window.focus();
         document.body.focus();
       });
 
-      // 更新按钮位置 - 放在选区内右下角
+      // Buttons sit inside the selection, bottom right
       function updateButtonPosition() {
         if (!selectionBounds || !showConfirmButtons) return;
 
@@ -275,17 +253,16 @@
         const btnWidth = actionButtons.offsetWidth || 100;
         const btnHeight = actionButtons.offsetHeight || 48;
 
-        // 计算按钮位置（选区内右下角）
         let btnX =
           selectionBounds.x + selectionBounds.width - btnWidth - padding;
         let btnY =
           selectionBounds.y + selectionBounds.height - btnHeight - padding;
 
-        // 确保按钮在选区内
+        // Keep them inside the selection
         btnX = Math.max(selectionBounds.x + padding, btnX);
         btnY = Math.max(selectionBounds.y + padding, btnY);
 
-        // 如果选区太小，放在选区中心
+        // Selection too small: center them
         if (
           selectionBounds.width < btnWidth + padding * 2 ||
           selectionBounds.height < btnHeight + padding * 2
@@ -298,7 +275,6 @@
         actionButtons.style.top = btnY + "px";
       }
 
-      // 更新选区显示
       function updateSelectionDisplay() {
         if (!selectionBounds) return;
 
@@ -310,11 +286,10 @@
         updateButtonPosition();
       }
 
-      // 鼠标按下
       overlay.addEventListener("mousedown", (e) => {
-        if (e.button !== 0) return; // 只处理左键
+        if (e.button !== 0) return; // Left button only
 
-        // 如果已有选区且启用确认按钮，检查是否点击在选区内（拖动）
+        // Press inside an existing selection drags it
         if (hasSelection && showConfirmButtons && selectionBounds) {
           const inSelection =
             e.clientX >= selectionBounds.x &&
@@ -323,7 +298,6 @@
             e.clientY <= selectionBounds.y + selectionBounds.height;
 
           if (inSelection) {
-            // 开始拖动
             isDragging = true;
             dragOffsetX = e.clientX - selectionBounds.x;
             dragOffsetY = e.clientY - selectionBounds.y;
@@ -332,7 +306,7 @@
           }
         }
 
-        // 重新选择
+        // Start a new selection
         if (hasSelection) {
           hasSelection = false;
           actionButtons.style.display = "none";
@@ -352,14 +326,13 @@
         tips.style.display = "none";
       });
 
-      // 鼠标移动
       document.addEventListener("mousemove", (e) => {
-        // 拖动选区
+        // Drag the selection
         if (isDragging && selectionBounds) {
           selectionBounds.x = e.clientX - dragOffsetX;
           selectionBounds.y = e.clientY - dragOffsetY;
 
-          // 边界限制
+          // Clamp to screen
           selectionBounds.x = Math.max(
             0,
             Math.min(
@@ -379,7 +352,7 @@
           return;
         }
 
-        // 绘制选区
+        // Draw the selection
         if (!isSelecting) return;
 
         const currentX = e.clientX;
@@ -395,18 +368,16 @@
         selection.style.width = width + "px";
         selection.style.height = height + "px";
 
-        // 显示尺寸指示器
+        // Size indicator
         sizeIndicator.style.display = "block";
         sizeIndicator.style.left = left + width + 10 + "px";
         sizeIndicator.style.top = top + height + 10 + "px";
         sizeIndicator.textContent = `${width} × ${height}`;
       });
 
-      // 鼠标释放
       document.addEventListener("mouseup", (e) => {
         if (e.button !== 0) return;
 
-        // 结束拖动
         if (isDragging) {
           isDragging = false;
           selection.style.cursor = "move";
@@ -424,7 +395,7 @@
         const width = Math.abs(currentX - startX);
         const height = Math.abs(currentY - startY);
 
-        // 如果选区太小，忽略
+        // Ignore tiny selections
         if (width < 10 || height < 10) {
           selection.style.display = "none";
           sizeIndicator.style.display = "none";
@@ -432,7 +403,6 @@
           return;
         }
 
-        // 保存选区信息
         selectionBounds = {
           x: Math.round(left),
           y: Math.round(top),
@@ -445,36 +415,32 @@
 
         console.log("[Screenshot] Selection complete:", selectionBounds);
 
-        // 如果启用确认按钮，显示按钮；否则直接发送
+        // Show the buttons, or send right away
         if (showConfirmButtons) {
           actionButtons.style.display = "flex";
           updateButtonPosition();
-          selection.style.cursor = "move"; // 允许拖动
+          selection.style.cursor = "move"; // Allow dragging
         } else {
           sendSelection();
         }
       });
 
-      // 发送选区
       function sendSelection() {
         if (selectionBounds) {
           screenshot.sendSelection(selectionBounds);
         }
       }
 
-      // 确认按钮点击
       btnConfirm.addEventListener("click", (e) => {
         e.stopPropagation();
         sendSelection();
       });
 
-      // 取消按钮点击
       btnCancel.addEventListener("click", (e) => {
         e.stopPropagation();
         screenshot.cancel();
       });
 
-      // 键盘事件
       document.addEventListener("keydown", (e) => {
         console.log("[Screenshot] Key pressed:", e.key);
         if (e.key === "Escape") {
@@ -496,7 +462,7 @@
         }
       });
 
-      // 右键取消
+      // Right click cancels
       document.addEventListener("contextmenu", (e) => {
         e.preventDefault();
         screenshot.cancel();

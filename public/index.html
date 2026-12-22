@@ -5,24 +5,13 @@
   <meta charset="UTF-8">
   <script>
     window.process = {env: {NODE_ENV: 'development'}};
-    // 阻止 Vite HMR 断连重连时的整页刷新（开发模式）
-    // 后台失焦后 WebSocket 断开，唤醒时 Vite 会触发 full-reload 导致丢失状态
-    if (window.location.hostname === 'localhost') {
-      const _origReload = window.location.reload.bind(window.location);
-      let _lastUserAction = Date.now();
-      // 记录用户主动操作时间
-      ['click', 'keydown'].forEach(e => window.addEventListener(e, () => {_lastUserAction = Date.now();}, true));
-    }
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="X-UA-Compatible" content="ie=edge">
 
-  <!-- 应用信息 -->
   <title>T-Translate</title>
   <meta name="description" content="专业的离线翻译工具，支持OCR识别和本地LLM翻译">
-  <meta name="author" content="Your Name">
 
-  <!-- 安全策略 -->
   <meta http-equiv="Content-Security-Policy" content="
     default-src 'self';
     script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://cdn.jsdelivr.net;
@@ -33,23 +22,20 @@
     font-src 'self' data:;
   ">
 
-  <!-- 禁止缓存（开发环境） -->
+  <!-- No caching (development) -->
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
 
-  <!-- 主题色 -->
   <meta name="theme-color" content="#3b82f6">
 
-  <!-- 图标 -->
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
 
 
-  <!-- 基础样式 -->
   <style>
-    /* 加载画面样式 */
+    /* Loading screen */
     #loading-screen {
       position: fixed;
       top: 0;
@@ -148,7 +134,7 @@
       }
     }
 
-    /* 错误提示样式 */
+    /* Error screen */
     .error-screen {
       position: fixed;
       top: 0;
@@ -212,7 +198,7 @@
       background: #2563eb;
     }
 
-    /* 防止闪烁 */
+    /* Prevent flash */
     body {
       margin: 0;
       padding: 0;
@@ -229,14 +215,12 @@
       }
     }
 
-    /* 根元素样式 */
     #root {
       width: 100%;
       height: 100vh;
       overflow: hidden;
     }
 
-    /* 无脚本提示 */
     noscript {
       display: flex;
       justify-content: center;
@@ -253,7 +237,6 @@
 </head>
 
 <body>
-  <!-- 加载画面 -->
   <div id="loading-screen">
     <svg class="loading-logo" viewBox="0 0 100 100">
       <rect x="20" y="20" width="60" height="60" fill="white" rx="8" />
@@ -267,7 +250,6 @@
     </div>
   </div>
 
-  <!-- 错误提示 -->
   <div id="error-screen" class="error-screen">
     <div class="error-icon">⚠️</div>
     <div class="error-title">加载失败</div>
@@ -276,10 +258,8 @@
     <div id="error-details" class="error-details"></div>
   </div>
 
-  <!-- React 根节点 -->
   <div id="root"></div>
 
-  <!-- 无脚本提示 -->
   <noscript>
     <div>
       <h1>⚠️ JavaScript 被禁用</h1>
@@ -288,31 +268,12 @@
     </div>
   </noscript>
 
-  <!-- 加载检测脚本 -->
+  <!-- Load detection -->
   <script>
-    // 方案 A: 简单粗暴地定义它，防止报错
-    //window.dragEvent = null;
-
-    // 方案 B: 如果你想知道到底是谁在调用它，可以用下面这段（会打印调用栈）
-    try {
-      Object.defineProperty(window, 'dragEvent', {
-        get: function () {
-          console.warn("🕵️‍♂️ 抓到了！有个地方正在尝试读取 dragEvent");
-          console.trace(); // 这会在控制台打印出是谁调用的
-          return {}; // 返回一个空对象，防止 crash
-        },
-        set: function (val) {
-          // 允许赋值
-        }
-      });
-    } catch (e) { }
-  </script>
-  <script>
-    // 错误捕获
     window.addEventListener('error', function (event) {
       console.error('Global error:', event.error);
 
-      // 如果是加载阶段的错误，显示错误页面
+      // Show the error screen if this happens while loading
       if (!window.__APP_LOADED__) {
         const errorScreen = document.getElementById('error-screen');
         const errorDetails = document.getElementById('error-details');
@@ -324,7 +285,6 @@
           }
         }
 
-        // 隐藏加载画面
         const loadingScreen = document.getElementById('loading-screen');
         if (loadingScreen) {
           loadingScreen.style.display = 'none';
@@ -332,18 +292,18 @@
       }
     });
 
-    // 未处理的 Promise 错误
+    // Unhandled promise rejections
     window.addEventListener('unhandledrejection', function (event) {
       console.error('Unhandled promise rejection:', event.reason);
     });
 
-    // 检测 Electron 环境
+    // Detect Electron
     if (typeof window !== 'undefined' && window.process && window.process.type === 'renderer') {
       console.log('Running in Electron');
 
-      // Electron 特定的初始化
+      // Electron-only setup
       document.addEventListener('DOMContentLoaded', function () {
-        // 禁止默认的拖拽行为
+        // Block default drag and drop
         document.addEventListener('dragover', function (e) {
           e.preventDefault();
           return false;
@@ -358,14 +318,13 @@
       console.log('Running in Browser');
     }
 
-    // 应用加载完成标记
+    // App ready flag
     window.__APP_LOADED__ = false;
 
-    // 监听应用加载完成
     window.addEventListener('app-ready', function () {
       window.__APP_LOADED__ = true;
 
-      // 淡出加载画面
+      // Fade out the loading screen
       const loadingScreen = document.getElementById('loading-screen');
       if (loadingScreen) {
         loadingScreen.classList.add('fade-out');
@@ -375,7 +334,7 @@
       }
     });
 
-    // 超时处理（10秒）
+    // 10s timeout
     setTimeout(function () {
       if (!window.__APP_LOADED__) {
         console.warn('App loading timeout');
@@ -387,7 +346,7 @@
           loadingText.textContent = '加载时间较长，请稍候...';
         }
 
-        // 再等待10秒
+        // Another 10s
         setTimeout(function () {
           if (!window.__APP_LOADED__) {
             const errorScreen = document.getElementById('error-screen');
@@ -406,13 +365,12 @@
       }
     }, 10000);
 
-    // 开发环境热重载支持
+    // Hot reload in development
     if (process.env.NODE_ENV === 'development') {
       console.log('Development mode enabled');
     }
   </script>
 
-  <!-- Vite/React 入口脚本 -->
   <script type="module" src="/src/main.jsx"></script>
 </body>
 

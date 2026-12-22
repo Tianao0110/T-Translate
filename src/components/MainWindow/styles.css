@@ -1,6 +1,4 @@
-/* src/styles/components/MainWindow.css */
-
-/* ==================== 主窗口容器 ==================== */
+/* ===== Main window ===== */
 .main-window {
   display: flex;
   flex-direction: column;
@@ -20,7 +18,7 @@
   z-index: 9999;
 }
 
-/* ==================== 顶部工具栏 ==================== */
+/* ===== Top toolbar ===== */
 .main-toolbar {
   display: flex;
   align-items: center;
@@ -31,7 +29,7 @@
   z-index: 100;
 }
 
-/* Logo 和标题 */
+/* Logo and title */
 .toolbar-brand {
   display: flex;
   align-items: center;
@@ -39,7 +37,7 @@
   margin-right: 40px;
 }
 
-/* 工具栏图片 Logo */
+/* Image logo */
 .brand-logo-img {
   width: 32px;
   height: 32px;
@@ -48,7 +46,7 @@
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.15));
 }
 
-/* 标签栏 */
+/* Tabs */
 .toolbar-tabs {
   display: flex;
   gap: 4px;
@@ -104,8 +102,6 @@
   justify-content: center;
 }
 
-/* 右侧工具栏操作 */
-
 @keyframes slideDown {
   from {
     opacity: 0;
@@ -117,7 +113,7 @@
   }
 }
 
-/* ==================== 搜索栏 ==================== */
+/* ===== Search ===== */
 
 .search-input {
   width: 100%;
@@ -136,7 +132,7 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 10%, transparent);
 }
 
-/* ==================== 主内容区 ==================== */
+/* ===== Main content ===== */
 .main-content {
   flex: 1;
   display: flex;
@@ -166,7 +162,7 @@
   flex: 0 0 auto;
 }
 
-/* 自定义滚动条 */
+/* Scrollbar */
 .main-content::-webkit-scrollbar {
   width: 10px;
   height: 10px;
@@ -187,7 +183,7 @@
   background: var(--text-tertiary);
 }
 
-/* ==================== 状态栏 ==================== */
+/* ===== Status bar ===== */
 .status-bar {
   display: flex;
   align-items: center;
@@ -271,7 +267,7 @@
   opacity: 0.6;
 }
 
-/* ==================== 通知 ==================== */
+/* ===== Notification ===== */
 .notification {
   position: fixed;
   bottom: 60px;
@@ -389,8 +385,6 @@
   color: var(--info);
 }
 
-/* ==================== 浮动统计卡片 ==================== */
-
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -417,9 +411,7 @@
   letter-spacing: 0.5px;
 }
 
-/* ==================== 快捷键提示 ==================== */
-
-/* ==================== 响应式设计 ==================== */
+/* ===== Responsive ===== */
 @media (max-width: 1024px) {
   .main-toolbar {
     padding: 0 12px;
@@ -464,7 +456,7 @@
   }
 }
 
-/* ==================== 动画类 ==================== */
+/* ===== Animation classes ===== */
 
 @keyframes slideUp {
   from {
@@ -487,9 +479,9 @@
   20%, 40%, 60%, 80% { transform: translateX(2px); }
 }
 
-/* ==================== 深色模式调整 ==================== */
-/* 顶栏改暗表面：大面积亮色渐变与护眼向深色直接冲突（主题提案拍板）。
-   子元素为渐变底设计的白字/白膜一并换令牌。 */
+/* ===== Dark mode ===== */
+/* Dark top bar: a large bright gradient clashes with the eye-care dark theme.
+   White text and films made for the gradient switch to tokens too. */
 [data-theme="dark"] .main-toolbar {
   background: var(--bg-secondary);
   border-bottom: 1px solid var(--border-primary);
@@ -520,7 +512,7 @@
   background: var(--bg-secondary);
 }
 
-/* ==================== 浅色/清新 顶栏柔化（主题二期拍板） ==================== */
+/* ===== Softer top bar, light and fresh ===== */
 /* Same motive as the dark precedent above: a saturated full-width gradient
    made chrome the loudest surface on the page. Light gets a cool accent wash
    (D1=C), fresh keeps a whisper of its gradient signature (D3=F3); active
@@ -564,7 +556,7 @@
   color: var(--text-on-accent);
 }
 
-/* ==================== 工具栏分隔线 ==================== */
+/* ===== Toolbar divider ===== */
 .toolbar-divider {
   width: 1px;
   height: 24px;
@@ -572,21 +564,20 @@
   margin: 0 8px;
 }
 
-/* ==================== 文档翻译按钮 ==================== */
-/* Liquid-glass pill (D4 二审, 参照 shuding/liquid-glass 与 rdev/
-   liquid-glass-react 的配方观感, 两者 MIT; 无代码拷贝, 数值自调).
-   Glass carries NO fill — the look is entirely the backdrop being lifted
+/* ===== Document translation button ===== */
+/* Liquid-glass pill. Look modelled on shuding/liquid-glass and
+   rdev/liquid-glass-react (both MIT); no code copied.
+   Glass carries NO fill: the look is entirely the backdrop being lifted
    (blur + contrast + brightness + saturate) inside a specular rim; the theme
-   shows THROUGH the glass and color lands only on the text. Refraction
-   (feDisplacementMap) deliberately not adopted: the backdrop here is a flat
-   toolbar wash with nothing to bend. !important outlives the .tab-button
-   background/color rules this button also matches. */
+   shows THROUGH the glass and color lands only on the text. No refraction:
+   the backdrop is a flat toolbar wash with nothing to bend. !important
+   outlives the .tab-button background/color rules this button also matches. */
 .doc-translate-btn {
   background: none !important;
   color: var(--accent-primary) !important;
   border: none;
-  /* Same geometry as the sibling tabs — the pill radius made it read as a
-     different control family (用户二审反馈) */
+  /* Same geometry as the sibling tabs: a pill radius reads as a different
+     control family */
   border-radius: 8px;
   backdrop-filter: blur(6px) contrast(1.15) brightness(1.1) saturate(1.5);
   box-shadow:
@@ -645,8 +636,7 @@
   box-shadow: none;
 }
 
-/* ==================== 文档翻译弹窗 ==================== */
-/* 懒加载 Loading 状态 */
+/* Lazy loading fallback */
 .lazy-loading-fallback {
   display: flex;
   flex-direction: column;

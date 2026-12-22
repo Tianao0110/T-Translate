@@ -1,6 +1,5 @@
-/* TranslationPanel - 版本切换 */
+/* TranslationPanel versions */
 
-/* ==================== 版本切换 ==================== */
 .box-title-group {
   display: flex;
   align-items: center;
@@ -72,7 +71,7 @@
   flex: 1;
 }
 
-/* 风格改写按钮 */
+/* Style rewrite button */
 .action-btn.style-btn {
   color: var(--text-secondary);
 }

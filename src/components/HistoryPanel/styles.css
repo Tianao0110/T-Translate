@@ -1,6 +1,4 @@
-/* src/styles/components/HistoryPanel.css */
-
-/* ==================== 容器 ==================== */
+/* ===== Container ===== */
 .history-panel {
   display: flex;
   flex-direction: column;
@@ -9,7 +7,7 @@
   overflow: hidden;
 }
 
-/* ==================== 工具栏 ==================== */
+/* ===== Toolbar ===== */
 /* Origin filter chips — rendered only when history holds >= 2 source groups */
 .source-chips {
   display: flex;
@@ -64,7 +62,6 @@
   background: var(--border-primary);
 }
 
-/* 搜索框 */
 .toolbar-search {
   display: flex;
   align-items: center;
@@ -107,7 +104,6 @@
 }
 .toolbar-search button:hover { background: var(--error); color: white; }
 
-/* 视图切换 */
 .view-toggle {
   display: flex;
   background: var(--bg-primary);
@@ -133,7 +129,6 @@
 .view-toggle button:hover { background: var(--bg-hover); color: var(--text-primary); }
 .view-toggle button.active { background: var(--accent-primary); color: var(--text-on-accent); }
 
-/* 工具栏按钮 */
 .toolbar-btn {
   display: flex;
   align-items: center;
@@ -165,7 +160,7 @@
   cursor: pointer;
 }
 
-/* ==================== 统计面板 ==================== */
+/* ===== Stats ===== */
 .stats-panel {
   margin: 16px 20px;
   padding: 20px;
@@ -260,7 +255,7 @@
   white-space: nowrap;
 }
 
-/* ==================== 搜索提示 ==================== */
+/* ===== Search hint ===== */
 .search-hint {
   padding: 10px 20px;
   background: var(--bg-tertiary);
@@ -281,7 +276,7 @@
   border-radius: 2px;
 }
 
-/* ==================== 内容区 ==================== */
+/* ===== Content ===== */
 .history-content {
   flex: 1;
   overflow-y: auto;
@@ -291,7 +286,7 @@
 .history-content::-webkit-scrollbar { width: 6px; }
 .history-content::-webkit-scrollbar-thumb { background: var(--border-primary); border-radius: 3px; }
 
-/* ==================== 通用分组头部 ==================== */
+/* ===== Group headers ===== */
 .card-group-header,
 .table-group-header {
   display: flex;
@@ -320,7 +315,7 @@
   color: var(--text-secondary);
 }
 
-/* ==================== 卡片视图 ==================== */
+/* ===== Card view ===== */
 .history-cards {
   display: flex;
   flex-direction: column;
@@ -377,7 +372,7 @@
 
 .card-time { font-size: 11px; color: var(--text-tertiary); }
 
-/* 卡片选择框 - 在右上角，不遮挡内容 */
+/* Top right, clear of the content */
 .card-checkbox {
   display: flex;
   align-items: center;
@@ -415,7 +410,7 @@
   font-size: 14px; 
   line-height: 1.6; 
   word-break: break-word;
-  /* 限制最大行数 */
+  /* Clamp lines */
   display: -webkit-box;
   -webkit-line-clamp: 5;
   -webkit-box-orient: vertical;
@@ -450,7 +445,7 @@
 .card-actions button.active { color: var(--warning); }
 .card-actions button.danger:hover { background: rgba(239, 68, 68, 0.1); color: var(--error); }
 
-/* ==================== 表格视图（修复） ==================== */
+/* ===== Table view ===== */
 .history-table-wrapper {
   display: flex;
   flex-direction: column;
@@ -469,7 +464,7 @@
   background: var(--bg-secondary);
   border-radius: 8px;
   overflow: hidden;
-  /* 🔧 修复：使用固定表格布局 */
+  /* Fixed table layout */
   table-layout: fixed;
 }
 
@@ -478,7 +473,7 @@
   padding: 12px;
   text-align: left;
   border-bottom: 1px solid var(--border-primary);
-  /* 🔧 修复：文本溢出处理 */
+  /* Truncate overflow */
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -501,12 +496,11 @@
 .history-table tbody tr.selected { background: color-mix(in srgb, var(--accent-primary) 10%, transparent); }
 .history-table tbody tr:last-child td { border-bottom: none; }
 
-/* 🔧 修复：表格列宽定义 */
+/* Column widths */
 .col-check { width: 40px; text-align: center; }
 .col-check button { background: none; border: none; cursor: pointer; color: var(--text-tertiary); padding: 4px; }
 .col-check button:hover { color: var(--accent-primary); }
 
-/* 🔧 修复：时间列 - 固定宽度 */
 .col-time { width: 60px; }
 .cell-time { 
   color: var(--text-secondary); 
@@ -514,7 +508,6 @@
   font-size: 12px;
 }
 
-/* 🔧 修复：语言列 - 固定宽度 */
 .col-lang { width: 90px; }
 .cell-lang { 
   color: var(--accent-primary); 
@@ -523,7 +516,7 @@
   font-size: 12px;
 }
 
-/* 🔧 修复：原文/译文列 - 使用百分比宽度 */
+/* Source and target use percentages */
 .col-source { width: 35%; }
 .col-translated { width: 35%; }
 
@@ -539,7 +532,6 @@
 .col-source .cell-text { color: var(--text-secondary); }
 .col-translated .cell-text { color: var(--text-primary); }
 
-/* 🔧 修复：操作列 */
 .col-actions {
   width: 120px;
   white-space: nowrap;
@@ -572,7 +564,7 @@
 .cell-actions button.danger:hover,
 .col-actions button.danger:hover { color: var(--error); }
 
-/* ==================== 详情弹窗 ==================== */
+/* ===== Detail dialog ===== */
 .detail-modal-overlay {
   position: fixed;
   top: 0;
@@ -789,7 +781,7 @@
   border-color: var(--warning);
 }
 
-/* ==================== 空状态 ==================== */
+/* ===== Empty state ===== */
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -802,7 +794,7 @@
 .empty-state svg { margin-bottom: 16px; opacity: 0.3; }
 .empty-state p { font-size: 16px; color: var(--text-secondary); margin-bottom: 8px; }
 
-/* ==================== 底部 ==================== */
+/* ===== Footer ===== */
 .history-footer {
   display: flex;
   align-items: center;
@@ -816,7 +808,7 @@
 
 .select-hint { color: var(--accent-primary); }
 
-/* ==================== 响应式 ==================== */
+/* ===== Responsive ===== */
 @media (max-width: 1000px) {
   .stats-grid { grid-template-columns: repeat(2, 1fr); }
   .card-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
@@ -832,7 +824,7 @@
   .card-grid { grid-template-columns: 1fr; }
 }
 
-/* ==================== 加载更多 ==================== */
+/* ===== Load more ===== */
 .load-more-wrapper {
   display: flex;
   justify-content: center;
@@ -878,7 +870,7 @@
   to { transform: rotate(360deg); }
 }
 
-/* ==================== 无痕模式提示 ==================== */
+/* ===== Secure mode banner ===== */
 .secure-mode-banner {
   display: flex;
   align-items: flex-start;
