@@ -6,7 +6,7 @@
 // offscreen ──STORAGE_*──▶ service worker (offscreen pages only get chrome.runtime)
 // extension pages ──MEDIA_OPEN/PUSH/CLOSE / LISTEN_OPEN/CLOSE / COMPANION_TRANSLATE──▶ service worker ──▶ offscreen
 // offscreen ──MEDIA_EVENT { key, event }──▶ everyone (media pipeline and listen sessions alike)
-// content scripts ──PAGE_EVENT / PAGE_MEDIA / PING──▶ service worker (only these)
+// content scripts ──PAGE_EVENT / PAGE_MEDIA / PAGE_TRANSLATE / PING──▶ service worker (only these)
 // service worker ──PAGE_COMMAND──▶ a tab's top-frame content script (tabs.sendMessage)
 // extension pages ──TAB_EVIDENCE / TAB_COMMAND / TAB_STATE──▶ service worker
 // extension pages ──SITE_LIST / SITE_ALLOW / SITE_REVOKE──▶ service worker (sw/site-access.js)
@@ -47,6 +47,9 @@ export const MSG = {
   PAGE_EVENT: 'page/event',
   // payload { streamId, seq, init, timeS, bytes }: MSE audio while capture is on; replies { accepted, ended?, reason? }.
   PAGE_MEDIA: 'page/media',
+  // payload { texts }: paragraphs of a page being translated (sw/page-translate.js); replies one string
+  // per text, null for one that failed. Error 'app-offline': T-Translate is not reachable.
+  PAGE_TRANSLATE: 'page/translate',
   // payload { cmd, ... }: mse-capture, cues (op set / upsert / translation / list), display, mode, size, site-captions, notice, yt-reload, yt-captions-on, query.
   PAGE_COMMAND: 'page/command',
   // payload { tabId }: the tab's evidence, or null.

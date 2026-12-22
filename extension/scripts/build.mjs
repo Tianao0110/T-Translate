@@ -1,5 +1,5 @@
 // Builds the extension into extension/dist/ (or --out <dir>): esbuild bundles
-// the six scripts and two stylesheets, the pages, _locales and icons are
+// the seven scripts and two stylesheets, the pages, _locales and icons are
 // copied, and manifest.json gets the version from the root package.json.
 // Missing source icons are drawn first with @napi-rs/canvas. extraHosts (the
 // real-browser scripts only) adds host permissions to that build's manifest:
@@ -34,6 +34,7 @@ const ESM_ENTRIES = [
 const IIFE_ENTRIES = [
   { in: src('content/main-world.js'), out: 'content-main' },
   { in: src('content/isolated.js'), out: 'content-isolated' },
+  { in: src('page-translate/index.js'), out: 'page-translate' },
 ];
 const CSS_ENTRIES = [
   { in: src('options/index.css'), out: 'options' },

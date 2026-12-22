@@ -751,7 +751,7 @@ const zh = {
     },
     companion: {
       title: "浏览器插件",
-      intro: "T-Caption 插件在浏览器里给网页视频显示字幕，识别和翻译都在本机完成",
+      intro: "T-Caption 插件在浏览器里给网页视频显示字幕，也能双语翻译网页，都由本程序完成",
       openFolder: "打开插件文件夹",
       installChrome: "Chrome：打开 chrome://extensions，开启「开发者模式」，点「加载已解压的扩展程序」，选这个文件夹",
       installEdge: "Edge：打开 edge://extensions，同样操作",

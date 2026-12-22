@@ -48,14 +48,16 @@ function channelLogger() {
   return { logger, routes };
 }
 
-// The sandbox (with the listen packs linked in), its screenshot folder and
-// the real companion server and engine, for scripts with another browser or
-// none (no browserExe).
-async function startCompanion({ name, step, version, packsDir, browserExe }) {
+const taggedTranslation = (text) => `[译] ${text}`;
+
+// The sandbox (with the listen packs linked in, if any), its screenshot
+// folder and the real companion server and engine, for scripts with another
+// browser or none (no browserExe). translateText(text) stands in for the app's translator.
+async function startCompanion({ name, step, version, packsDir, browserExe, translateText = taggedTranslation }) {
   const box = sandbox(name);
   const shotsDir = path.resolve(arg('--out') || path.join(box.dir, 'shots'));
   fs.mkdirSync(shotsDir, { recursive: true });
-  linkPacks(packsDir, path.join(process.env.TT_MODELS_ROOT, 'asr-models'));
+  if (packsDir) linkPacks(packsDir, path.join(process.env.TT_MODELS_ROOT, 'asr-models'));
   console.log(`sandbox: ${box.dir}`);
   if (browserExe) console.log(`browser: ${browserExe}${has('--headed') ? ' (window)' : ' (headless)'}\nscreenshots: ${shotsDir}`);
   console.log('');
@@ -65,27 +67,31 @@ async function startCompanion({ name, step, version, packsDir, browserExe }) {
   const store = fakeStore({ 'settings.companion.enabled': true });
   engineManager.init({ store, getWindow: () => fakeWindow({}) });
   const translateStream = async (text, _o, onChunk) => {
-    onChunk(`[译] ${text}`);
-    return { success: true, text: `[译] ${text}` };
+    const out = await translateText(text);
+    onChunk(out);
+    return { success: true, text: out };
   };
   engineManager.configureTranslation({ translateStream });
   const { logger, routes } = channelLogger();
-  const companion = initCompanion({ store, engineManager, translateStream, logger, version, getPrivacyMode: () => 'standard' });
+  // Called again after stop(): the app restarted, the pairing kept.
+  const openCompanion = () => initCompanion({ store, engineManager, translateStream, logger, version, getPrivacyMode: () => 'standard' });
+  const companion = openCompanion();
   await companion.ready();
   step('companion channel up', companion.status().running === true, `port ${companion.status().port}`);
-  return { box, shotsDir, companion, engineManager, routes };
+  return { box, shotsDir, companion, openCompanion, engineManager, routes };
 }
 
 // Resolves the shell, or null (usage printed) without --packs / a browser.
 // extraHosts: host permissions for this build only (build.mjs).
-async function startShell({ name, step, version, shotPrefix, extraHosts = [] }) {
+// needsPacks false: a script that recognizes no speech.
+async function startShell({ name, step, version, shotPrefix, extraHosts = [], needsPacks = true, translateText }) {
   const packsDir = arg('--packs');
   const exe = findBrowser(arg('--browser'));
-  if (!packsDir || !fs.existsSync(packsDir) || !exe) {
+  if ((needsPacks && (!packsDir || !fs.existsSync(packsDir))) || !exe) {
     console.error('usage: --packs <dir with asr-base-sense-voice/ etc.> [--browser <chrome.exe>] [--out <dir>] [--headed]');
     return null;
   }
-  const { box, shotsDir, companion, engineManager, routes } = await startCompanion({ name, step, version, packsDir, browserExe: exe });
+  const { box, shotsDir, companion, openCompanion, engineManager, routes } = await startCompanion({ name, step, version, packsDir, browserExe: exe, translateText });
 
   const { build } = await import(pathToFileURL(path.join(REPO, 'extension/scripts/build.mjs')).href);
   const { outDir } = await build({ outDir: path.join(box.dir, 'dist'), logLevel: 'silent', extraHosts });
@@ -93,7 +99,7 @@ async function startShell({ name, step, version, shotPrefix, extraHosts = [] }) 
   const browser = await launchBrowser({ exe, profile: path.join(box.dir, 'profile'), lang: arg('--lang') || 'en-US', headless: !has('--headed'), args: ['--window-size=1280,900'] });
   const { cdp, attach, evaluate, open } = browser;
   console.log(`browser pid ${browser.child.pid}`);
-  const shell = { box, shotsDir, companion, engineManager, routes, workerLogs: () => workerLogs(box.dir), browser, cdp, evaluate, open, pages: new Set(), shots: [], extProblems: [], extConsole: [], pageExceptions: { ours: [], site: 0 } };
+  const shell = { box, shotsDir, companion, openCompanion, engineManager, routes, workerLogs: () => workerLogs(box.dir), browser, cdp, evaluate, open, pages: new Set(), shots: [], extProblems: [], extConsole: [], pageExceptions: { ours: [], site: 0 } };
 
   cdp.listen((m) => {
     if (m.method === 'Runtime.exceptionThrown') {
@@ -110,7 +116,7 @@ async function startShell({ name, step, version, shotPrefix, extraHosts = [] }) 
   });
 
   const { id, sw } = await loadExtension(browser, outDir);
-  await attach(sw.targetId);
+  shell.sw = await attach(sw.targetId);
   step('extension loaded', true, id);
   const { sessionId: opt, targetId: optTarget } = await open(`chrome-extension://${id}/options.html`);
   await sleep(500);

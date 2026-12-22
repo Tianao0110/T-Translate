@@ -1,6 +1,6 @@
 {
   "appName": { "message": "T-Caption" },
-  "appDesc": { "message": "给网页视频显示字幕，识别和翻译都由本机的 T-Translate 完成" },
+  "appDesc": { "message": "给网页视频显示字幕，双语翻译网页，都由本机的 T-Translate 完成" },
   "optionsTitle": { "message": "T-Caption 设置" },
   "statusUnpaired": { "message": "未配对" },
   "statusOffline": { "message": "离线：找不到 T-Translate" },
@@ -132,5 +132,22 @@
   "siteEnable": { "message": "在此网站恢复" },
   "blockedTitle": { "message": "禁止字幕的网站" },
   "blockedEmpty": { "message": "还没有。在视频网页上打开工具栏里的 T-Caption，点「在此网站禁用」" },
-  "siteRemove": { "message": "移除" }
+  "siteRemove": { "message": "移除" },
+  "menuTranslatePage": { "message": "双语翻译此页 / 恢复原文" },
+  "pageWorking": { "message": "翻译中…" },
+  "pageOffline": { "message": "没连上 T-Translate" },
+  "pageUseBrowser": { "message": "用浏览器自带的翻译" },
+  "pageDownloading": {
+    "message": "正在下载语言包 $N$%",
+    "placeholders": { "n": { "content": "$1" } }
+  },
+  "pageByBrowser": { "message": "没连上 T-Translate，正在用浏览器自带的翻译" },
+  "pageNoEngine": { "message": "没连上 T-Translate，打开程序后再试" },
+  "pageFailed": { "message": "翻译失败，请检查 T-Translate 的翻译源" },
+  "pagePartFailed": {
+    "message": "有 $N$ 段没翻出来",
+    "placeholders": { "n": { "content": "$1" } }
+  },
+  "pageNothing": { "message": "没有要翻译的内容" },
+  "pageRetry": { "message": "重试" }
 }

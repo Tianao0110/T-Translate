@@ -1,6 +1,6 @@
 {
   "appName": { "message": "T-Caption" },
-  "appDesc": { "message": "Captions for web videos. Recognition and translation run in T-Translate on this computer." },
+  "appDesc": { "message": "Captions for web videos and bilingual page translation, run by T-Translate on this computer." },
   "optionsTitle": { "message": "T-Caption settings" },
   "statusUnpaired": { "message": "Not paired" },
   "statusOffline": { "message": "Offline: T-Translate not found" },
@@ -132,5 +132,22 @@
   "siteEnable": { "message": "Turn on for this site" },
   "blockedTitle": { "message": "Sites without captions" },
   "blockedEmpty": { "message": "None yet. On a video page, open T-Caption in the toolbar and click “Turn off on this site”." },
-  "siteRemove": { "message": "Remove" }
+  "siteRemove": { "message": "Remove" },
+  "menuTranslatePage": { "message": "Translate page (bilingual) / Show original" },
+  "pageWorking": { "message": "Translating…" },
+  "pageOffline": { "message": "T-Translate is not connected" },
+  "pageUseBrowser": { "message": "Use the browser’s translator" },
+  "pageDownloading": {
+    "message": "Downloading the language pack: $N$%",
+    "placeholders": { "n": { "content": "$1" } }
+  },
+  "pageByBrowser": { "message": "T-Translate is not connected. Using the browser’s translator" },
+  "pageNoEngine": { "message": "T-Translate is not connected. Start it and try again" },
+  "pageFailed": { "message": "Translation failed. Check the translation source in T-Translate" },
+  "pagePartFailed": {
+    "message": "Paragraphs not translated: $N$",
+    "placeholders": { "n": { "content": "$1" } }
+  },
+  "pageNothing": { "message": "Nothing to translate here" },
+  "pageRetry": { "message": "Retry" }
 }

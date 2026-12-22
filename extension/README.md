@@ -1,6 +1,6 @@
 # T-Caption
 
-T-Translate 的浏览器插件：给网页视频显示字幕，识别和翻译都由本机的 T-Translate 完成。设计见 `docs/design/listen.md` §11（桌面侧通道）。
+T-Translate 的浏览器插件：给网页视频显示字幕、双语翻译网页，识别和翻译都由本机的 T-Translate 完成。设计见 `docs/design/listen.md` §11（桌面侧通道）、§13（网页双语翻译）。
 
 当前状态：S5 —— 装好配对后不用再碰：YouTube 页面上视频一出声就自动出双语字幕。有站点字幕就直接翻译；没有就抄播放器的音频送给 T-Translate 识别；DRM 站点在视频上提示一行，点一下让 T-Translate 听系统声音。一次只服务正在看的那个标签页；暂停 5 秒、切走标签页、关掉本站（偏好）都会停。S6 加了 B 站适配、工具栏弹窗（状态、本站开关、显示方式、目标语言、导出 SRT）、选项页的按站点开关与字幕缓存。看过的视频再打开，字幕直接从缓存出来（程序没开也行），只对没看过的段落识别。S7 起 B 站没有字幕的视频也能识别（fMP4 / AAC 音频）。S8 加了 TikTok：信息流里往下刷一条就当换了一页，站点字幕直接翻译，没有就识别音频。S9a 起页面直接播放 .mp4 文件（没有 MSE）时，插件自己按段取这个文件的音频去识别；页面里 `<track>` 指向的字幕文件和页面取的 .vtt / .srt / .ttml 也当站点字幕用。S9b 起其他网站也能用：在网页上点工具栏的 T-Caption，选「允许在本站使用」，浏览器同意后本站就生效（当前页面立即生效，不用刷新）；视频文件在另一个网站时，页面上会提示，弹窗里再点「允许」。允许过的网站在选项页可以移除。竖屏视频的覆盖层字幕不再盖住半个画面。S11 起视频跳转后不再重新加载识别模型，新位置的字幕接得更快。
 
@@ -32,6 +32,7 @@ src/sw/tab-arbiter.js             哪个标签页在看（聚焦窗口的活动�
 src/sw/prefs.js                   偏好（chrome.storage.local 的 prefs：开关、显示方式、字号、画法、目标语言、禁止的网站；禁一个网站连子域名一起禁）
 src/sw/badge.js                   角标：通道状态的色点；按标签页标「CC / L / off」，等待允许读取视频时标琥珀色「!」
 src/sw/site-access.js             允许的网站：浏览器授权后登记内容脚本（document_start，一对脚本管所有网站）、当前标签页立即注入、移除时注销并交还权限
+src/sw/page-translate.js          网页双语翻译的后台一侧：右键菜单、注入、把段落送去翻译
 src/sw/cache-db.js                字幕缓存：按媒体存字幕与译文，超 200 条 / 100 MB 淘汰最久没用的；IndexedDB（CACHE_* 消息）
 src/offscreen/handlers.js         offscreen 一侧的请求处理（通道客户端、流水线、听译会话），Chrome 的 offscreen 与 Firefox 的后台页共用
 src/offscreen/companion-client.js 通道客户端（配对、hello、翻译、识别会话、跳转、事件流）
@@ -60,6 +61,7 @@ src/content/cue-timing.js         一句显示多久（两种画法共用）
 src/content/caption-renderer.js   字幕与译文、双语 / 只译文 / 只原文、两种画法切换、字号，接媒体流水线事件
 src/content/notice.js             视频上的一行提示（DRM 时「用 T-Translate 听译」+ 按钮；视频所在网站未允许时只有关闭；拖入字幕文件时闪一下）
 src/content/study.js              每句暂停（弹窗的设置到这里）
+src/page-translate/               网页双语翻译的页面一侧：segments.js 找段落、page-translator.js 放译文并跟着页面变、browser-engine.js 浏览器自带的翻译、page-bar.js 右下角一行提示
 src/options/                      选项页：顶部四个数字（连接、缓存视频数、缓存大小、禁止网站数）、配对、禁止字幕的网站（可移除）、字幕缓存（每页 10 个，标题、网站、时间，勾选后批量删除或导出 SRT）
 src/popup/                        工具栏弹窗：当前标签页状态、「允许在本站使用」/「允许」读取视频、显示方式（选「无」即关闭）、字号、画法、目标语言、字幕时间 − / +、每句暂停、导出字幕、在此网站禁用 / 恢复
 src/shared/                       协议常量、消息约定（媒体字节走 base64）、页面事件格式与校验、状态文案、SRT / VTT 导出、配色、MP4 采样表（mp4-table.js）、匹配模式（match-pattern.js）
@@ -75,6 +77,7 @@ scripts/e2e-popup.js              真机：真实 YouTube 页面上的弹窗、�
 scripts/e2e-study.js              真机：真实 YouTube 页面上没有注册快捷键、每句暂停、字幕时间、拖入 SRT 走一级（用法见文件头）
 scripts/e2e-direct.js             真机：本地页面直链播放的 MP4（moov 在前 / 在后），取流起点、领先量、跳转、中止、<track> 字幕（用法见文件头）
 scripts/e2e-generic.js            真机：普通网站从弹窗允许、立即注入、状态机自己出字幕、跳转交接识别会话、视频在另一网站时的提示与授权、竖屏字号、移除网站（用法见文件头）
+scripts/e2e-page.js               真机：仿信息流的本地页面上双语翻译、滚动加载、恢复原文、程序关掉改用浏览器翻译、没允许过的网站（不需要听译包，用法见文件头）
 scripts/make-fixture.js           重录单测样本 test/fixtures/tone-2s.webm
 scripts/make-fixture-mp4.js       用 ffmpeg 重做 MP4 单测样本：分片 tone-2s.m4s、渐进式 moov 在前 / 在后两个 .mp4（--ffmpeg 传路径）
 scripts/lib/browser.js            临时配置的 Chrome / Edge + DevTools 管道

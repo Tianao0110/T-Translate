@@ -15,7 +15,7 @@
     "service_worker": "sw.js",
     "type": "module"
   },
-  "permissions": ["storage", "offscreen", "tabs", "alarms", "scripting"],
+  "permissions": ["storage", "offscreen", "tabs", "alarms", "scripting", "contextMenus", "activeTab"],
   "host_permissions": ["http://127.0.0.1/*", "*://*.youtube.com/*", "*://*.bilibili.com/*", "*://*.tiktok.com/*", "*://*.netflix.com/*"],
   "optional_host_permissions": ["<all_urls>"],
   "content_scripts": [

@@ -751,7 +751,7 @@ const en = {
     },
     companion: {
       title: "Browser extension",
-      intro: "The T-Caption extension shows captions on web videos. Recognition and translation run on this computer.",
+      intro: "The T-Caption extension shows captions on web videos and bilingual web pages, all done by this app.",
       openFolder: "Open extension folder",
       installChrome: "Chrome: open chrome://extensions, turn on Developer mode, click Load unpacked and pick this folder.",
       installEdge: "Edge: do the same at edge://extensions.",

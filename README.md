@@ -33,7 +33,7 @@ Privacy comes first: the app has a built-in local model engine, so one downloade
 | **Screenshot translate** | Box any screen region to recognize and translate, on any monitor; pin it on screen with the translation laid over the original |
 | **Floating window** | Transparent overlay; Space to capture; auto refresh follows live captions without stealing focus |
 | **Listen mode** | Live captions for whatever is playing, translated sentence by sentence; recognized on this computer, audio never written to disk; captions auto-saved |
-| **Browser extension** | T-Caption comes with the installer: web videos in Chrome / Edge get bilingual captions, recognized on this computer |
+| **Browser extension** | T-Caption comes with the installer: web videos in Chrome / Edge get bilingual captions, recognized on this computer; right-click any page for a bilingual translation |
 | **Document translation** | PDF, Word, EPUB, TXT, Markdown, SRT, VTT, CSV, JSON; paragraph by paragraph, resumable |
 | **Typing help** | In the main window: grey hints finish your English words and phrases, misspellings are underlined, and one click fixes spelling and grammar |
 | **Local model** | Built-in model engine: drop in Qwen3-1.7B and it translates and summarizes; PLaMo and Hy-MT3 are translation-only options; no other software needed |

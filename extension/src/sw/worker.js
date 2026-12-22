@@ -4,7 +4,8 @@
 // and carries commands to it (page-events.js), fetches files pages play by
 // URL (direct-fetch.js), keeps the sites the user allowed (site-access.js),
 // decides per tab what runs (session-orchestrator.js), holds the subtitle
-// cache (cache-db.js), paints the badge and polls the channel once a minute.
+// cache (cache-db.js), translates pages from the context menu
+// (page-translate.js), paints the badge and polls the channel once a minute.
 // Chrome: a service worker with an offscreen document (index.js); Firefox:
 // one background page for both (firefox/background.js).
 //
@@ -17,6 +18,7 @@ import { createPageEvents } from './page-events.js';
 import { createDirectFetch } from './direct-fetch.js';
 import { createSiteAccess } from './site-access.js';
 import { createPrefs } from './prefs.js';
+import { createPageTranslate } from './page-translate.js';
 import { createTabArbiter } from './tab-arbiter.js';
 import { createOrchestrator } from './session-orchestrator.js';
 import { createSubtitleCache, openIndexedDbStore, createMemoryStore, cacheHandlers } from './cache-db.js';
@@ -98,6 +100,9 @@ export function startWorker({ toOffscreen, wake = async () => {} }) {
   // Content scripts: page events and MSE bytes from top frames on our hosts and allowed sites, and the liveness ping.
   handle(pageEvents.contentHandlers, { accept: pageEvents.fromTopFrame });
   on(MSG.MEDIA_EVENT, pageEvents.onMediaEvent);
+  // Pages the user is reading translated, on any site.
+  const pageTranslate = createPageTranslate({ toOffscreen, prefs });
+  handle(pageTranslate.handlers, { accept: pageTranslate.fromTab });
   handle({
     [MSG.PING]: (_payload, sender) => {
       console.debug(`[T-Caption] ping from tab ${sender.tab?.id ?? '?'}`);

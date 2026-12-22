@@ -267,7 +267,7 @@ Turns the sound playing on this computer into captions and translates them in re
 
 **Browser extension**
 
-The T-Caption extension shows captions on web videos. Recognition and translation run on this computer. It comes with the installer and works in Chrome and Edge.
+The T-Caption extension shows captions on web videos and can put a translation under each paragraph of a web page, all through T-Translate on this computer. It comes with the installer and works in Chrome and Edge.
 
 Install it once:
 
@@ -291,6 +291,7 @@ Using it:
 - Captions out of step with the sound: in the popup, click − / + next to Timing, 0.5 s a step, for the current video only. The popup also has Pause each line (the video pauses after every line).
 - Other sites: on that page, click the T-Caption icon in the browser toolbar and choose 'Allow on this site'. It takes effect as soon as the browser agrees.
 - The toolbar popup switches the display mode, the text size and the target language, and exports captions (SRT / VTT). Set Show to Off to turn the extension off. To turn it off on one site only, click “Turn off on this site” in the popup on that site; the whole site goes off, subdomains included. The extension's options page lists the sites you turned off, each with a remove. Captions of videos you have watched are cached and show again at once; the options page shows the connection, the cache and the blocked sites as numbers at the top, and lists cached videos ten to a page (title, site, time): tick some to delete them or export them as SRT, or clear them all.
+- Translate a page: right-click it and choose “Translate page (bilingual) / Show original”. Each paragraph gets its translation below it, and more is translated as you scroll. Choose it again to go back. You do not need to allow the site first. Menus, buttons, input boxes and code are left alone. When T-Translate is not running, click “Use the browser’s translator” at the bottom right (Chrome 138 or later; one click per site the first time, and it may download a language pack).
 - Protected (DRM) video has no readable audio. A line on the video offers to let T-Translate listen to the system sound instead.
 
 ## 4. Settings

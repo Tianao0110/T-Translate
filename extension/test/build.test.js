@@ -31,7 +31,7 @@ afterAll(() => {
 describe('extension build', () => {
   it('writes the scripts, pages, styles, locales, icons and manifest', () => {
     const expected = [
-      'sw.js', 'offscreen.js', 'options.js', 'popup.js', 'content-main.js', 'content-isolated.js',
+      'sw.js', 'offscreen.js', 'options.js', 'popup.js', 'content-main.js', 'content-isolated.js', 'page-translate.js',
       'offscreen.html', 'options.html', 'popup.html', 'options.css', 'popup.css',
       '_locales/zh_CN/messages.json', '_locales/en/messages.json', 'manifest.json',
       ...ICON_SIZES.map((s) => `icons/icon-${s}.png`),
@@ -63,7 +63,7 @@ describe('extension build', () => {
   });
 
   it('content scripts are classic scripts; pages point at built files', () => {
-    for (const f of ['content-main.js', 'content-isolated.js']) {
+    for (const f of ['content-main.js', 'content-isolated.js', 'page-translate.js']) {
       expect(fs.readFileSync(path.join(result.outDir, f), 'utf8')).not.toMatch(/^\s*(import|export)\b/m);
     }
     for (const page of ['offscreen.html', 'options.html', 'popup.html']) {
@@ -86,7 +86,7 @@ describe('extension build', () => {
 
   it('--target firefox: one background page instead of the worker and the offscreen document, a fixed add-on id', async () => {
     const ff = await build({ target: 'firefox', outDir: path.join(out, 'firefox'), logLevel: 'silent' });
-    expect(ff.files).toEqual(expect.arrayContaining(['background.js', 'options.js', 'popup.js', 'content-main.js', 'content-isolated.js', 'options.html', 'popup.html', 'manifest.json']));
+    expect(ff.files).toEqual(expect.arrayContaining(['background.js', 'options.js', 'popup.js', 'content-main.js', 'content-isolated.js', 'page-translate.js', 'options.html', 'popup.html', 'manifest.json']));
     expect(ff.files.filter((f) => /^(sw|offscreen)\./.test(f))).toEqual([]);
     expect(ff.files).toHaveLength(result.files.length - 2);
     const source = readJson(path.join(EXT, 'manifest.json'));
