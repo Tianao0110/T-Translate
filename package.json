@@ -118,6 +118,7 @@
       "output": "release"
     },
     "asar": true,
+    "afterPack": "scripts/build/after-pack.js",
     "asarUnpack": [
       "node_modules/onnxruntime-node/**",
       "node_modules/@napi-rs/**",

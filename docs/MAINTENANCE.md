@@ -159,9 +159,10 @@ npx eslint . --quiet && npm test && npm run stack:build && npx vite build && npm
 npx electron-builder --dir --publish=never -c.directories.output=release-verify
 ```
 
-只出解压目录、不出安装包，几分钟。这条命令不构建浏览器插件，先跑一次 `npm run extension:build`。打完看三样：
+只出解压目录、不出安装包，几分钟。这条命令不构建浏览器插件，先跑一次 `npm run extension:build`。打完看四样：
 
 - `release-verify\win-unpacked\resources\app.asar.unpacked\node_modules` 里原生模块齐不齐，`resources\resources\t-caption` 里有插件。
+- `release-verify\win-unpacked` 根目录里没有 `dxcompiler.dll`（`scripts/build/after-pack.js` 删的）。
 - 启动 `release-verify\win-unpacked` 里的 `T-Translate.exe`，看它自己的 `data\logs` 里划词模块预热成功。
 - 验完删掉 `release-verify`。VS Code 开着时它里面的 `app.asar` 会被锁住删不掉，先关 VS Code。
 
