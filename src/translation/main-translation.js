@@ -18,6 +18,29 @@ const _t = (key, fallback) => {
 };
 
 class MainTranslationService {
+  // The translation in progress: { id, streaming, stopped, abort }.
+  _run = null;
+
+  // Ends the translation in progress. Text already streamed in stays on
+  // screen; nothing goes to history.
+  stop() {
+    const run = this._run;
+    if (!run) return;
+    this._run = null;
+    run.stopped = true;
+    run.abort();
+    useTranslationStore.setState((draft) => {
+      if (draft.currentTranslation.id !== run.id) return;
+      // Null id makes a late answer fail its identity check.
+      draft.currentTranslation.id = null;
+      draft.currentTranslation.status = TRANSLATION_STATUS.IDLE;
+      if (run.streaming) {
+        draft.currentTranslation.versions = [];
+        draft.currentTranslation.currentVersionId = null;
+      }
+    });
+  }
+
   // Picks stream vs one-shot based on user preference in the store
   async execute(options = {}) {
     const state = useTranslationStore.getState();
@@ -50,6 +73,10 @@ class MainTranslationService {
       draft.currentTranslation.glossaryApplied = null;
     });
 
+    const controller = new AbortController();
+    const run = { id: translationId, streaming: true, stopped: false, abort: () => controller.abort() };
+    this._run = run;
+
     try {
       const glossaryTerms = useTranslationStore.getState().getGlossaryTerms?.(targetLanguage) || [];
 
@@ -68,8 +95,10 @@ class MainTranslationService {
             if (draft.currentTranslation.id !== translationId) return;
             draft.currentTranslation.translatedText = fullText;
           });
-        }
+        },
+        { signal: controller.signal }
       );
+      if (run.stopped) return { success: false, cancelled: true };
 
       const duration = Date.now() - startTime;
 
@@ -133,6 +162,8 @@ class MainTranslationService {
         draft.currentTranslation.error = error.message;
       });
       return { success: false, error: error.message };
+    } finally {
+      if (this._run === run) this._run = null;
     }
   }
 
@@ -154,6 +185,14 @@ class MainTranslationService {
       draft.currentTranslation.glossaryApplied = null;
     });
 
+    const run = {
+      id: translationId,
+      streaming: false,
+      stopped: false,
+      abort: () => translationService.abortRequest(translationId),
+    };
+    this._run = run;
+
     try {
       const glossaryTerms = useTranslationStore.getState().getGlossaryTerms?.(targetLanguage) || [];
 
@@ -162,7 +201,8 @@ class MainTranslationService {
         targetLang: targetLanguage,
         template: options.template || state.currentTranslation.metadata.template,
         glossaryTerms,
-      });
+      }, { requestId: translationId });
+      if (run.stopped) return { success: false, cancelled: true };
 
       const duration = Date.now() - startTime;
 
@@ -224,6 +264,8 @@ class MainTranslationService {
         draft.currentTranslation.error = error.message;
       });
       return { success: false, error: error.message };
+    } finally {
+      if (this._run === run) this._run = null;
     }
   }
 

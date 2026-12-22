@@ -47,6 +47,32 @@ function closeAllChildPaneWindows() {
   return count;
 }
 
+// How long the main window gets to answer before the list shows empty.
+const HISTORY_REPLY_MS = 2000;
+let historyRequests = 0;
+
+// Asks the main window for its newest history entries. Only that window's own
+// reply is heard; an incognito stash never leaves its store.
+function requestRecentHistory(webContents, limit) {
+  const requestId = ++historyRequests;
+  return new Promise((resolve) => {
+    const finish = (items) => {
+      clearTimeout(timer);
+      webContents.ipc.removeListener(CHANNELS.DATA.RECENT_HISTORY_REPLY, onReply);
+      resolve(items);
+    };
+    const onReply = (event, reply) => {
+      if (reply?.requestId === requestId) finish(Array.isArray(reply.items) ? reply.items : []);
+    };
+    const timer = setTimeout(() => {
+      logger.warn('The main window did not answer the history request');
+      finish([]);
+    }, HISTORY_REPLY_MS);
+    webContents.ipc.on(CHANNELS.DATA.RECENT_HISTORY_REPLY, onReply);
+    webContents.send(CHANNELS.DATA.RECENT_HISTORY, { requestId, limit });
+  });
+}
+
 function register(ctx) {
   const { getMainWindow, getFloatingWindow, getSelectionWindow, store } = ctx;
 
@@ -119,50 +145,21 @@ function register(ctx) {
 
   // ===== Settings =====
 
-  // Live language from the main-window store, else the persisted defaults.
-  ipcMain.handle(CHANNELS.FLOATING_WINDOW.GET_SETTINGS, async () => {
-    const mainWindow = getMainWindow();
+  // The language pair is the main window's, mirrored into the settings by
+  // stores/sync-to-electron.js.
+  ipcMain.handle(CHANNELS.FLOATING_WINDOW.GET_SETTINGS, () => {
     const mainSettings = store.get('settings', {});
     const fwConfig = mainSettings.floatingWindow || {};
     const ocrConfig = mainSettings.ocr || {};
     const localSettings = store.get('floatingWindowLocal', {});
-
-    let currentTargetLang = mainSettings.translation?.targetLanguage ?? 'zh';
-    let currentSourceLang = mainSettings.translation?.sourceLanguage ?? 'auto';
-
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      try {
-        const langSettings = await mainWindow.webContents.executeJavaScript(`
-          (function() {
-            try {
-              const store = window.__TRANSLATION_STORE__;
-              if (store) {
-                const state = store.getState();
-                return {
-                  targetLanguage: state.currentTranslation?.targetLanguage || 'zh',
-                  sourceLanguage: state.currentTranslation?.sourceLanguage || 'auto'
-                };
-              }
-              return { targetLanguage: 'zh', sourceLanguage: 'auto' };
-            } catch(e) {
-              return { targetLanguage: 'zh', sourceLanguage: 'auto' };
-            }
-          })()
-        `);
-        currentTargetLang = langSettings.targetLanguage;
-        currentSourceLang = langSettings.sourceLanguage;
-      } catch (e) {
-        logger.debug('Could not get language settings from main window:', e.message);
-      }
-    }
 
     // Fallbacks mirror DEFAULT_SETTINGS.floatingWindow in
     // src/components/SettingsPanel/constants.js — keep both in sync.
     const merged = {
       ocrEngine: ocrConfig.engine ?? 'llm-vision',
       sameLanguageBehavior: mainSettings.translation?.sameLanguageBehavior ?? 'original',
-      targetLanguage: currentTargetLang,
-      sourceLanguage: currentSourceLang,
+      targetLanguage: mainSettings.translation?.targetLanguage || 'zh',
+      sourceLanguage: mainSettings.translation?.sourceLanguage || 'auto',
       theme: mainSettings.interface?.theme ?? 'light',
       // window-local slider value wins over the settings-page default
       opacity: localSettings.opacity ?? fwConfig.defaultOpacity ?? 0.85,
@@ -301,37 +298,7 @@ function register(ctx) {
     }
 
     const count = Math.min(100, Math.max(1, Math.trunc(Number(limit)) || 20));
-
-    try {
-      // Reads the live store of the main window.
-      const history = await mainWindow.webContents.executeJavaScript(`
-        (function() {
-          try {
-            const store = window.__TRANSLATION_STORE__;
-            if (store) {
-              const items = store.getState().history || [];
-              return items.slice(0, ${count}).map(item => ({
-                id: item.id,
-                source: item.sourceText,
-                translated: item.translatedText,
-                timestamp: item.timestamp,
-                sourceLang: item.sourceLanguage,
-                targetLang: item.targetLanguage,
-                kind: item.kind,
-              }));
-            }
-            return [];
-          } catch(e) {
-            console.error('Failed to get history:', e);
-            return [];
-          }
-        })()
-      `);
-      return history || [];
-    } catch (e) {
-      logger.debug('Could not get history from main window:', e.message);
-      return [];
-    }
+    return requestRecentHistory(mainWindow.webContents, count);
   });
 
   // ===== Child pane standalone windows =====
@@ -428,10 +395,6 @@ function register(ctx) {
 
       childWindow.on('closed', () => {
         childPaneWindows.delete(id);
-        const floatingWindow = getFloatingWindow();
-        if (floatingWindow && !floatingWindow.isDestroyed()) {
-          floatingWindow.webContents.send('child-pane:closed', id);
-        }
       });
 
       childPaneWindows.set(id, {
@@ -445,22 +408,6 @@ function register(ctx) {
       logger.error('Failed to create child pane window:', error);
       return { success: false, error: error.message };
     }
-  });
-
-  ipcMain.handle(CHANNELS.FLOATING_WINDOW.CLOSE_CHILD_WINDOW, (event, id) => {
-    if (childPaneWindows.has(id)) {
-      try {
-        const data = childPaneWindows.get(id);
-        if (data.window && !data.window.isDestroyed()) {
-          data.window.close();
-        }
-        childPaneWindows.delete(id);
-        return true;
-      } catch (e) {
-        logger.error('Failed to close child pane window:', e);
-      }
-    }
-    return false;
   });
 
   ipcMain.handle(CHANNELS.FLOATING_WINDOW.CLOSE_ALL_CHILD_WINDOWS, () => {

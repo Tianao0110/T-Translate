@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import {
   Send, Camera, Image, FileText, Volume2, VolumeX, Copy,
   RotateCcw, Sparkles, Loader2, Clock,
-  Lightbulb, Check, X, ArrowRight, Palette, ChevronUp, ChevronDown, BookOpen, SpellCheck
+  Lightbulb, Check, X, ArrowRight, Palette, ChevronUp, ChevronDown, BookOpen, SpellCheck, Square
 } from 'lucide-react';
 
 import { useShallow } from 'zustand/react/shallow';
@@ -80,6 +80,7 @@ const TranslationPanel = ({ showNotification, screenshotData, onScreenshotProces
     addCustomLanguage,
     translate,
     streamTranslate,
+    stopTranslation,
     recognizeImage,
     clearCurrent,
     swapLanguages,
@@ -109,6 +110,7 @@ const TranslationPanel = ({ showNotification, screenshotData, onScreenshotProces
     recordLanguageBrowse: s.recordLanguageBrowse,
     translate: s.translate,
     streamTranslate: s.streamTranslate,
+    stopTranslation: s.stopTranslation,
     recognizeImage: s.recognizeImage,
     clearCurrent: s.clearCurrent,
     swapLanguages: s.swapLanguages,
@@ -304,7 +306,7 @@ const TranslationPanel = ({ showNotification, screenshotData, onScreenshotProces
       }
 
       if (isOcrSource) setIsOcrSource(false);
-    } else {
+    } else if (!result.cancelled) {
       notify(getShortErrorMessage(result.error, {
         provider: result.provider,
         context: 'translation',
@@ -530,17 +532,21 @@ const TranslationPanel = ({ showNotification, screenshotData, onScreenshotProces
         </div>
 
         <div className="translation-controls">
-          <button
-            className={`translate-btn ${currentTranslation.status === TRANSLATION_STATUS.TRANSLATING ? 'loading' : ''}`}
-            onClick={() => handleTranslate()}
-            disabled={!currentTranslation.sourceText.trim() || currentTranslation.status === TRANSLATION_STATUS.TRANSLATING || isOcrProcessing}
-          >
-            {currentTranslation.status === TRANSLATION_STATUS.TRANSLATING ? (
-              <><Loader2 size={18} className="animate-spin" /><span>{t('translation.translating')}</span></>
-            ) : (
-              <><Send size={18} /><span>{t('translation.translate')}</span></>
-            )}
-          </button>
+          {currentTranslation.status === TRANSLATION_STATUS.TRANSLATING ? (
+            // The second click of a double click on Translate lands here.
+            <button className="translate-btn stop" onClick={(e) => { if (e.detail < 2) stopTranslation(); }}>
+              <span className="stop-ring"><Square size={8} fill="currentColor" /></span>
+              <span>{t('translation.stop')}</span>
+            </button>
+          ) : (
+            <button
+              className="translate-btn"
+              onClick={() => handleTranslate()}
+              disabled={!currentTranslation.sourceText.trim() || isOcrProcessing}
+            >
+              <Send size={18} /><span>{t('translation.translate')}</span>
+            </button>
+          )}
           <div className={`connection-indicator ${isConnected ? 'connected' : 'disconnected'}`}>
             <div className="indicator-dot"></div>
             <span>{isConnected ? t('status.online') : t('status.offline')}</span>

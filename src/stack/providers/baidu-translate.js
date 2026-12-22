@@ -34,27 +34,32 @@ class BaiduTranslateProvider extends BaseProvider {
     return false;
   }
 
-  // Baidu uses some non-BCP-47 codes (jp instead of ja, fra instead of fr, etc.)
+  // Baidu uses some non-BCP-47 codes (jp instead of ja, fra instead of fr, etc.):
+  // https://fanyi-api.baidu.com/doc/23, section 5.
   _mapLanguageCode(code) {
     const mapping = {
-      'auto': 'auto',
-      'zh': 'zh',
-      'zh-TW': 'cht',
-      'en': 'en',
-      'ja': 'jp',
-      'ko': 'kor',
-      'fr': 'fra',
-      'de': 'de',
-      'es': 'spa',
-      'ru': 'ru',
-      'pt': 'pt',
-      'it': 'it',
-      'nl': 'nl',
-      'pl': 'pl',
-      'ar': 'ara',
-      'th': 'th',
-      'vi': 'vie',
-      'pa': 'pan',
+      // Open to every account.
+      'auto': 'auto', 'zh': 'zh', 'zh-TW': 'cht', 'ar': 'ara', 'bg': 'bul', 'cs': 'cs',
+      'da': 'dan', 'nl': 'nl', 'en': 'en', 'et': 'est', 'fi': 'fin', 'fr': 'fra', 'de': 'de',
+      'el': 'el', 'hu': 'hu', 'it': 'it', 'ja': 'jp', 'ko': 'kor', 'pl': 'pl', 'pt': 'pt',
+      'ro': 'rom', 'ru': 'ru', 'sl': 'slo', 'es': 'spa', 'sv': 'swe', 'th': 'th', 'vi': 'vie',
+      // Enterprise accounts only; the rest get error 58001.
+      'af': 'afr', 'sq': 'alb', 'am': 'amh', 'hy': 'arm', 'as': 'asm', 'ay': 'aym',
+      'az': 'aze', 'eu': 'baq', 'be': 'bel', 'bn': 'ben', 'bho': 'bho', 'bs': 'bos',
+      'ca': 'cat', 'ceb': 'ceb', 'ny': 'nya', 'co': 'cos', 'hr': 'hrv', 'dv': 'div',
+      'eo': 'epo', 'tl': 'fil', 'fy': 'fry', 'gl': 'glg', 'ka': 'geo', 'gn': 'grn',
+      'gu': 'guj', 'ht': 'ht', 'ha': 'hau', 'haw': 'haw', 'he': 'heb', 'hi': 'hi',
+      'hmn': 'hmn', 'is': 'ice', 'ig': 'ibo', 'id': 'id', 'ga': 'gle', 'jw': 'jav',
+      'kn': 'kan', 'km': 'hkm', 'rw': 'kin', 'gom': 'kok', 'ku': 'kur', 'ky': 'kir',
+      'lo': 'lao', 'la': 'lat', 'lv': 'lav', 'ln': 'lin', 'lt': 'lit', 'lg': 'lug',
+      'lb': 'ltz', 'mk': 'mac', 'mai': 'mai', 'mg': 'mg', 'ms': 'may', 'ml': 'mal',
+      'mt': 'mlt', 'mi': 'mao', 'mr': 'mar', 'my': 'bur', 'ne': 'nep', 'no': 'nor',
+      'or': 'ori', 'om': 'orm', 'ps': 'pus', 'fa': 'per', 'pa': 'pan', 'qu': 'que', 'sm': 'sm',
+      'sa': 'san', 'gd': 'gla', 'nso': 'ped', 'sr': 'srp', 'st': 'sot', 'sn': 'sna',
+      'sd': 'snd', 'si': 'sin', 'sk': 'sk', 'so': 'som', 'su': 'sun', 'sw': 'swa', 'tg': 'tgk',
+      'ta': 'tam', 'tt': 'tat', 'te': 'tel', 'ti': 'tir', 'ts': 'tso', 'tr': 'tr', 'tk': 'tuk',
+      'ak': 'twi', 'uk': 'ukr', 'ur': 'urd', 'cy': 'wel', 'xh': 'xho', 'yi': 'yid',
+      'yo': 'yor', 'zu': 'zul',
     };
     return mapping[code] || code;
   }
@@ -192,6 +197,8 @@ class BaiduTranslateProvider extends BaseProvider {
         const mapped = _t(`providerError.baiduCode.${data.error_code}`, '');
         return {
           success: false,
+          // A language this account cannot use says nothing about the others.
+          skipFailureCount: String(data.error_code) === '58001',
           error: mapped || `${_t('providerError.providerErrorStatus', `百度 错误: ${data.error_code}`, { provider: 'Baidu', status: data.error_code })} - ${data.error_msg}`,
         };
       }

@@ -74,18 +74,10 @@ const PrivacySection = ({
     const state = useTranslationStore.getState();
 
     let localStorageBytes = 0;
-    let docProgressCount = 0;
-    let docProgressBytes = 0;
     try {
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        const bytes = k.length + (localStorage.getItem(k)?.length || 0);
-        localStorageBytes += bytes;
-        // Document-translation resume blobs (dt_progress_<fingerprint>), itemized.
-        if (k.startsWith('dt_progress_')) {
-          docProgressCount++;
-          docProgressBytes += bytes;
-        }
+        localStorageBytes += k.length + (localStorage.getItem(k)?.length || 0);
       }
     } catch { /* size stays 0 */ }
 
@@ -96,14 +88,15 @@ const PrivacySection = ({
 
     const main = (await window.electron?.app?.getDataStats?.()) || {};
     const vault = (await window.electron?.historyVault?.status?.()) || null;
+    const docProgress = (await window.electron?.docProgress?.stats?.()) || { count: 0, bytes: 0 };
 
     setDataStats({
       historyCount: state.history.length,
       favoritesCount: state.favorites.length,
       cacheCount,
       localStorageBytes,
-      docProgressCount,
-      docProgressBytes,
+      docProgressCount: docProgress.count,
+      docProgressBytes: docProgress.bytes,
       vaultAvailable: !!vault?.available,
       vaultFileSize: vault?.fileSize || 0,
       settingsFileSize: main.settingsFileSize || 0,
@@ -135,6 +128,7 @@ const PrivacySection = ({
     localStorage.clear();
     // The encrypted history vault lives outside localStorage — clear it too.
     try { await window.electron?.historyVault?.clear?.(); } catch { /* best effort */ }
+    try { await window.electron?.docProgress?.clear?.(); } catch { /* best effort */ }
     window.electron?.store?.clear?.();
     window.location.reload();
   };

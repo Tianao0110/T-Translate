@@ -8,6 +8,7 @@ const engineManager = require('../listen/audio-engine-manager');
 const winAudio = require('../listen/win-audio-capture');
 const packManager = require('../listen/audio-pack-manager');
 const ttsPackManager = require('../tts/tts-pack-manager');
+const { createPackDownloads } = require('./pack-downloads');
 const logger = require('../platform/logger')('IPC:AudioEngine');
 
 const AE = CHANNELS.AUDIO_ENGINE;
@@ -31,12 +32,6 @@ function normalizeTtsRequest(req) {
     sid: Number.isInteger(req.sid) && req.sid >= 0 && req.sid < 1000 ? req.sid : 0,
     speed: Number.isFinite(req.speed) ? Math.min(3, Math.max(0.3, req.speed)) : 1,
   };
-}
-
-function sendPackProgress(mainWindow, packId, progress, phase) {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send(AE.DOWNLOAD_PROGRESS, { packId, progress, phase });
-  }
 }
 
 function registerAudioEngineIPC(ctx) {
@@ -86,20 +81,11 @@ function registerAudioEngineIPC(ctx) {
     }
   });
 
-  // The offline gate lives in audio-pack-manager.downloadPack; OFFLINE_BLOCKED
-  // arrives through the catch below like any other refusal.
-  ipcMain.handle(AE.PACKS_DOWNLOAD, async (event, packId) => {
-    const mainWindow = getMainWindow();
-    try {
-      return await packManager.downloadPack(packId, (progress, phase) => {
-        sendPackProgress(mainWindow, packId, progress, phase);
-      });
-    } catch (error) {
-      logger.error(`Pack download failed (${packId}):`, error);
-      sendPackProgress(mainWindow, packId, -1, 'error');
-      return { success: false, error: error.message, errorCode: error.code };
-    }
-  });
+  // The offline gate lives in the pack managers; OFFLINE_BLOCKED comes back
+  // like any other refusal. Voice packs share the cancel channel.
+  const downloads = createPackDownloads({ progressChannel: AE.DOWNLOAD_PROGRESS, getMainWindow, logger });
+  ipcMain.handle(AE.PACKS_DOWNLOAD, (event, packId) => downloads.start(packManager, packId));
+  ipcMain.handle(AE.PACKS_CANCEL, (event, packId) => downloads.cancel(packId));
 
   ipcMain.handle(AE.PACKS_REMOVE, async (event, packId) => {
     try {
@@ -158,18 +144,7 @@ function registerAudioEngineIPC(ctx) {
     }
   });
 
-  ipcMain.handle(AE.TTS_PACKS_DOWNLOAD, async (event, packId) => {
-    const mainWindow = getMainWindow();
-    try {
-      return await ttsPackManager.downloadPack(packId, (progress, phase) => {
-        sendPackProgress(mainWindow, packId, progress, phase);
-      });
-    } catch (error) {
-      logger.error(`Voice pack download failed (${packId}):`, error);
-      sendPackProgress(mainWindow, packId, -1, 'error');
-      return { success: false, error: error.message, errorCode: error.code };
-    }
-  });
+  ipcMain.handle(AE.TTS_PACKS_DOWNLOAD, (event, packId) => downloads.start(ttsPackManager, packId));
 
   ipcMain.handle(AE.TTS_PACKS_REMOVE, async (event, packId) => {
     try {

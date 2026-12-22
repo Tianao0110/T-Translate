@@ -86,15 +86,6 @@ function register(ctx) {
     }
   });
 
-  ipcMain.on(CHANNELS.SYSTEM.SET_ALWAYS_ON_TOP, (event, alwaysOnTop) => {
-    const mainWindow = getMainWindow();
-    if (mainWindow) {
-      mainWindow.setAlwaysOnTop(alwaysOnTop);
-      store.set("alwaysOnTop", alwaysOnTop);
-      logger.debug("Always on top:", alwaysOnTop);
-    }
-  });
-
   // Open external URL — gated to http/https only (block file://, javascript:, etc.).
   ipcMain.on(CHANNELS.SYSTEM.OPEN_EXTERNAL, (event, url) => {
     if (url && typeof url === "string") {
@@ -188,26 +179,7 @@ function register(ctx) {
     return process.platform;
   });
 
-  ipcMain.handle(CHANNELS.SYSTEM.GET_APP_PATH, async (event, name) => {
-    return app.getPath(name || "userData");
-  });
-
   // ===== Dialogs =====
-
-  ipcMain.handle(CHANNELS.DIALOG.SAVE, async (event, options) => {
-    const mainWindow = getMainWindow();
-    try {
-      const result = await dialog.showSaveDialog(mainWindow, options);
-      logger.debug(
-        "Save dialog result:",
-        result.canceled ? "canceled" : result.filePath
-      );
-      return result;
-    } catch (error) {
-      logger.error("Save dialog error:", error);
-      return { canceled: true, error: error.message };
-    }
-  });
 
   // Save dialog + write in one invoke (the renderer has no fs).
   ipcMain.handle(CHANNELS.DIALOG.SAVE_FILE, async (event, { defaultPath, filters, data, encoding } = {}) => {

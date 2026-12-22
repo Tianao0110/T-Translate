@@ -1,43 +1,24 @@
 // @vitest-environment node
-// The floating window's recent-history list is read from the main window's
-// live store; the renderer-supplied limit never reaches the script as text.
+// The floating window's recent-history list: the main process asks the main
+// window over a message and hands on its reply. Also its settings, which come
+// from the persisted store alone.
 
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { createRequire } from 'module';
+import { EventEmitter } from 'events';
 import path from 'path';
 
 const require = createRequire(import.meta.url);
 const IPC = path.resolve(__dirname, '../../../electron/ipc');
 
 const handlers = new Map();
-const scripts = [];
-let state;
-let register;
 let CHANNELS;
-
-const fakeWindow = { __TRANSLATION_STORE__: { getState: () => state } };
-const mainWindow = {
-  isDestroyed: () => false,
-  webContents: {
-    executeJavaScript: async (script) => {
-      scripts.push(script);
-      const run = new Function('window', 'localStorage', 'return ' + script.trim());
-      return run(fakeWindow, { getItem: () => null });
-    },
-  },
-};
-
-const entry = (n, extra) => ({
-  id: `h${n}`,
-  sourceText: `source ${n}`,
-  translatedText: `translated ${n}`,
-  timestamp: 1000 + n,
-  sourceLanguage: 'en',
-  targetLanguage: 'zh',
-  ...extra,
-});
+let settings;
+let webContents;
+let answer;
 
 const getHistory = (...args) => handlers.get(CHANNELS.FLOATING_WINDOW.GET_HISTORY)({}, ...args);
+const reply = (payload) => webContents.ipc.emit(CHANNELS.DATA.RECENT_HISTORY_REPLY, {}, payload);
 
 beforeAll(() => {
   const file = require.resolve('electron', { paths: [IPC] });
@@ -53,48 +34,71 @@ beforeAll(() => {
     },
   };
   ({ CHANNELS } = require('../../../electron/shared/channels'));
-  register = require('../../../electron/ipc/floating-window.js');
-  const ctx = {
-    getMainWindow: () => mainWindow,
+  require('../../../electron/ipc/floating-window.js')({
+    getMainWindow: () => ({ isDestroyed: () => false, webContents }),
     getFloatingWindow: () => null,
     getSelectionWindow: () => null,
-    store: { get: (k, d) => d, set: () => {} },
-  };
-  (register.register || register)(ctx);
+    store: { get: (key, fallback) => (key === 'settings' ? settings : fallback), set: () => {} },
+  });
 });
 
 beforeEach(() => {
-  scripts.length = 0;
-  state = { history: Array.from({ length: 120 }, (_, i) => entry(i)), _savedHistory: null };
+  settings = {};
+  answer = ({ requestId, limit }) => reply({ requestId, items: Array.from({ length: limit }, (_, id) => ({ id })) });
+  webContents = {
+    ipc: new EventEmitter(),
+    send: vi.fn((channel, request) => queueMicrotask(() => answer(request))),
+  };
 });
 
-describe('floating window recent history', () => {
-  it('returns the entries of the live store', async () => {
-    state.history = [entry(1), entry(2, { kind: 'understand' })];
+afterEach(() => vi.useRealTimers());
 
-    expect(await getHistory()).toEqual([
-      { id: 'h1', source: 'source 1', translated: 'translated 1', timestamp: 1001, sourceLang: 'en', targetLang: 'zh', kind: undefined },
-      { id: 'h2', source: 'source 2', translated: 'translated 2', timestamp: 1002, sourceLang: 'en', targetLang: 'zh', kind: 'understand' },
-    ]);
+describe('floating window recent history', () => {
+  it('asks the main window and returns its reply', async () => {
+    expect(await getHistory(3)).toEqual([{ id: 0 }, { id: 1 }, { id: 2 }]);
+    expect(webContents.send).toHaveBeenCalledWith(CHANNELS.DATA.RECENT_HISTORY, { requestId: expect.any(Number), limit: 3 });
+    expect(webContents.ipc.listenerCount(CHANNELS.DATA.RECENT_HISTORY_REPLY)).toBe(0);
   });
 
   it('honours the limit within 1..100, 20 by default', async () => {
-    expect(await getHistory(3)).toHaveLength(3);
     expect(await getHistory()).toHaveLength(20);
     expect(await getHistory(5000)).toHaveLength(100);
     expect(await getHistory(-4)).toHaveLength(1);
     expect(await getHistory(2.9)).toHaveLength(2);
-  });
-
-  it('keeps a non-numeric limit out of the script', async () => {
     expect(await getHistory('1); evil(')).toHaveLength(20);
-    expect(scripts[0]).not.toContain('evil');
   });
 
-  it('never returns the history stashed by incognito mode', async () => {
-    state = { history: [], _savedHistory: [entry(9)] };
+  it('two requests at once each get their own reply', async () => {
+    const requests = [];
+    answer = (request) => requests.push(request);
+    const pending = Promise.all([getHistory(1), getHistory(2)]);
+    await vi.waitFor(() => expect(requests).toHaveLength(2));
+    reply({ requestId: requests[1].requestId, items: ['second'] });
+    reply({ requestId: requests[0].requestId, items: ['first'] });
 
-    expect(await getHistory()).toEqual([]);
-    expect(scripts[0]).not.toContain('_savedHistory');
+    expect(await pending).toEqual([['first'], ['second']]);
+  });
+
+  it('a window that never answers yields an empty list', async () => {
+    vi.useFakeTimers();
+    answer = () => {};
+    const pending = getHistory();
+    await vi.advanceTimersByTimeAsync(2000);
+
+    expect(await pending).toEqual([]);
+    expect(webContents.ipc.listenerCount(CHANNELS.DATA.RECENT_HISTORY_REPLY)).toBe(0);
+  });
+});
+
+describe('floating window settings', () => {
+  const getSettings = () => handlers.get(CHANNELS.FLOATING_WINDOW.GET_SETTINGS)({});
+
+  it('carries the persisted language pair', async () => {
+    settings = { translation: { sourceLanguage: 'ja', targetLanguage: 'en' } };
+    expect(await getSettings()).toMatchObject({ sourceLanguage: 'ja', targetLanguage: 'en' });
+  });
+
+  it('falls back to auto and Chinese', async () => {
+    expect(await getSettings()).toMatchObject({ sourceLanguage: 'auto', targetLanguage: 'zh' });
   });
 });

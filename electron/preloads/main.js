@@ -25,7 +25,6 @@ const electronAPI = {
   app: {
     getVersion: () => ipcRenderer.invoke("get-app-version"),
     getPlatform: () => ipcRenderer.invoke("get-platform"),
-    getPath: (name) => ipcRenderer.invoke("get-app-path", name),
     checkUpdate: () => ipcRenderer.invoke("app:check-update"),
     downloadUpdate: (info) => ipcRenderer.invoke("app:download-update", info),
     installUpdate: (info) => ipcRenderer.invoke("app:install-update", info),
@@ -43,7 +42,6 @@ const electronAPI = {
     maximize: () => ipcRenderer.send("maximize-window"),
     close: () => ipcRenderer.send("close-window"),
     show: () => ipcRenderer.send("show-window"),
-    setAlwaysOnTop: (flag) => ipcRenderer.send("set-always-on-top", flag),
     isMaximized: () => ipcRenderer.invoke("is-maximized"),
     onMaximizeChange: (callback) => {
       const handler = (event, maximized) => callback(maximized);
@@ -54,7 +52,6 @@ const electronAPI = {
     },
   },
   dialog: {
-    showSaveDialog: (opts) => ipcRenderer.invoke("show-save-dialog", opts),
     showOpenDialog: (opts) => ipcRenderer.invoke("show-open-dialog", opts),
     saveFile: (opts) => ipcRenderer.invoke("save-file", opts),
   },
@@ -63,6 +60,24 @@ const electronAPI = {
     load: () => ipcRenderer.invoke("history-vault:load"),
     save: (jsonString) => ipcRenderer.invoke("history-vault:save", jsonString),
     clear: () => ipcRenderer.invoke("history-vault:clear"),
+  },
+  docProgress: {
+    load: (key) => ipcRenderer.invoke("doc-progress:load", key),
+    save: (key, json) => ipcRenderer.invoke("doc-progress:save", key, json),
+    remove: (key) => ipcRenderer.invoke("doc-progress:remove", key),
+    stats: () => ipcRenderer.invoke("doc-progress:stats"),
+    clear: () => ipcRenderer.invoke("doc-progress:clear"),
+  },
+  // The floating window's recent-history list, answered from this window's
+  // live store: `callback(limit)` returns the items.
+  recentHistory: {
+    onRequest: (callback) => {
+      const handler = (event, { requestId, limit }) => {
+        ipcRenderer.send("recent-history:reply", { requestId, items: callback(limit) });
+      };
+      ipcRenderer.on("recent-history", handler);
+      return () => ipcRenderer.removeListener("recent-history", handler);
+    },
   },
   document: {
     // "Open with T-Translate": pull the pending context-menu file (one-shot),
@@ -77,22 +92,13 @@ const electronAPI = {
   clipboard: {
     readText: () => ipcRenderer.invoke("read-clipboard-text"),
     writeText: (text) => ipcRenderer.send("write-clipboard-text", text),
-    readImage: () => ipcRenderer.invoke("read-clipboard-image"),
   },
-  // Minimal fs helpers — JSON read/write only.
+  // Reads one JSON file; no other file access.
   fs: {
     readJSON: async (filePath) => {
       try {
         const data = await fs.readFile(filePath, "utf8");
         return { success: true, data: JSON.parse(data) };
-      } catch (e) {
-        return { success: false, error: e.message };
-      }
-    },
-    writeJSON: async (filePath, data) => {
-      try {
-        await fs.writeFile(filePath, JSON.stringify(data, null, 2), "utf8");
-        return { success: true };
       } catch (e) {
         return { success: false, error: e.message };
       }
@@ -139,7 +145,6 @@ const electronAPI = {
   },
   shortcuts: {
     update: (action, shortcut) => ipcRenderer.invoke("shortcuts:update", action, shortcut),
-    get: () => ipcRenderer.invoke("shortcuts:get"),
     pause: (action) => ipcRenderer.invoke("shortcuts:pause", action),
     resume: (action) => ipcRenderer.invoke("shortcuts:resume", action),
   },
@@ -159,6 +164,7 @@ const electronAPI = {
     // Model packs (download/refresh/uninstall in settings)
     listPacks: (options) => ipcRenderer.invoke("ocr:packs-list", options),
     downloadPack: (packId) => ipcRenderer.invoke("ocr:packs-download", packId),
+    cancelPack: (packId) => ipcRenderer.invoke("ocr:packs-cancel", packId),
     removePack: (packId) => ipcRenderer.invoke("ocr:packs-remove", packId),
     setModelTier: (tier) => ipcRenderer.invoke("ocr:set-model-tier", tier),
 
@@ -217,6 +223,7 @@ const electronAPI = {
     getInfo: () => ipcRenderer.invoke("audio-engine:get-info"),
     listPacks: (options) => ipcRenderer.invoke("audio-engine:packs-list", options),
     downloadPack: (packId) => ipcRenderer.invoke("audio-engine:packs-download", packId),
+    cancelPack: (packId) => ipcRenderer.invoke("audio-engine:packs-cancel", packId),
     removePack: (packId) => ipcRenderer.invoke("audio-engine:packs-remove", packId),
     onPackProgress: (callback) => {
       const handler = (event, data) => callback(data);
@@ -229,6 +236,7 @@ const electronAPI = {
   ttsPacks: {
     listPacks: (options) => ipcRenderer.invoke("audio-engine:tts-packs-list", options),
     downloadPack: (packId) => ipcRenderer.invoke("audio-engine:tts-packs-download", packId),
+    cancelPack: (packId) => ipcRenderer.invoke("audio-engine:packs-cancel", packId),
     removePack: (packId) => ipcRenderer.invoke("audio-engine:tts-packs-remove", packId),
     onPackProgress: (callback) => {
       const handler = (event, data) => callback(data);

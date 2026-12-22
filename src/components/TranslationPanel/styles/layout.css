@@ -390,11 +390,29 @@
   box-shadow: none;
 }
 
-.translate-btn.loading {
-  pointer-events: none;
+.translate-btn.stop {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  box-shadow: none;
 }
 
-.translate-btn.loading svg {
+/* A turning ring around the stop square while the translation runs. */
+.stop-ring {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+}
+
+.stop-ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid color-mix(in srgb, var(--accent-primary) 25%, transparent);
+  border-top-color: var(--accent-primary);
+  border-radius: 50%;
   animation: spin 1s linear infinite;
 }
 

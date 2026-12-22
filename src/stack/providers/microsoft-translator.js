@@ -52,6 +52,14 @@ class MicrosoftTranslatorProvider extends BaseProvider {
       'th': 'th',
       'vi': 'vi',
       'pa': 'pa',
+      'tl': 'fil',
+      'no': 'nb',
+      'sr': 'sr-Cyrl',
+      'mn': 'mn-Cyrl',
+      'hmn': 'mww',
+      // Microsoft's own 'ku' is Sorani.
+      'ku': 'kmr',
+      'ckb': 'ku',
     };
     return mapping[code] || code;
   }

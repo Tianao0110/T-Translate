@@ -7,6 +7,7 @@ import stackClient from '../../../translation/stack-client.js';
 import { OCR_LANGUAGE_GROUPS, ocrLanguageName } from '../../../config/ocr-languages.js';
 import LanguagePicker from '../../shared/LanguagePicker.jsx';
 import PackList from './PackList.jsx';
+import PackProgress from './PackProgress.jsx';
 import { Seg, Switch } from './shared';
 
 // Must match electron/shared/ocr-packs.js BASE_PACK_ID / HQ_PACK_ID.
@@ -144,7 +145,9 @@ const OcrSection = ({
         await refreshPacks();
       } else if (result?.errorCode === 'OFFLINE_BLOCKED') {
         notify(t('ocr.packs.offlineBlocked'), 'warning');
-      } else {
+      } else if (result?.errorCode === 'DOWNLOAD_STALLED') {
+        notify(t('ocr.packs.stalled'), 'error');
+      } else if (result?.errorCode !== 'DOWNLOAD_CANCELLED') {
         notify(result?.error || t('ocr.packs.downloadFailed'), 'error');
       }
     } catch (e) {
@@ -230,14 +233,12 @@ const OcrSection = ({
     const progress = packProgress?.packId === packId ? packProgress : null;
     if (!progress) return null;
     return (
-      <div className="engine-download-progress" style={{ marginTop: 6 }}>
-        <div className="download-progress-bar">
-          <div className="download-progress-fill" style={{ width: `${Math.max(progress.progress, 2)}%` }} />
-        </div>
-        <span className="download-progress-text">
-          {progress.progress}% {t(`ocr.packs.phase.${progress.phase}`, '')}
-        </span>
-      </div>
+      <PackProgress
+        progress={progress.progress}
+        phaseText={t(`ocr.packs.phase.${progress.phase}`, '')}
+        onCancel={() => window.electron?.ocr?.cancelPack?.(packId)}
+        style={{ marginTop: 6 }}
+      />
     );
   };
 

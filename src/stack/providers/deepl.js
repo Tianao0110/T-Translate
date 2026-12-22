@@ -39,25 +39,32 @@ class DeepLProvider extends BaseProvider {
       : 'https://api.deepl.com/v2';
   }
 
+  // Codes: https://developers.deepl.com/docs/getting-started/supported-languages
   _convertLangCode(code, isTarget = false) {
     const mapping = {
       'auto': null,
+      // Only a target says which Chinese, English or Portuguese.
       'zh': 'ZH',
-      'zh-TW': 'ZH', // DeepL has no Traditional Chinese — both map to ZH
-      'en': isTarget ? 'EN-US' : 'EN', // target needs an explicit regional variant
-      'ja': 'JA',
-      'ko': 'KO',
-      'fr': 'FR',
-      'de': 'DE',
-      'es': 'ES',
-      'ru': 'RU',
+      'zh-TW': isTarget ? 'ZH-HANT' : 'ZH',
+      'en': isTarget ? 'EN-US' : 'EN',
       'pt': isTarget ? 'PT-BR' : 'PT',
-      'it': 'IT',
-      'nl': 'NL',
-      'pl': 'PL',
-      'ar': 'AR',
-      'th': 'TH',
-      'vi': 'VI',
+      'no': 'NB',
+      'ku': 'KMR',
+      'jw': 'JV',
+      'af': 'AF', 'sq': 'SQ', 'ar': 'AR', 'hy': 'HY', 'as': 'AS', 'ay': 'AY', 'az': 'AZ',
+      'eu': 'EU', 'be': 'BE', 'bn': 'BN', 'bho': 'BHO', 'bs': 'BS', 'bg': 'BG', 'ca': 'CA',
+      'ceb': 'CEB', 'hr': 'HR', 'cs': 'CS', 'da': 'DA', 'nl': 'NL', 'eo': 'EO', 'et': 'ET',
+      'tl': 'TL', 'fi': 'FI', 'fr': 'FR', 'gl': 'GL', 'ka': 'KA', 'de': 'DE', 'el': 'EL',
+      'gn': 'GN', 'gu': 'GU', 'ht': 'HT', 'ha': 'HA', 'he': 'HE', 'hi': 'HI', 'hu': 'HU',
+      'is': 'IS', 'ig': 'IG', 'id': 'ID', 'ga': 'GA', 'it': 'IT', 'ja': 'JA', 'kk': 'KK',
+      'gom': 'GOM', 'ko': 'KO', 'ckb': 'CKB', 'ky': 'KY', 'la': 'LA', 'lv': 'LV', 'ln': 'LN',
+      'lt': 'LT', 'lb': 'LB', 'mk': 'MK', 'mai': 'MAI', 'mg': 'MG', 'ms': 'MS', 'ml': 'ML',
+      'mt': 'MT', 'mi': 'MI', 'mr': 'MR', 'mn': 'MN', 'my': 'MY', 'ne': 'NE', 'om': 'OM',
+      'ps': 'PS', 'fa': 'FA', 'pl': 'PL', 'pa': 'PA', 'qu': 'QU', 'ro': 'RO', 'ru': 'RU',
+      'sa': 'SA', 'sr': 'SR', 'st': 'ST', 'sk': 'SK', 'sl': 'SL', 'es': 'ES', 'su': 'SU',
+      'sw': 'SW', 'sv': 'SV', 'tg': 'TG', 'ta': 'TA', 'tt': 'TT', 'te': 'TE', 'th': 'TH',
+      'ts': 'TS', 'tr': 'TR', 'tk': 'TK', 'uk': 'UK', 'ur': 'UR', 'uz': 'UZ', 'vi': 'VI',
+      'cy': 'CY', 'xh': 'XH', 'yi': 'YI', 'zu': 'ZU',
     };
 
     // Unmapped returns null; the caller reports "unsupported language".

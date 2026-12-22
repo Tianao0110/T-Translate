@@ -39,16 +39,17 @@
 ## 5. 窗口（window-manager.js、tray-manager.js、menu-manager.js）
 
 - 每扇窗都 `hardenWebContents`：preload 跨导航仍挂着并暴露 `secureStorage.decrypt`，被导航到攻击页面就等于把密钥桥交出去，只允许自己的页面（file:// 或开发服务器）；`window.open` 只放行 http/https 到 `shell.openExternal`，否则注入的 `window.open` 就是「让系统运行这个」（file:// 指向 exe、UNC 路径、ms-msdt: 之类）。与 open-external IPC 处理器同一份白名单（`security/url-policy.js`）。
-- 主窗：关闭即隐藏，托盘的退出才真退（`runtime.isQuitting`）；位置用 `displayHelper.ensureBoundsOnDisplay` 防止显示器拔掉后落在屏外。v0.3.3 之前存的是 `getPosition()` 原样的 `[x, y]` 数组，读侧取 `.x/.y` 得到 undefined，每次启动都居中——两种形态都接受。
+- 主窗：关闭即隐藏，托盘的退出才真退（`runtime.isQuitting`）；位置用 `displayHelper.ensureBoundsOnDisplay` 防止显示器拔掉后落在屏外。v0.3.3 之前存的是 `getPosition()` 原样的 `[x, y]` 数组，读侧取 `.x/.y` 得到 undefined，每次启动都居中——两种形态都接受。拖动和缩放每帧都来事件，位置去抖 300 ms 再写，关窗时立刻写。
 - 悬浮窗：`backgroundThrottling: false`（失焦时刷新循环必须继续）；`WDA_EXCLUDEFROMCAPTURE` 让 OCR 不把自己的覆盖层读回来，用户可选允许被截取；`getNativeWindowHandle()` 返回的是**装着 HWND 的 Buffer**，直接交给 koffi 的 `void*` 传的是 Buffer 的地址，Win32 拿到假窗口每次都返回 false（实测 IsWindow(buffer) false、IsWindow(decoded) true），必须 `koffi.decode` 出句柄。不再有 `setDisplayMediaRequestHandler`：v0.4.1 前听译经 getDisplayMedia 抓系统音，要申请屏幕源再立刻停掉视频轨；现在原生 WASAPI，程序不再为音频申请屏幕捕获。边界持久化去抖 300 ms：手动标题栏拖动每帧 setBounds，同步写盘 60 次/秒会卡。Windows 上失焦可能丢置顶 z 序，blur 时重设，保持默认 `floating` 级、不升到 `screen-saver`（会压住用户其它钉住的工具）。ESC / Space 在渲染端处理（知道 UI 优先级：历史面板 > 散落面板 > 关闭，并做子窗清理），主进程故意不加 before-input-event 快捷键。关闭时收割所有子面板窗口（它们是没有父窗的置顶孤儿）。
 - 截图窗：跨所有显示器的并集矩形，`enableLargerThanScreen`，`screen-saver` 级置顶（临时覆盖层，允许）。
 - 托盘：Windows 先发 click 再发 double-click，单击延迟 300 ms，真正的双击能取消它再触发划词开关。划词项用普通菜单项而不是 checkbox：checkbox 让 Windows 给每一行预留勾选列，是菜单看起来松散的唯一原因；托盘图标（右下角绿点）与提示已经表明状态。标签跟随 `settings.interface.language` 变化，无需额外 IPC。
-- 菜单：主窗口无边框、从不显示菜单栏，所以应用菜单**只为快捷键存在**（Ctrl+Q、编辑角色、缩放、F11、Ctrl+,），没有快捷键的项永远点不到——v0.5.2 删掉了「置顶」勾选（主窗口置顶另有渲染端按钮经 `set-always-on-top`）和帮助三项。文字经 `main-i18n`，`menu.ok` 是原生对话框的按钮文字，不是菜单项：v0.5.1 清理菜单键时把它当无用键删了，安全模式提示框的按钮于是显示成 `menu.ok`（`t()` 缺键时静默返回键名）。v0.5.2 恢复，并加 `tests/unit/main/main-i18n-keys.test.js` 扫全部调用点；同一条单测还抓出 `floatingWindow.windowNotFound` 从来没进过表。
+- 菜单：主窗口无边框、从不显示菜单栏，所以应用菜单**只为快捷键存在**（Ctrl+Q、编辑角色、缩放、F11、Ctrl+,），没有快捷键的项永远点不到——v0.5.2 删掉了「置顶」勾选（主窗口没有置顶按钮，对应的通道 2026-12-21 删了）和帮助三项。文字经 `main-i18n`，`menu.ok` 是原生对话框的按钮文字，不是菜单项：v0.5.1 清理菜单键时把它当无用键删了，安全模式提示框的按钮于是显示成 `menu.ok`（`t()` 缺键时静默返回键名）。v0.5.2 恢复，并加 `tests/unit/main/main-i18n-keys.test.js` 扫全部调用点；同一条单测还抓出 `floatingWindow.windowNotFound` 从来没进过表。
 - 拼写检查与右键菜单（`spellcheck.js`）：Electron 42 在 Windows 上的 Chromium 拼写检查走的是系统拼写 API（ISpellChecker），**不需要任何词典文件**；Hunspell 只是它给「Windows 没装的语言」准备的备胎，备胎会去 Google CDN 下词典。所以启动时把词典下载地址钉死到 `http://127.0.0.1:9/`：装了的语言照常标红，没装的语言在本机连接被拒、什么都不标，没有一个字节出机器，离线模式不必另开例外。实测差分：英文（装了）错词全标且磁盘上找不到 .bdic，德语（没装）只有一次本地失败的下载。冷启动时即使对装了的语言 Chromium 也会先发起一次 Hunspell 下载再发现平台支持，所以死地址不能省。语言取 `app.getPreferredSystemLanguages()` 与 `availableSpellCheckerLanguages` 的交集（先精确标签再基础语言，空则 en-US）——后者是 Hunspell 的 57 种语言表，不是系统装了什么的清单，`setSpellCheckerLanguages` 对表外的码会抛。右键菜单只挂主窗口的可编辑区（经 `web-contents-created` 挂、按 `windows.main` 过滤，主窗口重建也不漏），建议最多 5 条、「添加到词典」写的是 sessionData 下的 Custom Dictionary.txt。渲染端只给源文框打开 `spellCheck`，译文框保持关闭。验证时的坑：只用 `insertText` / CDP 塞文本、不跟真实按键，冷启动下 Blink 不一定会去检查这段文字，看起来像「不标红」；逐键敲几个字再看就稳定。验证法：独立 Electron 脚本 `require` 这个模块、加载 `build/index.html`，把 `Menu.buildFromTemplate` 包一层只记录模板并把 popup 置空，从 `context-menu` 参数读 `misspelledWord`，不弹任何原生界面、不截整屏。
 
 ## 6. 截图（screenshot/）
 
-- 先 node-screenshots（原生、逐显示器、快），退回 desktopCapturer（单张拼接缩略图）。node-screenshots 版本不一：有的暴露属性有的是方法，`getValue` 两者兼容。
+- 先 node-screenshots（原生、逐显示器、快），退回 desktopCapturer（单张拼接缩略图）。node-screenshots 版本不一：有的暴露属性有的是方法，`read` 两者兼容。
+- **先裁再压**（2026-12-21）：截取时只留每块屏的原始像素，选好区域后裁出那一块再压成 PNG。以前每块屏先整张压一次再解码裁剪，4K 屏约 150 ms，期间主进程卡住；悬浮窗自动刷新每个间隔也付一次。原始像素比 PNG 占内存（4K 约 32 MB 一块屏），选完或取消就释放。截取结果是原生对象，过不了 IPC，`screenshot:capture` 只回布尔值。
 - 坐标空间：渲染端给的 `bounds` 是逻辑坐标，node-screenshots 在 Windows 上返回物理像素；先按逻辑坐标找到 Electron 显示器，再用 `screen.dipToScreenRect` 换成物理矩形，按重叠面积最大认 node-screenshots 的显示器（`monitor-match.js`，截图与悬浮窗区域抓取共用）。
 - 悬浮窗区域抓取（`captureRegion`）：混合 DPI 下 `逻辑中心 × scaleFactor` 不是全局物理坐标，会选错屏；`nativeOrigin` 文档只保证 X11 可用，不用它；换算有一两个像素的取整误差，所以比重叠不比相等。裁剪尺寸下限 1 px：横跨显示器的窗口能退化成 0 尺寸 → 空 nativeImage → 不透明的「截图失败」。
 - 多 GPU：desktopCapturer 有时只返回一台显示器却当成全部，面积比或宽高比对不上就按宽高比猜是哪台显示器再裁。
@@ -68,6 +69,7 @@
 - 密钥保险库（secure-vault.js）：safeStorage 解密 + 离线门 + 访问审计合一。离线模式直接禁止解密所有在线服务的密钥前缀（provider_* 在线源、ocr_*、tts_endpoint_——外接朗读端点即便在 localhost 也是网络服务），承诺「不发请求」时连凭据都不可读。`OCR_SECRET_FIELDS` 与渲染端 `src/ocr/ocr-key-vault.js` 必须同步。残留的 `***encrypted***` 占位符说明加密副本已丢，置空让翻译源在密钥检查处失败而不是把占位符发出去。
 - 审计（secure-audit.js）：从 IPC 层抽出，栈内解密与 IPC 共用一条轨迹和爆发告警（60 s 内 > 15 次非批量解密），否则最大的消费者（栈内）审计看不见。设置页加载、栈启动/重载、OCR 配置加载是合法的批量扫描，记录但不计入告警；告警 5 分钟一次。
 - 历史保险库（history-vault.js）：DPAPI 加密，密文绑定 Windows 用户账户。能读不能解密的文件是损坏或别的账户的副本：改名 `.corrupt-<ts>` 隔离而不是覆盖，从空开始。保存写临时文件再 rename，原子。文件在但**读不出来**（杀毒软件等占用，2026-12-21 修）是另一回事：以前任何读错误都当成「没有历史」，随后被空的覆盖。现在每 300 ms 重试、共 5 次，仍读不出就记 `unreadable` 并**拒绝保存**，这次运行的新记录只留在内存，旧文件不动；主窗口提示一次。门放在 vault 里而不是渲染端，任何调用方都覆盖不了。
+- 文档翻译进度（`security/doc-progress.js`，2026-12-21）：每份文档一个加密文件，放 `<userData>/doc-progress`，读写沿用历史保险库那套（DPAPI、原子换入、解不开就隔离）。文件名是指纹的 sha256，文档名不会露在磁盘上。每次启动按修改时间清掉超过 7 天的，隔离下来的坏文件一起清。
 - 离线判定只有一份（privacy-gate.js）：曾长出三份复制（更新器 IPC、音频包管理器、OCR 缺口），绝对的承诺不能逐个调用点拼写。
 - url-policy.js 是纯函数，不 require electron，可单测。
 

@@ -56,14 +56,7 @@ contextBridge.exposeInMainWorld('electron', {
     // ===== Detached child panes (standalone windows) =====
 
     createChildWindow: (options) => ipcRenderer.invoke('floating-window:create-child-window', options),
-    closeChildWindow: (id) => ipcRenderer.invoke('floating-window:close-child-window', id),
     closeAllChildWindows: () => ipcRenderer.invoke('floating-window:close-all-child-windows'),
-
-    onChildWindowClosed: (callback) => {
-      const handler = (event, id) => callback(id);
-      ipcRenderer.on('child-pane:closed', handler);
-      return () => ipcRenderer.removeListener('child-pane:closed', handler);
-    },
 
     // Global-hotkey re-capture trigger (fires while another app holds focus).
     onTriggerCapture: (callback) => {

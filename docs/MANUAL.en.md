@@ -62,6 +62,7 @@ Three tone buttons under the languages: Natural (everyday), Precise (technical, 
 **Source box**
 
 - Type or paste text. Press Ctrl+Enter or click "Translate".
+- While it translates, the button becomes "Stop". Click it to stop. The text that already came in stays on screen and does not go to history.
 - With "Auto Translate" on (Settings → Translation), translation starts shortly after you stop typing.
 - "Input Completion" is on by default: while you type, if a sentence in your history or glossary starts the same way, a grey hint shows the next short piece of it, up to a natural stop (the end of a phrase, or a comma). Tab accepts it, Esc hides it. Pause again after accepting and it shows the next piece.
 - It also suggests words when you type English. Stop in the middle of a word (3 letters or more) and the Windows typing predictor finishes it. Type a space, and if the first source in your list that can chat is the built-in model, it guesses the next word. When it is not sure, it shows nothing.
@@ -93,6 +94,7 @@ Three tone buttons under the languages: Natural (everyday), Precise (technical, 
 - "Select" enters multi-select: Space selects, Esc leaves, and you can delete in bulk.
 - "Export" saves history to a file, "Import" reads it back; import is off in incognito mode.
 - In search results, ↑↓ move and Enter copies the translation.
+- History keeps the latest 1000 entries. When it is full, the oldest ones are deleted. Favorite the ones you want to keep, or save them with "Export".
 - To clear old entries automatically, set the days under Settings → Privacy → Data management → "Auto-delete history after".
 
 ### 1.3 Favorites
@@ -120,8 +122,8 @@ Three tone buttons under the languages: Natural (everyday), Precise (technical, 
 - Every translated paragraph can be edited, retranslated or copied.
 - The "Parallel" switch at the bottom translates several paragraphs at once; turn it off if a local model is unstable.
 - The "Glossary" switch at the bottom controls whether glossary terms are applied.
-- Closing the app mid-way is fine: opening the same file again offers to restore the previous progress.
-- **Export**: bilingual or translation-only TXT, Markdown and Word; PDF through the print dialog; subtitles as SRT or VTT. Markdown, Word and PDF keep headings and tables, with the original above the translation in each cell.
+- Closing the app mid-way is fine: opening the same file again within 7 days offers to restore the previous progress. Progress is stored encrypted on this computer; incognito mode does not store it.
+- **Export**: bilingual or translation-only TXT, Markdown and Word (.docx); PDF through the print dialog; subtitles as SRT or VTT. Markdown, Word and PDF keep headings and tables, with the original above the translation in each cell.
 - **Explain and summarize**: each paragraph has "Explain this paragraph"; after two or more explanations you can summarize the explained paragraphs; the whole-document "Summarize" button reads the original text part by part on a local model, and on an online model explains every paragraph first and then summarizes (billed per use). Once there is a summary, switch between "Paragraphs" and "Summary" above the list.
 - **Check terms**: checks the whole document against the glossary, lists what can be replaced, and lets you undo one at a time. No model is involved.
 - The statistics button at the bottom right shows paragraph counts, characters and time; when a document finishes while the window is in the background, a system notification appears.
@@ -464,7 +466,7 @@ Both models are Apache-2.0. The old high-accuracy engine that used to sit in `mo
 
 ### 5.3 Models downloaded inside the app
 
-Click "Download" on the settings pages. Downloads are blocked in offline mode.
+Click "Download" on the settings pages. You can click "Cancel" while a download is running. Downloads are blocked in offline mode.
 
 - **OCR language packs** (Settings → OCR): Korean, Cyrillic, Devanagari, Arabic, Tamil, Telugu, Kannada; one pack covers every language written in that script. Plus the high-accuracy model, about 95 MB.
 - **Layout model** (Settings → Documents): about 112 MB, used for PDFs only while GPU acceleration is on.
@@ -530,6 +532,7 @@ The common items in `data`:
 
 - `config.json`: all settings. API keys are in there too, but encrypted; there is no plain text to read.
 - `translation-data.enc`: history, favorites and statistics, encrypted.
+- `doc-progress\`: progress of unfinished document translations, encrypted, deleted after 7 days.
 - `cache\`: the translation cache, safe to clear at any time.
 - `logs\`: logs, for troubleshooting.
 - `listen\`: captions auto-saved by listen mode.

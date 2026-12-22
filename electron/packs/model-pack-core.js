@@ -31,6 +31,16 @@
 const path = require('path');
 const nodeFs = require('fs');
 const crypto = require('crypto');
+const { fileURLToPath } = require('url');
+const { extractZip } = require('./zip-extract');
+
+// A download that receives nothing for this long is given up.
+const STALL_MS = 60 * 1000;
+
+// Under packsRoot(): the zip being downloaded, the unpacked copy and, during
+// the swap, the replaced pack. Never holds a pack.json at its own level, so
+// the installed-pack scanners pass over it.
+const WORK_DIR = '.tmp';
 
 // A pack id becomes a directory name (and removal is a recursive delete):
 // ids from the renderer and from the manifest both pass this check.
@@ -55,6 +65,12 @@ function compareVersions(a, b) {
     if (d !== 0) return d > 0 ? 1 : -1;
   }
   return 0;
+}
+
+function stalledError() {
+  const err = new Error('the download received no data');
+  err.code = 'DOWNLOAD_STALLED';
+  return err;
 }
 
 function createPackManager({
@@ -82,6 +98,8 @@ function createPackManager({
   }
 
   let _manifestCache = null;
+  let _activeDownloads = 0;
+  let _leftoversSwept = false;
 
   // Every network read in this file goes through here; file:// is a local
   // read and is not gated.
@@ -98,13 +116,18 @@ function createPackManager({
     if (url.startsWith('file://')) {
       return fs.promises.readFile(new URL(url));
     }
-    const res = await fetchImpl(url, { cache: 'no-store' });
-    if (!res.ok) {
-      const err = new Error(`HTTP ${res.status}`);
-      err.code = 'HTTP_' + res.status;
-      throw err;
+    const timeout = AbortSignal.timeout(STALL_MS);
+    try {
+      const res = await fetchImpl(url, { cache: 'no-store', signal: timeout });
+      if (!res.ok) {
+        const err = new Error(`HTTP ${res.status}`);
+        err.code = 'HTTP_' + res.status;
+        throw err;
+      }
+      return Buffer.from(await res.arrayBuffer());
+    } catch (e) {
+      throw timeout.aborted ? stalledError() : e;
     }
-    return Buffer.from(await res.arrayBuffer());
   }
 
   async function fetchManifest(force = false) {
@@ -127,6 +150,7 @@ function createPackManager({
   // One UI-ready list: manifest entries merged with what's on disk.
   // Manifest unreachable -> still returns installed packs + manifestError.
   async function listPacks({ refresh = false } = {}) {
+    sweepLeftovers();
     const installed = listInstalled();
 
     let manifest = null;
@@ -145,8 +169,88 @@ function createPackManager({
     };
   }
 
-  function sha256(buf) {
-    return crypto.createHash('sha256').update(buf).digest('hex');
+  const workDir = () => path.join(packsRoot(), WORK_DIR);
+  const replacedDir = (packId) => path.join(workDir(), `old-${packId}`);
+
+  // Empties the work folder. A replaced pack whose successor never arrived
+  // goes back first; while that fails, nothing is deleted.
+  function clearWorkDir() {
+    const dir = workDir();
+    if (!fs.existsSync(dir)) return;
+    try {
+      for (const name of fs.readdirSync(dir)) {
+        const packId = name.startsWith('old-') ? name.slice(4) : null;
+        if (!packId || !SAFE_PACK_ID.test(packId)) continue;
+        const finalDir = path.join(packsRoot(), packId);
+        if (!fs.existsSync(finalDir)) fs.renameSync(path.join(dir, name), finalDir);
+      }
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    } catch (e) {
+      logger.warn('Could not clear the download folder:', e.message);
+    }
+  }
+
+  // Once per run, before anything downloads: what an interrupted run left behind.
+  function sweepLeftovers() {
+    if (_leftoversSwept) return;
+    _leftoversSwept = true;
+    clearWorkDir();
+  }
+
+  async function sha256File(file, signal) {
+    const hash = crypto.createHash('sha256');
+    for await (const chunk of fs.createReadStream(file, { signal })) hash.update(chunk);
+    return hash.digest('hex');
+  }
+
+  // Streams the response body into `file` and answers its sha256. Rejects when
+  // `signal` aborts or the server goes quiet for STALL_MS.
+  async function downloadTo(file, url, expectedSize, signal, onFraction) {
+    const quiet = new AbortController();
+    const aborted = AbortSignal.any([quiet.signal, ...(signal ? [signal] : [])]);
+    let stallTimer = null;
+    const heard = () => {
+      clearTimeout(stallTimer);
+      stallTimer = setTimeout(() => quiet.abort(stalledError()), STALL_MS);
+    };
+    let handle = null;
+    let reader = null;
+    // Ends a read that is still waiting.
+    aborted.addEventListener('abort', () => {
+      Promise.resolve(reader?.cancel?.(aborted.reason)).catch(() => {});
+    }, { once: true });
+
+    heard();
+    try {
+      aborted.throwIfAborted();
+      const res = await fetchImpl(url, { cache: 'no-store', signal: aborted });
+      if (!res.ok) {
+        const err = new Error(`download HTTP ${res.status}`);
+        err.code = 'DOWNLOAD_FAILED';
+        throw err;
+      }
+      const total = Number(res.headers.get('content-length')) || expectedSize || 0;
+      const hash = crypto.createHash('sha256');
+      handle = await fs.promises.open(file, 'w');
+      reader = res.body.getReader();
+      let received = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        aborted.throwIfAborted();
+        if (done) break;
+        heard();
+        hash.update(value);
+        await handle.writeFile(value);
+        received += value.length;
+        if (total > 0) onFraction(received / total);
+      }
+      return hash.digest('hex');
+    } catch (e) {
+      throw aborted.aborted ? aborted.reason : e;
+    } finally {
+      clearTimeout(stallTimer);
+      await handle?.close();
+    }
   }
 
   // Zip-slip guard: entries keep their relative path (voice packs carry
@@ -169,24 +273,44 @@ function createPackManager({
     return target;
   }
 
-  async function extractZipTo(zipBuffer, destDir) {
-    const JSZip = require('jszip');
-    const zip = await JSZip.loadAsync(zipBuffer);
-    fs.mkdirSync(destDir, { recursive: true });
-    for (const [name, entry] of Object.entries(zip.files)) {
-      if (entry.dir) continue;
-      const target = safeEntryPath(destDir, name);
-      fs.mkdirSync(path.dirname(target), { recursive: true });
-      fs.writeFileSync(target, await entry.async('nodebuffer'));
+  /**
+   * Download + install (or update) a pack. onProgress(percent, phase) with
+   * phase in 'downloading' | 'verifying' | 'extracting' | 'done'. Aborting
+   * `signal` before the swap leaves the installed copy as it was and rejects
+   * with DOWNLOAD_CANCELLED.
+   */
+  async function downloadPack(packId, onProgress = () => {}, { signal } = {}) {
+    assertSafePackId(packId);
+    sweepLeftovers();
+    _activeDownloads++;
+    try {
+      return await install(packId, onProgress, signal);
+    } catch (e) {
+      if (!signal?.aborted) throw e;
+      const err = new Error(`download cancelled: ${packId}`);
+      err.code = 'DOWNLOAD_CANCELLED';
+      throw err;
+    } finally {
+      _activeDownloads--;
+      if (_activeDownloads === 0) clearWorkDir();
     }
   }
 
-  /**
-   * Download + install (or update) a pack. onProgress(percent, phase) with
-   * phase in 'downloading' | 'verifying' | 'extracting' | 'done'.
-   */
-  async function downloadPack(packId, onProgress = () => {}) {
-    assertSafePackId(packId);
+  // The new copy takes the pack's place; the old one is deleted only after
+  // that, and returns if the move fails.
+  function swapIn(stagingDir, finalDir, oldDir) {
+    fs.rmSync(oldDir, { recursive: true, force: true });
+    const replacing = fs.existsSync(finalDir);
+    if (replacing) fs.renameSync(finalDir, oldDir);
+    try {
+      fs.renameSync(stagingDir, finalDir);
+    } catch (e) {
+      if (replacing) fs.renameSync(oldDir, finalDir);
+      throw e;
+    }
+  }
+
+  async function install(packId, onProgress, signal) {
     const manifest = await fetchManifest(false);
     const entry = (manifest.packs || []).find((p) => p.id === packId);
     // packFilter keeps a domain to its own pack types (one manifest is
@@ -203,71 +327,53 @@ function createPackManager({
     logger.info(`Downloading pack ${packId} from ${url}`);
     onProgress(0, 'downloading');
 
-    // Download with streaming progress (GitHub redirects to a CDN; net.fetch follows).
-    let buffer;
-    if (url.startsWith('file://')) {
-      buffer = await fs.promises.readFile(new URL(url));
-      onProgress(80, 'downloading');
-    } else {
-      const res = await fetchImpl(url, { cache: 'no-store' });
-      if (!res.ok) {
-        const err = new Error(`download HTTP ${res.status}`);
-        err.code = 'DOWNLOAD_FAILED';
-        throw err;
-      }
-      const total = Number(res.headers.get('content-length')) || entry.size || 0;
-      const reader = res.body.getReader();
-      const chunks = [];
-      let received = 0;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        chunks.push(Buffer.from(value));
-        received += value.length;
-        if (total > 0) {
-          onProgress(Math.min(80, Math.round((received / total) * 80)), 'downloading');
-        }
-      }
-      buffer = Buffer.concat(chunks);
-    }
+    // A second download of the same pack gets files of its own.
+    const root = packsRoot();
+    const unique = `${packId}-${crypto.randomUUID().slice(0, 8)}`;
+    const stagingDir = path.join(workDir(), `staging-${unique}`);
+    fs.mkdirSync(stagingDir, { recursive: true });
+
+    // file:// is unpacked where it lies.
+    const local = url.startsWith('file://');
+    const zipPath = local ? fileURLToPath(url) : path.join(workDir(), `${unique}.zip`);
+    let shown = 0;
+    const digest = local
+      ? await sha256File(zipPath, signal)
+      : await downloadTo(zipPath, url, entry.size, signal, (fraction) => {
+        const percent = Math.min(80, Math.round(fraction * 80));
+        if (percent === shown) return;
+        shown = percent;
+        onProgress(percent, 'downloading');
+      });
 
     onProgress(85, 'verifying');
-    if (entry.sha256 && sha256(buffer) !== entry.sha256.toLowerCase()) {
+    if (entry.sha256 && digest !== entry.sha256.toLowerCase()) {
       const err = new Error(`checksum mismatch for ${packId}`);
       err.code = 'CHECKSUM_MISMATCH';
       throw err;
     }
 
     onProgress(90, 'extracting');
-    const root = packsRoot();
     const finalDir = path.join(root, packId);
-    const stagingDir = path.join(root, `.staging-${packId}`);
-    fs.rmSync(stagingDir, { recursive: true, force: true });
+    await extractZip(zipPath, { fs, resolveTarget: (name) => safeEntryPath(stagingDir, name), signal });
 
-    try {
-      await extractZipTo(buffer, stagingDir);
+    // pack.json mirrors the manifest entry so offline scans know what's installed
+    fs.writeFileSync(
+      path.join(stagingDir, 'pack.json'),
+      JSON.stringify(
+        {
+          ...packJsonFields(entry),
+          installedAt: new Date().toISOString(),
+        },
+        null,
+        2
+      )
+    );
 
-      // pack.json mirrors the manifest entry so offline scans know what's installed
-      fs.writeFileSync(
-        path.join(stagingDir, 'pack.json'),
-        JSON.stringify(
-          {
-            ...packJsonFields(entry),
-            installedAt: new Date().toISOString(),
-          },
-          null,
-          2
-        )
-      );
-
-      // Swap into place: evict the live session first so no file handles linger
-      await evictSessions(packId);
-      fs.rmSync(finalDir, { recursive: true, force: true });
-      fs.renameSync(stagingDir, finalDir);
-    } catch (e) {
-      fs.rmSync(stagingDir, { recursive: true, force: true });
-      throw e;
-    }
+    signal?.throwIfAborted();
+    // Swap into place: evict the live session first so no file handles linger
+    await evictSessions(packId);
+    swapIn(stagingDir, finalDir, replacedDir(packId));
 
     onProgress(100, 'done');
     logger.info(`Pack ${packId} installed at ${finalDir}`);
@@ -310,6 +416,8 @@ function createPackManager({
     }
 
     await evictSessions(packId);
+    // A replaced copy that could not be deleted earlier must not come back.
+    fs.rmSync(replacedDir(packId), { recursive: true, force: true });
     fs.rmSync(dir, { recursive: true, force: true });
     logger.info(`Pack ${packId} removed`);
     return { success: true, packId };

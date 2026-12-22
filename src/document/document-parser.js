@@ -7,6 +7,7 @@ import { judgeLanguage, mainLanguage, unsure } from '../stack/language-detect.js
 import { readPageLayout, isGarbledPage, buildParagraphs } from './pdf-text.js';
 import { splitSentences } from './sentence-breaks.js';
 import { htmlToParagraphs } from './html-blocks.js';
+import { packDocx, paragraph, run, table } from './docx-writer.js';
 const logger = createLogger('DocumentParser');
 
 const _t = (key, fallback) => {
@@ -1020,7 +1021,7 @@ function keepInExport(segment, includeSkipped) {
 }
 
 // Consecutive table rows become one table block; the rest stay one block per
-// segment. Feeds the Markdown and HTML (Word / print) exporters.
+// segment. Feeds the Markdown, Word and print exporters.
 function exportBlocks(segments, includeSkipped) {
   const blocks = [];
   for (const segment of segments) {
@@ -1164,7 +1165,7 @@ export function exportVTT(segments) {
   return `WEBVTT\n\n${body}`;
 }
 
-// Shared body of the Word and print exports: parser headings become
+// Body of the print export: parser headings become
 // <h2>–<h6> under the document title, consecutive table rows one <table>,
 // other segments a bilingual pair or a single paragraph.
 function htmlBody(segments, style, includeSkipped) {
@@ -1194,101 +1195,76 @@ function htmlBody(segments, style, includeSkipped) {
   return content;
 }
 
-// Cells pair up when the translation kept the " | " separators; otherwise the
-// row shows its source cells and the translation in one full-width cell.
-function htmlTable(rows, style, html) {
+// The rows of one table for the Word and print exports, each { cells } of
+// { original?, text } or { wide }. Cells pair up when the translation kept the
+// " | " separators; otherwise the row shows its source cells and the
+// translation in one full-width cell.
+function tableRows(rows, style) {
   const width = Math.max(...rows.map((row) => splitCells(row.original).length));
-  const pad = (cells) => [...cells, ...Array(width - cells.length).fill('')];
-  const tr = (cells) => `<tr>${cells.map((cell) => `<td>${cell}</td>`).join('')}</tr>`;
-  const wide = (inner) => `<tr><td colspan="${width}">${inner}</td></tr>`;
-  let body = '';
-  for (const row of rows) {
+  const pad = (cells) => ({ cells: [...cells, ...Array(width - cells.length).fill({ text: '' })] });
+  const plain = (texts) => pad(texts.map((text) => ({ text })));
+  return rows.flatMap((row) => {
     const cells = splitCells(row.original);
     const paired = pairCells(cells, row.translated ? splitCells(row.translated) : null);
     if (style === 'bilingual' && paired) {
-      body += tr(pad(cells.map((cell, i) => (cell ? `<span class="cell-original">${html(cell)}</span><br>${html(paired[i])}` : ''))));
-    } else if (style === 'translated-only' && paired) {
-      body += tr(pad(paired.map(html)));
-    } else if (style === 'translated-only' && row.translated) {
-      body += wide(html(row.translated));
-    } else {
-      body += tr(pad(cells.map(html)));
-      if (style === 'bilingual' && row.translated) body += wide(html(row.translated));
+      return [pad(cells.map((cell, i) => (cell ? { original: cell, text: paired[i] } : { text: '' })))];
     }
-  }
-  return `<table>${body}</table>`;
+    if (style === 'translated-only' && paired) return [plain(paired)];
+    if (style === 'translated-only' && row.translated) return [{ wide: row.translated }];
+    return style === 'bilingual' && row.translated ? [plain(cells), { wide: row.translated }] : [plain(cells)];
+  });
 }
 
-// Exports a Word-compatible HTML document — Word opens it directly.
-export function exportDOCX(segments, options = {}) {
+function htmlTable(rows, style, html) {
+  const shown = tableRows(rows, style);
+  const width = shown.find((row) => row.cells)?.cells.length || 1;
+  const td = ({ original, text }) =>
+    `<td>${original ? `<span class="cell-original">${html(original)}</span><br>` : ''}${html(text)}</td>`;
+  const body = shown.map((row) => (row.cells
+    ? `<tr>${row.cells.map(td).join('')}</tr>`
+    : `<tr><td colspan="${width}">${html(row.wide)}</td></tr>`));
+  return `<table>${body.join('')}</table>`;
+}
+
+// Exports a .docx as bytes. Same structure as the print export; the styles are
+// in docx-writer.js.
+export async function exportDOCX(segments, options = {}) {
   const {
     style = 'bilingual',
     title = _t('documentTranslator.defaultDocTitle', '翻译文档'),
     includeSkipped = false,
   } = options;
 
-  const now = new Date().toLocaleString('zh-CN');
+  const now = new Date();
+  const body = [
+    paragraph('Heading1', run(title)),
+    paragraph('ExportInfo', run(`${_t('documentTranslator.exportedAt', 'Exported')}: ${now.toLocaleString(i18n.language)}`)),
+  ];
+  for (const block of exportBlocks(segments, includeSkipped)) {
+    if (block.type === 'table') {
+      body.push(docxTable(block.rows, style));
+      continue;
+    }
+    const { original, translated, heading } = block.segment;
+    if (block.type === 'heading') {
+      body.push(paragraph(`Heading${Math.min(6, heading + 1)}`, run(translated || original)));
+      if (style === 'bilingual' && translated) body.push(paragraph('HeadingOriginal', run(original)));
+    } else if (style === 'bilingual') {
+      body.push(paragraph('Original', run(original)));
+      if (translated) body.push(paragraph('Translation', run(translated)));
+    } else {
+      body.push(paragraph('Text', run(translated || original)));
+    }
+  }
+  return packDocx(body.join(''), { title, created: now });
+}
 
-  const content = htmlBody(segments, style, includeSkipped);
-
-  const html = `
-<!DOCTYPE html>
-<html xmlns:o="urn:schemas-microsoft-com:office:office"
-      xmlns:w="urn:schemas-microsoft-com:office:word"
-      xmlns="http://www.w3.org/TR/REC-html40">
-<head>
-  <meta charset="UTF-8">
-  <title>${escapeHtml(title)}</title>
-  <!--[if gte mso 9]>
-  <xml>
-    <w:WordDocument>
-      <w:View>Print</w:View>
-      <w:Zoom>100</w:Zoom>
-    </w:WordDocument>
-  </xml>
-  <![endif]-->
-  <style>
-    @page {
-      margin: 2cm;
-      size: A4;
-    }
-    body {
-      font-family: "Microsoft YaHei", "SimSun", serif;
-      font-size: 12pt;
-      line-height: 1.8;
-      color: #333;
-    }
-    h1 {
-      text-align: center;
-      font-size: 22pt;
-      margin-bottom: 10px;
-      color: #1a1a1a;
-    }
-    .meta {
-      text-align: center;
-      color: #666;
-      font-size: 10pt;
-      margin-bottom: 30px;
-      padding-bottom: 20px;
-      border-bottom: 1px solid #ddd;
-    }
-    .original { color: #666; margin-bottom: 8px; font-size: 11pt; }
-    .translated { color: #000; margin-bottom: 24px; font-size: 12pt; }
-    .text { margin-bottom: 16px; }
-    .heading-original { color: #666; font-size: 10pt; margin-top: -6px; margin-bottom: 12px; }
-    table { border-collapse: collapse; margin: 12px 0 24px; font-size: 10.5pt; }
-    td { border: 1px solid #bbb; padding: 4px 8px; vertical-align: top; }
-    .cell-original { color: #666; }
-  </style>
-</head>
-<body>
-  <h1>${escapeHtml(title)}</h1>
-  <div class="meta">导出时间: ${now}</div>
-  ${content}
-</body>
-</html>`;
-
-  return new Blob([html], { type: 'application/msword' });
+function docxTable(rows, style) {
+  const cell = ({ original, text }) =>
+    (original ? paragraph('Cell', run(original, 'CellOriginal')) : '') + paragraph('Cell', run(text));
+  return table(tableRows(rows, style).map((row) => (row.cells
+    ? row.cells.map(cell)
+    : paragraph('Cell', run(row.wide)))));
 }
 
 // Exports an HTML document for the browser print-to-PDF flow.

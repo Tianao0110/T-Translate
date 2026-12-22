@@ -2,6 +2,7 @@
 // timecode conversion, CSV splitting, SRT id stability, segmentation.
 
 import { describe, it, expect, vi } from 'vitest';
+import JSZip from 'jszip';
 import {
   parseDocument,
   toSRTTimecode,
@@ -273,7 +274,6 @@ describe('Word and EPUB keep their structure', () => {
   const cell = (text) => `<w:tc>${para(text)}</w:tc>`;
 
   async function zipFile(name, entries) {
-    const JSZip = (await import('jszip')).default;
     const zip = new JSZip();
     for (const [path, body] of Object.entries(entries)) zip.file(path, body);
     return new File([await zip.generateAsync({ type: 'arraybuffer' })], name);
@@ -327,6 +327,28 @@ describe('Word and EPUB keep their structure', () => {
   });
 });
 
+// The parts of an exported .docx, checked as XML on the way.
+async function unpack(bytes) {
+  const zip = await JSZip.loadAsync(bytes);
+  const parts = {};
+  for (const name of Object.keys(zip.files)) {
+    parts[name] = await zip.file(name).async('string');
+    const parsed = new DOMParser().parseFromString(parts[name], 'application/xml');
+    expect(parsed.getElementsByTagName('parsererror'), name).toHaveLength(0);
+  }
+  return parts;
+}
+
+// Each table row as its cells: paragraphs joined with "/", "N*" for a cell
+// spanning N columns.
+function docxRows(xml) {
+  const all = (node, tag) => [...node.getElementsByTagName(tag)];
+  return all(new DOMParser().parseFromString(xml, 'application/xml'), 'w:tr').map((tr) => all(tr, 'w:tc').map((tc) => {
+    const span = all(tc, 'w:gridSpan')[0]?.getAttribute('w:val');
+    return (span ? `${span}*` : '') + all(tc, 'w:p').map((p) => p.textContent).join('/');
+  }));
+}
+
 describe('structured export', () => {
   const segments = [
     { id: 0, original: 'Results', translated: '结果', status: 'completed', heading: 2 },
@@ -352,12 +374,43 @@ describe('structured export', () => {
   });
 
   it('Word export has real headings and a table, full-width row when cells do not line up', async () => {
-    const html = await exportDOCX(segments, { style: 'bilingual', title: 'demo' }).text();
-    expect(html).toContain('<h3>结果</h3><p class="heading-original">Results</p>');
-    expect(html).toContain('<td><span class="cell-original">Site</span><br>地点</td>');
-    expect(html).toContain('<tr><td>12</td><td>320</td><td>1.0</td></tr>');
-    expect(html).toContain('<td colspan="3">Glendhu 310 0.64</td>');
-    expect(html).not.toContain('Reply8');
+    const xml = (await unpack(await exportDOCX(segments, { style: 'bilingual', title: 'demo' })))['word/document.xml'];
+    expect(xml).toMatch(/w:val="Heading3"\/><\/w:pPr><w:r><w:t [^>]*>结果<.*?w:val="HeadingOriginal"\/><\/w:pPr><w:r><w:t [^>]*>Results</);
+    expect(docxRows(xml)).toEqual([
+      ['Site/地点', 'Area/面积', 'Depth/深度'],
+      ['12', '320', '1.0'],
+      ['Glendhu', '310', '0.64'],
+      ['3*Glendhu 310 0.64'],
+    ]);
+    expect(xml).not.toContain('Reply8');
+  });
+
+  it('Word export is a file this app reads back', async () => {
+    const bytes = await exportDOCX(segments, { style: 'translated-only', title: 'demo' });
+    const file = new File([bytes], 'demo.docx');
+    file.arrayBuffer = async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    const back = await parseDocument(file, { filters: { skipShort: false } });
+    expect(back.success).toBe(true);
+    expect(back.segments.filter((s) => s.heading).map((s) => [s.heading, s.original])).toEqual([[1, 'demo'], [3, '结果']]);
+    expect(back.segments.filter((s) => s.row).map((s) => s.original)).toEqual(['地点 | 面积 | 深度', '12 | 320 | 1.0']);
+    expect(back.segments.some((s) => s.original === '正文在这里。')).toBe(true);
+  });
+
+  it('Word export survives characters XML does not allow', async () => {
+    const dirty = [{ id: 0, original: 'a\u000cb \u0000<i>&"c"</i>\tq \ud800 \uffff 😀', translated: '一\n二\u0001', status: 'completed' }];
+    const parts = await unpack(await exportDOCX(dirty, { style: 'bilingual', title: 'x\u0002 & <y>' }));
+    const text = new DOMParser().parseFromString(parts['word/document.xml'], 'application/xml').documentElement.textContent;
+    expect(text).toContain('ab <i>&"c"</i>q   😀');
+    expect(parts['word/document.xml']).toMatch(/>一<\/w:t><w:br\/><w:t [^>]*>二</);
+    expect(parts['docProps/core.xml']).toContain('<dc:title>x &amp; &lt;y&gt;</dc:title>');
+  });
+
+  it('every style the Word export uses is defined', async () => {
+    const parts = await unpack(await exportDOCX(segments, { style: 'bilingual', title: 'demo' }));
+    const used = [...parts['word/document.xml'].matchAll(/<w:(?:p|r|tbl)Style w:val="([^"]+)"/g)].map((m) => m[1]);
+    const defined = [...parts['word/styles.xml'].matchAll(/w:styleId="([^"]+)"/g)].map((m) => m[1]);
+    expect(used.length).toBeGreaterThan(0);
+    expect(used.filter((id) => !defined.includes(id))).toEqual([]);
   });
 
   it('print export in translated-only mode shows translations in the cells', () => {
@@ -379,9 +432,12 @@ describe('structured export', () => {
     expect(md).toContain('| Math<br>数学 |  | B<br>B |  | 3.000<br>3.000 |');
     expect(md).toContain('| Art<br>艺术 |  | A<br>A |  | 3.000<br>3.000 |');
     expect(md).toContain('| Music |  | A |  | 3.000 |\n| 音乐 A 3.000 |  |  |  |  |');
-    const html = await exportDOCX(rows, { style: 'bilingual', title: 'demo' }).text();
+    const html = exportPDFHTML(rows, { style: 'bilingual', title: 'demo' });
     expect(html).toContain('<tr><td><span class="cell-original">Math</span><br>数学</td><td></td><td><span class="cell-original">B</span><br>B</td><td></td>');
     expect(html).toContain('<td colspan="5">音乐 A 3.000</td>');
+    const word = docxRows((await unpack(await exportDOCX(rows, { style: 'bilingual', title: 'demo' })))['word/document.xml']);
+    expect(word[1]).toEqual(['Math/数学', '', 'B/B', '', '3.000/3.000']);
+    expect(word.at(-1)).toEqual(['5*音乐 A 3.000']);
     const only = exportPDFHTML(rows, { style: 'translated-only', title: 'demo' });
     expect(only).toContain('<tr><td>数学</td><td></td><td>B</td><td></td><td>3.000</td></tr>');
   });

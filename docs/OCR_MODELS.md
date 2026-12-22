@@ -73,7 +73,7 @@ npm run ocr:release        # 生成 release-ocr-models/（12 个 zip + manifest.
 }
 ```
 
-下载流程（[electron/ocr/ocr-pack-manager.js](../electron/ocr/ocr-pack-manager.js)）：下载 → sha256 校验 → 解压到 `.staging-<id>` → 写 pack.json → 原子换入正式目录。任一步失败即清掉 staging，不留半成品。
+下载流程（[electron/ocr/ocr-pack-manager.js](../electron/ocr/ocr-pack-manager.js)）：下载 → sha256 校验 → 解压到 `.tmp/staging-<id>-…` → 写 pack.json → 原子换入正式目录。任一步失败即清掉 staging，不留半成品。
 
 ## 开发环境
 

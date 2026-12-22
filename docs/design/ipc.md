@@ -29,6 +29,7 @@
 - **隐私模式 IPC**（`ipc/privacy.js`）：0.2.9 删掉了 `strict`，它的核心承诺（不联网）映射到 offline。安全模式跨重启持久，所以日志门在启动时也套一次，不只在切换时。`PRIVACY_MODES` 里曾漏掉 SECURE，`privacy:setMode('secure')` 校验失败、主进程的模式键静默保持旧值——三个模式必须都在表里。
 - **密钥库 IPC**（`ipc/secure-storage.js`）：safeStorage（DPAPI）加密，无明文回退——加密不可用就拒存。审计与离线门放在 `security/secure-vault.js` / `secure-audit.js` 共享模块里，因为主进程的翻译栈在进程内走同一条路解密，只做在 IPC 里的审计看不见栈的流量。识别出的批量上下文（BULK_CONTEXTS）记审计但不计入突发告警。不提供访问日志查询通道：审计给异常检测与安全告警用，不给 UI 消费。
 - **历史保险库 IPC**（`ipc/history-vault.js`）：持久化 blob 是整份翻译历史，两个覆盖层窗口的预加载本就不暴露这些通道，处理器再按发送方拒一次，与密钥库同样的纵深防御。
+- **文档进度 IPC**（`ipc/doc-progress.js`）：同样只认主窗口。无痕模式的写入在这里拒绝（答 `secure`），渲染端自己也不发，两道门。
 
 ## 3. 窗口类 IPC
 
@@ -44,7 +45,7 @@
 - 翻译结果与 AI 结果经主窗口的 `DATA.ADD_TO_HISTORY` 通道进历史 store（与划词窗同一条路），store 自己套安全模式门，这里不再查。跳设置用 `navigate` 带 `settings:<section>`，一趟同时切页签与滚到分节。
 - **区域截取前把自己与子面板都隐藏**：`WDA_EXCLUDEFROMCAPTURE` 也套着，但它在各种 GPU / 驱动组合下不保证，透明度才是真正决定正确性的兜底。2026-08-19 之前 affinity 调用根本没生效——HWND 被当 Buffer 传给 koffi——全靠这层兜底在工作（见 `makeWindowInvisibleToCapture`）。
 - 结果带**被截取那块显示器**的缩放：渲染端要用它把 OCR 像素坐标映回 CSS px，混合 DPI 下自己的 devicePixelRatio 可能属于另一块屏。
-- 数据同步直接读渲染端 Zustand 持久化的 `translation-store`（形状 `{ state: { history } }`）。
+- **最近历史**：主进程给主窗口发 `recent-history`（带编号和条数），主窗口从活的 store 取最新几条回 `recent-history:reply`；只听主窗口自己的回复，2 秒没回就给空列表。无痕模式藏起的历史不在 `history` 里，不会送出去。2026-12-21 之前是往主窗口塞脚本读全局变量，字段改名后悄悄取空过一次。语言对不用问主窗口：`stores/sync-to-electron.js` 已经镜像进设置，直接读 store。
 - 独立子面板：按文本尺寸自适应并钳位（小片段可读、不出巨型覆盖层）；面板正压在原文上，不排除捕获的话下一次截取会 OCR 到面板自己的译文。
 
 ### 划词窗（ipc/selection.js）
@@ -73,6 +74,7 @@
 ## 4. 引擎与包类 IPC
 
 - **OCR**（`ipc/ocr.js`）：注册时从设置播种模型档位，渲染端切换经 `SET_MODEL_TIER` 更新。原生库在闲置时预热，且只在本地引擎被选中时——否则白付内存。健康检查默认轻量（只看文件），`deep` 才建会话。各引擎识别函数没有自己的 IPC：v0.3.1 栈迁移退役了 `ocr:paddle-ocr / ocr:windows-ocr` 通道，翻译栈门面（`ctx.localOcr`）在主进程内直接调这些导出。
+- **模型包下载**（`ipc/pack-downloads.js`）：OCR、听译、朗读共用的下载与取消处理器。每个包同时只跑一个下载，重复点并到同一个；取消按包 id 找到它的 `AbortController`。拒绝（离线、取消、停滞）都以 `errorCode` 回给设置页，不 throw。
 - **听译**（`ipc/audio-engine.js`）：朗读单次文本封顶（翻译面板最长也就几段，再长不是朗读请求）；渲染端请求收窄到 worker 接受的字段。音源列表要采样峰值表，所以是 invoke。每句终稿的翻译与会话结束的字幕文件在主进程 `listen/listen-translator.js`。下载的离线门**不在这里**，在 `audio-pack-manager.downloadPack`，对所有调用方成立；`OFFLINE_BLOCKED` 经 catch 像其他拒绝一样到达。神经 TTS 纯本地合成，离线与安全门都不适用，音频只回给 `event.sender` 不广播。静音门：每扇窗报自己的播放状态，manager 取或——一扇窗停了不会在另一扇还在说时解除静音。语音包与识别包同一份 manifest、同一进度通道，自己的根与管理器（`tts-models`，逐出的是语音不是会话）。
 - **GPU 开关**（`ipc/gpu.js`）：一个持久化标志 `settings.gpu.enabled`，主进程套到 `tengine/registry.js` 里每个能上显卡的引擎。打开是一次自检不是许愿：每个引擎在自己的宿主进程里把模型载上显卡并热身，上不去的自己回 CPU 并说明原因；至少一个成功开关才生效，设置页显示每个引擎的真实后端。提供器即时切换（下次请求重建会话），不重启程序。听译的标准档按表留在 CPU（int8，见 T-ENGINE §10），高精度档的语音槽跟开关走。自检的顺序：带 `solo` 的驱动（语音槽）先单独跑、跑完卸载（听译正在用它时除外），其余一起跑——文本、视觉、语音三个模型同时进显存要 7.6 GB，8 GB 以下的卡会互相挤掉（T-ENGINE §6）。每引擎记最近一次自检，页面显示后端不用为了问一句就拉进程。
 - **存储**（`ipc/models.js`）：引擎持有模型文件句柄，搬迁与清理前先停听译会话、释放语音、丢 OCR 会话。旧 `%APPDATA%` 文件夹只在 userData 真的搬走过**且**里面还有东西时才提供清理：Electron 每次启动都会重建默认 userData 目录（空的），那个壳不是旧数据，不能让按钮复活。删除在还有模型包时拒绝（先搬——700 MB 不是该误删的量），也拒绝删活目录或其父目录。

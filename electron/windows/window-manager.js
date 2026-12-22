@@ -116,16 +116,32 @@ function createMainWindow() {
     }
   });
 
+  // Debounced persist: dragging fires these per frame. Closing writes at once.
+  let unsaved = {};
+  let saveTimer = null;
+  const savePlacement = () => {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    if (Object.keys(unsaved).length === 0) return;
+    store.set(unsaved);
+    unsaved = {};
+  };
+  const placementChanged = (change) => {
+    unsaved = { ...unsaved, ...change };
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(savePlacement, 300);
+  };
+
   mainWindow.on('resize', () => {
     if (!mainWindow.isMaximized()) {
-      store.set('windowBounds', mainWindow.getBounds());
+      placementChanged({ windowBounds: mainWindow.getBounds() });
     }
   });
 
   mainWindow.on('move', () => {
     if (!mainWindow.isMaximized()) {
       const [x, y] = mainWindow.getPosition();
-      store.set('windowPosition', { x, y });
+      placementChanged({ windowPosition: { x, y } });
     }
   });
 
@@ -139,6 +155,7 @@ function createMainWindow() {
 
   // Close hides; the tray's quit sets isQuitting.
   mainWindow.on('close', (event) => {
+    savePlacement();
     if (!runtime.isQuitting && process.platform !== 'darwin') {
       event.preventDefault();
       mainWindow.hide();

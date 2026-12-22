@@ -11,12 +11,6 @@ import { THEMES } from './config/constants.js';
 
 const logger = createLogger('App');
 
-// Load-bearing: electron/ipc/floating-window.js GET_SETTINGS reads the live
-// language pair from this global via executeJavaScript.
-if (typeof window !== 'undefined') {
-  window.__TRANSLATION_STORE__ = useTranslationStore;
-}
-
 // One-time wiring of Zustand -> electron-store (subscribes for the lifetime of the app)
 initStoreSync(useTranslationStore);
 
@@ -158,6 +152,19 @@ function App() {
       window.electron.ipcRenderer.removeListener('attach-ai-result', handleAttachAiResult);
     };
   }, [addToHistory, attachAiResult]);
+
+  // The floating window's recent-history list.
+  useEffect(() => window.electron?.recentHistory?.onRequest?.((limit) => (
+    useTranslationStore.getState().history.slice(0, limit).map((item) => ({
+      id: item.id,
+      source: item.sourceText,
+      translated: item.translatedText,
+      timestamp: item.timestamp,
+      sourceLang: item.sourceLanguage,
+      targetLang: item.targetLanguage,
+      kind: item.kind,
+    }))
+  )), []);
 
   // Render-phase errors are ErrorBoundary's job (src/main.jsx wraps <App/>).
   return (

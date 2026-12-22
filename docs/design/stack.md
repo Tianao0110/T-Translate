@@ -52,7 +52,7 @@
 - **闲置看门狗而不是总时长超时**：`AbortSignal.timeout(30s)` 会杀掉一条长但健康的流；每收到任何字节（含推理增量与心跳）重置，思考模型与慢硬件不会在还在产出时被杀。`AbortSignal.timeout()` 抛的是 TimeoutError 不是 AbortError，旧的 AbortError 判断从未命中。
 - OpenAI 兼容：纯空白回复不是翻译，报成功曾让空串一路当结果并被缓存；「从没开始」与「中途死掉」要区分，用户才知道该调超时还是查服务器；不配置就不发 `max_tokens`，固定上限会悄悄截断长输出（CJK 译文比原文膨胀）。模型列表先 `/v1/models`，失败或为空再走预设的兜底端点（Ollama `/api/tags`），并优先暴露主端点的错误。Ollama 要显式模型名，留空时自动取第一个并缓存到配置。**LM Studio 模型名留空**（`lmstudio-models.js`，2026-10-02 用户定）：请求带上它当前加载的那个模型的名字，从 LM Studio 自己的 `/api/v0/models` 看 `state` 与 `type`；一个都没加载就直接失败，提示去 LM Studio 加载或填模型名，不发对话请求。原因：不带模型名时由 LM Studio 自己挑，开着 JIT 时 `/v1/models` 列的是所有下载过的模型，它可能为翻译请求加载另一个、把刚做完识图的视觉模型卸掉（用户在贴图上撞到：识图完成、翻译失败）。填了名字就照名字发，由 LM Studio 加载。查询结果缓存 3 秒（贴图逐块翻译会连着问），不是 LM Studio 的地址缓存 60 秒并按原来的方式不带模型名；文案避开「设置」「配置」与英文 vision，否则 `error-handler` 与划词窗口的截图路径会把它换成通用提示。本地生成受硬件限制（冷载入 + 推理模型思考阶段可达数分钟），超时可调；LM Studio JIT 载入，闲置后第一请求付全额载入。
 - Anthropic / Gemini：`max_tokens` / 截断的回答不能当完整的成功——会缓存并展示半截译文。Gemini 这一半直到 v0.5.2 才真的做了（此前只有这句话，代码里没有）：`finishReason === 'MAX_TOKENS'` 判失败，而且先于「空回答」判断——思考把输出上限吃光时正文是空的，报「被截断」比报「无翻译结果」有用。Gemini 的安全阈值全部放开：翻译合法地要处理新闻、小说等类别，默认阈值拦太多；多段回答要拼接；状态行读的是 `message` 键不是 `error`。Anthropic 的 dangerous-direct 头在浏览器外是惰性的，保留只为请求形状稳定。
-- DeepL：免费密钥以 `:fx` 结尾且主机不同；不支持的语言（旁遮普语）在发请求前就拒并标 `skipFailureCount`；456 = 配额耗尽；`/usage` 是最便宜的探测且顺带报配额。**「强制走免费版主机」默认关（v0.5.2 起，原为开）**：主机选择 = 选项 或 `:fx` 后缀，默认开时不带 `:fx` 的 Key 会被送到免费主机而鉴权失败；默认关则两种 Key 都走对，已保存的 true 不受影响。DeepL 2026-07 起新注册只有 Developer 计划（一次性 100 万字符），老 API Free Key（`:fx`、每月 50 万）仍可用；新 Key 是否还带 `:fx` 没有 Key 验证不了，默认关正是为了不依赖这个答案。
+- DeepL：免费密钥以 `:fx` 结尾且主机不同；不支持的语言（约鲁巴语）在发请求前就拒并标 `skipFailureCount`；456 = 配额耗尽；`/usage` 是最便宜的探测且顺带报配额。**「强制走免费版主机」默认关（v0.5.2 起，原为开）**：主机选择 = 选项 或 `:fx` 后缀，默认开时不带 `:fx` 的 Key 会被送到免费主机而鉴权失败；默认关则两种 Key 都走对，已保存的 true 不受影响。DeepL 2026-07 起新注册只有 Developer 计划（一次性 100 万字符），老 API Free Key（`:fx`、每月 50 万）仍可用；新 Key 是否还带 `:fx` 没有 Key 验证不了，默认关正是为了不依赖这个答案。
 - **默认模型名与停用名单（v0.5.2，2026-09-18 对各家官方文档核实，作者没有任何在线 Key，全部只到文档与单测级）**：
   - DeepSeek `deepseek-chat` / `deepseek-reasoner` 于 2026-07-24 停用（api-docs.deepseek.com/updates），现名 `deepseek-flash`（滚动别名，思考要显式开）。Gemini `gemini-2.0-flash` 于 2026-06-01 关停（ai.google.dev 的 deprecations 页），默认改滚动别名 `gemini-flash-latest`——Google 四个月内连发 3.5 → 3.8，钉具体版本一年内必死，别名不用年年换。Anthropic `claude-sonnet-4-20250514` 已标弃用（退役日未定），默认改 `claude-sonnet-5`。OpenAI `gpt-4o-mini` 仍在役，默认改 `gpt-4.1-mini`：GPT-5.x / 6 全是推理模型，会拒绝兼容层固定发送的 `temperature`，4.1-mini 是仍接受现有请求形状的最新型号。
   - `providers/retired-models.js`：厂商**已关停**的名字 → 现役名字，registry 的三个入口（`createProvider` / `updateProviderConfig` / `initConfigs`）都过一遍，所以设置里存着旧名的老用户不用动手。**只收已关停的**：还在役的型号（哪怕已弃用）不许映射，那等于悄悄换掉用户选的、按量计费的模型。设置页仍显示用户存的旧名，请求按现役名发。
@@ -61,6 +61,10 @@
   - Gemini 翻译与连接测试的端点从 `v1` 改 `v1beta`：对话路径本来就在 v1beta，官方示例全部用它，别名与新型号在 v1 上是否可用没有依据。
   - 守门单测 `tests/unit/stack/provider-models.test.js`：表单默认值 = 类默认值、默认值不在停用名单、停用名单不指向另一个停用名、带思考块的回答能解析、DeepL 主机选择。
 - 百度翻译：MD5 参考实现**别重构**——算法固定，任何改动破坏签名；签名对 UTF-8 字节算；长文本 GET 会超 URL 长度（也撞长查询限速），改 POST 体，阈值与 Google 源的 URL 长度守卫一致。Google（非官方 web API）：tk 位运算是从 translate.google.com 打包 JS 逆向来的，必须与 Google 完全一致否则 403；TKK 种子 `0.0` 对大多数请求量有效；响应形状三种都见过；连接测试要真翻一句，首页探测抓不到 API 封禁。微软：区域绑定密钥要区域头，全局密钥不要。
+- **三家的语言代码**（2026-12-21 按官方表核对，作者没有在线 Key，只到文档与单测级）：
+  - DeepL（developers.deepl.com「Languages supported」）：目录里 102 种能译，以前只开了 16 种。繁体作目标用 `ZH-HANT`，作原文只能写 `ZH`：变体代码只能当目标。
+  - 百度（fanyi-api.baidu.com/doc/23 第 5 节）：代码是自己的一套，以前没映射的原样发过去，罗马尼亚语的 `ro` 在百度那边是罗姆语。常见的 27 种所有账号能用，其余只对企业认证的尊享版开放，否则答 58001；58001 标 `skipFailureCount`，免得试一次冷门语言让百度对所有语言都被跳过。
+  - 微软（`/languages?api-version=3.0` 公开接口）：只有 7 种代码不同。它的 `ku` 是索拉尼语，我们的 `ku` 是库尔曼吉语，要发 `kmr`。
 - 内置模型源（`tengine.js`）：无网络无服务无密钥，把栈的消息合成一 system 一 user 交给 `localLlm` 钩子；多轮对话折成带标签的行（运行时模板只渲染一个 user 轮）；`maxTokens` 按 CJK 约一字一 token 估。仅翻译包 `canChat()` 为 false，AI 动作跳过它。
 
 ## 5. OCR 链（ocr/）

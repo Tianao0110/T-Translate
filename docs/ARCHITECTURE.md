@@ -65,7 +65,7 @@ t-translate/
 │   ├── ocr/                    # 本地 OCR：ocr-engine（含 PDF 版面分析门面）、Windows OCR、OCR 模型包
 │   ├── llm/                    # 内置模型：llm-manager（文本槽 + 视觉槽 + 语音槽）、模型包扫描
 │   ├── packs/                  # 模型包公共层：model-pack-core（下载安装工厂）、model-root、旧目录迁移
-│   ├── security/               # secure-vault / secure-audit / history-vault / privacy-gate / url-policy
+│   ├── security/               # secure-vault / secure-audit / history-vault / doc-progress / privacy-gate / url-policy
 │   ├── platform/               # 数据目录、日志、崩溃守卫、开机自启、右键打开、更新器、Win32 与多屏辅助、Windows 打字预测
 │   ├── policy/                 # engine-policy：内置模型健康 / 驻留策略的纯函数
 │   ├── tengine/                # T-Engine：引擎适配层与 llama.cpp 运行时绑定（见 T-ENGINE.md）
@@ -100,7 +100,7 @@ t-translate/
 │   ├── translation/            # 渲染端翻译层：stack-client（stack:* IPC 客户端）、main-translation（主窗口编排）、就绪判断 hook
 │   ├── ai/                     # AI 动作：提示词模板、runner、store、内容类型判定、use-ai-actions / use-segment-notes
 │   ├── floating/               # 悬浮窗：pipeline（流水线）、display-mode、pane-layout
-│   ├── document/               # 文档翻译：解析器、PDF 文字层重建（pdf-text）、Word / EPUB 结构（html-blocks）、进度核对、术语表 IO、术语一致性
+│   ├── document/               # 文档翻译：解析器、PDF 文字层重建（pdf-text）、Word / EPUB 结构（html-blocks）、Word 导出（docx-writer）、进度核对与存取、术语表 IO、术语一致性
 │   ├── ocr/                    # 渲染端 OCR 辅助：密钥保险库、图片工具
 │   ├── tts/                    # 朗读：引擎基类、系统语音、神经语音、外接端点、音色挑选
 │   ├── listen/                 # 听译字幕文本处理

@@ -715,6 +715,7 @@ const en = {
       upToDate: "All model packs are up to date",
       downloaded: "Language pack installed",
       downloadFailed: "Language pack download failed",
+      stalled: "No data for one minute, so the download stopped. Check your network and try again",
       offlineBlocked: "Offline mode never uses the network. Switch privacy mode to download",
       downloadingShort: "Downloading...",
       removed: "Language pack uninstalled",
@@ -994,6 +995,7 @@ const en = {
     sysNotify: {
       translateDoneTitle: "Document translated",
       translateDoneBody: "\"{{name}}\" is fully translated. Click to view.",
+      translateDoneFailedBody: "\"{{name}}\" is translated, {{count}} segments failed. Click to view.",
       summaryDoneTitle: "Summary ready",
       summaryDoneBody: "The summary of \"{{name}}\" is ready. Click to view.",
     },
@@ -1106,6 +1108,8 @@ const en = {
       parseFailed: "Failed to parse file",
       translationComplete: "Translation complete",
       translationCompleteFromCache: "Translation complete (all from cache)",
+      translationCompleteFailed: "Translation complete, {{count}} segments failed",
+      progressNotSaved: "Progress could not be saved. Closing the app will lose it.",
       retrySuccess: "Retry successful",
       retryFailed: "Retry failed: {{error}}",
       exportSuccess: "Export successful",
@@ -1122,8 +1126,8 @@ const en = {
       bilingualMd: "Bilingual Markdown",
       translatedOnlyTxt: "Translation Only TXT",
       docFormat: "Document Format",
-      bilingualWord: "Bilingual Word (.doc)",
-      translatedOnlyWord: "Translation Only Word (.doc)",
+      bilingualWord: "Bilingual Word (.docx)",
+      translatedOnlyWord: "Translation Only Word (.docx)",
       bilingualPdf: "Bilingual PDF (Print)",
       translatedOnlyPdf: "Translation Only PDF (Print)",
       subtitleFormat: "Subtitle Format",
@@ -1182,7 +1186,8 @@ const en = {
       translatedOnly: "_translated"
     },
     // Default doc title
-    defaultDocTitle: "Translated Document"
+    defaultDocTitle: "Translated Document",
+    exportedAt: "Exported"
   },
   // ===== Error Boundary =====
   errorBoundary: {
@@ -1260,7 +1265,7 @@ const en = {
       '54004': "Insufficient account balance",
       '54005': "Long-text request rate limited",
       '58000': "Client IP not allowed",
-      '58001': "Translation language direction not supported",
+      '58001': "Language not supported (less common ones need a Baidu enterprise account)",
       '58002': "Service is currently disabled",
       '90107': "Authentication failed or inactive",
     },

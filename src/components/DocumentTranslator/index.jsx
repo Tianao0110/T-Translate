@@ -28,6 +28,7 @@ import LanguagePicker from '../shared/LanguagePicker.jsx';
 import { useConfirm } from '../shared/ConfirmDialog.jsx';
 import { scanDocumentTerms, renderWithReplacements } from '../../document/term-consistency.js';
 import { PROGRESS_VERSION, segmentHash, noteHashes, matchSavedProgress } from '../../document/progress-guard.js';
+import { readProgress, writeProgress, removeProgress, moveLegacyProgress } from '../../document/progress-store.js';
 import { digestNotes, sectionStartIds, LOCAL_BUDGET, ONLINE_BUDGET } from '../../document/digest-batches.js';
 import PagePreview from './PagePreview.jsx';
 import { notifyTaskDone } from '../../core/system-notify.js';
@@ -81,62 +82,26 @@ async function readDocumentSettings() {
   };
 }
 
-// Progress persistence
-const PROGRESS_KEY = 'dt_progress_';
-const PROGRESS_TTL_MS = 7 * 86400000;
-
 function getFileFingerprint(file) {
   return `${file.name}_${file.size}_${file.lastModified}`;
 }
 
-function saveProgress(fp, segments, sLang, tLang, notes, digest, digestWhole) {
-  try {
-    const data = { v: PROGRESS_VERSION, ts: Date.now(), sLang, tLang,
-      segs: segments.filter(s => s.status === STATUS.COMPLETED)
-        .map(s => ({ id: s.id, t: s.translated, h: segmentHash(s.original || '') }))
-    };
-    // Explanations ride the same blob.
-    if (notes && Object.keys(notes).length) {
-      data.notes = notes;
-      data.nh = noteHashes(segments, notes);
-    }
-    if (digest) {
-      data.digest = digest;
-      data.digestWhole = !!digestWhole;
-    }
-    localStorage.setItem(PROGRESS_KEY + fp, JSON.stringify(data));
-  } catch { /* localStorage full */ }
-}
-
-function loadProgress(fp) {
-  try {
-    const raw = localStorage.getItem(PROGRESS_KEY + fp);
-    if (!raw) return null;
-    const data = JSON.parse(raw);
-    if (data.v !== PROGRESS_VERSION || Date.now() - data.ts > PROGRESS_TTL_MS) {
-      localStorage.removeItem(PROGRESS_KEY + fp);
-      return null;
-    }
-    return data;
-  } catch { return null; }
-}
-
-// Expired progress blobs are cleaned once per mount (loadProgress only
-// cleans the file being re-opened).
-function sweepExpiredProgress() {
-  try {
-    const now = Date.now();
-    for (let i = localStorage.length - 1; i >= 0; i--) {
-      const key = localStorage.key(i);
-      if (!key?.startsWith(PROGRESS_KEY)) continue;
-      try {
-        const { ts, v } = JSON.parse(localStorage.getItem(key));
-        if (!ts || now - ts > PROGRESS_TTL_MS || v !== PROGRESS_VERSION) localStorage.removeItem(key);
-      } catch {
-        localStorage.removeItem(key);
-      }
-    }
-  } catch { /* localStorage unavailable */ }
+// What a reopened file gets back; stored through document/progress-store.js.
+function progressBlob(segments, sLang, tLang, notes, digest, digestWhole) {
+  const data = { v: PROGRESS_VERSION, ts: Date.now(), sLang, tLang,
+    segs: segments.filter(s => s.status === STATUS.COMPLETED)
+      .map(s => ({ id: s.id, t: s.translated, h: segmentHash(s.original || '') }))
+  };
+  // Explanations ride the same blob.
+  if (notes && Object.keys(notes).length) {
+    data.notes = notes;
+    data.nh = noteHashes(segments, notes);
+  }
+  if (digest) {
+    data.digest = digest;
+    data.digestWhole = !!digestWhole;
+  }
+  return data;
 }
 
 // Whether the outline sits collapsed to its rail; a per-machine view choice.
@@ -393,7 +358,7 @@ const DocumentTranslator = ({
   // { page, total, ocr } during PDF parse — OCR pages are slow enough to need feedback.
   const [parseProgress, setParseProgress] = useState(null);
   
-  // Fingerprint used to key progress in localStorage.
+  // Fingerprint the saved progress is keyed by.
   const fileFingerprint = useRef(null);
   // Source file and the password that opened it, for the page preview.
   const sourceFileRef = useRef(null);
@@ -799,6 +764,8 @@ const DocumentTranslator = ({
   // True once this document session held output in secure mode; outlives
   // the mode.
   const secureTaintRef = useRef(false);
+  // Said once per document, not on every failed write.
+  const saveFailedRef = useRef(false);
   useEffect(() => {
     if (!fileFingerprint.current) return;
     const hasNotes = Object.keys(aiNotes).length > 0 || !!digest;
@@ -812,7 +779,17 @@ const DocumentTranslator = ({
     // Same throttle for notes.
     if ((isTranslating || aiBatch) && now - lastSaveRef.current < 3000) return;
     lastSaveRef.current = now;
-    saveProgress(fileFingerprint.current, segments, sourceLang, targetLang, aiNotes, digest, digestWholeDoc);
+    writeProgress(
+      fileFingerprint.current,
+      progressBlob(segments, sourceLang, targetLang, aiNotes, digest, digestWholeDoc)
+    ).then(({ success, reason }) => {
+      if (success || reason === 'secure' || saveFailedRef.current) return;
+      saveFailedRef.current = true;
+      logger.warn('Progress not saved:', reason);
+      notify?.(t('documentTranslator.notify.progressNotSaved'), 'warning');
+    });
+    // Not on notify / t: a new identity must not write the blob again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stats.completed, stats.edited, isTranslating, segments, sourceLang, targetLang, aiNotes, digest, digestWholeDoc, aiBatch, translationMode]);
 
   // Synchronous flush of whatever completed.
@@ -823,18 +800,17 @@ const DocumentTranslator = ({
         || Object.keys(aiNotesRef.current).length > 0
         || !!digestRef.current.content;
       if (fileFingerprint.current && hasWork) {
-        saveProgress(
-          fileFingerprint.current, segmentsRef.current, sourceLang, targetLang,
+        writeProgress(fileFingerprint.current, progressBlob(
+          segmentsRef.current, sourceLang, targetLang,
           aiNotesRef.current, digestRef.current.content, digestRef.current.whole
-        );
+        ));
       }
     };
     window.addEventListener('beforeunload', flush);
     return () => window.removeEventListener('beforeunload', flush);
   }, [sourceLang, targetLang, translationMode]);
 
-  // One-time cleanup of expired progress blobs.
-  useEffect(() => { sweepExpiredProgress(); }, []);
+  useEffect(() => { moveLegacyProgress(); }, []);
 
   // Ctrl+F toggles in-document search (visibility-guarded).
   useVisibleHotkey(
@@ -920,7 +896,10 @@ const DocumentTranslator = ({
       
       if (result.success) {
         const fingerprint = getFileFingerprint(file);
+        // Resumable progress (explanations alone count).
+        const saved = matchSavedProgress(await readProgress(fingerprint), result.segments);
         fileFingerprint.current = fingerprint;
+        saveFailedRef.current = false;
         sourceFileRef.current = file;
         sourcePasswordRef.current = filePassword;
         setPreviewTarget(null);
@@ -948,8 +927,6 @@ const DocumentTranslator = ({
         setStartTime(null);
         setElapsedTime(0);
         
-        // Check for resumable progress (explanations alone count).
-        const saved = matchSavedProgress(loadProgress(fingerprint), result.segments);
         const savedNoteCount = saved?.notes ? Object.keys(saved.notes).length : 0;
         if (saved && (saved.segs.length > 0 || savedNoteCount > 0 || saved.digest)
             && saved.sLang === sourceLang && saved.tLang === targetLang) {
@@ -1097,23 +1074,31 @@ const DocumentTranslator = ({
     // Re-read so a settings change applies to the next run without remount.
     const docSettings = await readDocumentSettings();
     setConcurrency(docSettings.concurrency);
-    await translateWithPool(toTranslate, parallelMode ? docSettings.concurrency : 1, run);
+    const failed = await translateWithPool(toTranslate, parallelMode ? docSettings.concurrency : 1, run);
 
     // Stopped: a newer run may own the state by now.
     if (run.stopped) return;
     setIsTranslating(false);
-    notify?.(t('documentTranslator.notify.translationComplete'), 'success');
+    const name = document?.filename || '';
+    if (failed > 0) {
+      notify?.(t('documentTranslator.notify.translationCompleteFailed', { count: failed }), 'warning');
+    } else {
+      notify?.(t('documentTranslator.notify.translationComplete'), 'success');
+    }
     notifyTaskDone(
       t('documentTranslator.sysNotify.translateDoneTitle'),
-      t('documentTranslator.sysNotify.translateDoneBody', { name: document?.filename || '' }),
+      failed > 0
+        ? t('documentTranslator.sysNotify.translateDoneFailedBody', { name, count: failed })
+        : t('documentTranslator.sysNotify.translateDoneBody', { name }),
       onActivate
     );
   };
 
   // Worker pool over single-segment translation; each segment gets its own
-  // success / error state.
+  // success / error state. Resolves to how many failed.
   const translateWithPool = async (toTranslate, poolSize, run) => {
     let cursor = 0;
+    let failed = 0;
     const worker = async () => {
       for (;;) {
         while (pauseRef.current && !run.stopped) {
@@ -1122,12 +1107,13 @@ const DocumentTranslator = ({
         if (run.stopped) return;
         const index = cursor++;
         if (index >= toTranslate.length) return;
-        await translateSingleSegment(toTranslate[index], run.docToken);
+        if (await translateSingleSegment(toTranslate[index], run.docToken) === STATUS.ERROR) failed += 1;
       }
     };
     await Promise.all(
       Array.from({ length: Math.max(1, poolSize) }, () => worker())
     );
+    return failed;
   };
 
   // Updates one paragraph; false once the document it was for is gone.
@@ -1138,7 +1124,7 @@ const DocumentTranslator = ({
   };
 
   const translateSingleSegment = async (segment, docToken) => {
-    if (!patchSegment(docToken, segment.id, { status: STATUS.TRANSLATING })) return;
+    if (!patchSegment(docToken, segment.id, { status: STATUS.TRANSLATING })) return null;
 
     try {
       const result = await translationService.translate(segment.original, {
@@ -1152,11 +1138,13 @@ const DocumentTranslator = ({
       if (!translated) {
         throw new Error(result.error || 'Empty translation result');
       }
-      if (!patchSegment(docToken, segment.id, { status: STATUS.COMPLETED, translated })) return;
+      if (!patchSegment(docToken, segment.id, { status: STATUS.COMPLETED, translated })) return null;
       const cacheKey = `${segment.original}|${sourceLang}|${targetLang}`;
       translationCache.current.set(cacheKey, translated);
+      return STATUS.COMPLETED;
     } catch (error) {
       patchSegment(docToken, segment.id, { status: STATUS.ERROR, error: error.message });
+      return STATUS.ERROR;
     }
   };
 
@@ -1278,7 +1266,7 @@ const DocumentTranslator = ({
   // Dismiss the restore banner
   const dismissRestore = useCallback(() => {
     setPendingRestore(null);
-    if (fileFingerprint.current) localStorage.removeItem(PROGRESS_KEY + fileFingerprint.current);
+    if (fileFingerprint.current) removeProgress(fileFingerprint.current);
   }, []);
 
   const handleExport = async (type) => {
@@ -1319,28 +1307,24 @@ const DocumentTranslator = ({
           ext = 'vtt';
           filterName = 'VTT Subtitle';
           break;
-        case 'docx': {
-          const blob = exportDOCX(segments, { 
-            style: 'bilingual', 
+        case 'docx':
+          content = await exportDOCX(segments, {
+            style: 'bilingual',
             title: document?.filename || t('documentTranslator.defaultDocTitle')
           });
-          content = await blob.text();
           filename += t('documentTranslator.fileSuffix.bilingual');
-          ext = 'doc';
+          ext = 'docx';
           filterName = 'Word Document';
           break;
-        }
-        case 'docx-translated': {
-          const blob = exportDOCX(segments, { 
-            style: 'translated-only', 
+        case 'docx-translated':
+          content = await exportDOCX(segments, {
+            style: 'translated-only',
             title: document?.filename || t('documentTranslator.defaultDocTitle')
           });
-          content = await blob.text();
           filename += t('documentTranslator.fileSuffix.translatedOnly');
-          ext = 'doc';
+          ext = 'docx';
           filterName = 'Word Document';
           break;
-        }
         case 'pdf':
           content = exportPDFHTML(segments, {
             style: 'bilingual',

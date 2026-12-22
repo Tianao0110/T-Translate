@@ -59,7 +59,7 @@ async function listPacks(options) {
 // A voice brings its missing base packs first; one progress stream covers
 // them all, weighted by size, under the voice's id. A pack this app is too
 // old for is refused before anything downloads.
-async function downloadPack(packId, onProgress = () => {}) {
+async function downloadPack(packId, onProgress = () => {}, options = {}) {
   const { packs } = await manager.listPacks();
   const voice = markNeedsApp(withVoiceRequirements(packs), app.getVersion()).find((p) => p.id === packId);
   if (voice?.needsApp) {
@@ -68,7 +68,7 @@ async function downloadPack(packId, onProgress = () => {}) {
     err.needsApp = voice.needsApp;
     throw err;
   }
-  if (!voice?.requires) return manager.downloadPack(packId, onProgress);
+  if (!voice?.requires) return manager.downloadPack(packId, onProgress, options);
   const steps = [...voice.requires.missing, ...(INSTALLED_STATES.includes(voice.status) ? [] : [packId])];
   const sizeOf = (id) => packs.find((p) => p.id === id)?.size || 1;
   const total = steps.reduce((sum, id) => sum + sizeOf(id), 0);
@@ -79,7 +79,7 @@ async function downloadPack(packId, onProgress = () => {}) {
     last = await manager.downloadPack(id, (pct, phase) => {
       if (pct < 0) return;
       onProgress(Math.min(99, Math.round(((done + (w * pct) / 100) / total) * 100)), phase === 'done' ? 'downloading' : phase);
-    });
+    }, options);
     done += w;
   }
   onProgress(100, 'done');

@@ -715,6 +715,7 @@ const zh = {
       upToDate: "模型包已全部为最新版本",
       downloaded: "语言包安装完成",
       downloadFailed: "语言包下载失败",
+      stalled: "一分钟没有收到数据，下载已停止，检查网络后再试",
       offlineBlocked: "离线模式不联网，下载请先切换隐私模式",
       downloadingShort: "下载中...",
       removed: "语言包已卸载",
@@ -994,6 +995,7 @@ const zh = {
     sysNotify: {
       translateDoneTitle: "文档翻译完成",
       translateDoneBody: "《{{name}}》已翻译完成，点击查看",
+      translateDoneFailedBody: "《{{name}}》已翻译完成，{{count}} 段失败，点击查看",
       summaryDoneTitle: "全文总结完成",
       summaryDoneBody: "《{{name}}》的总结已生成，点击查看",
     },
@@ -1106,6 +1108,8 @@ const zh = {
       parseFailed: "文件解析失败",
       translationComplete: "翻译完成",
       translationCompleteFromCache: "翻译完成（全部来自缓存）",
+      translationCompleteFailed: "翻译完成，{{count}} 段失败",
+      progressNotSaved: "翻译进度没能保存，关掉程序后要重新翻译",
       retrySuccess: "重试成功",
       retryFailed: "重试失败: {{error}}",
       exportSuccess: "导出成功",
@@ -1122,8 +1126,8 @@ const zh = {
       bilingualMd: "双语 Markdown",
       translatedOnlyTxt: "仅译文 TXT",
       docFormat: "文档格式",
-      bilingualWord: "双语 Word (.doc)",
-      translatedOnlyWord: "仅译文 Word (.doc)",
+      bilingualWord: "双语 Word (.docx)",
+      translatedOnlyWord: "仅译文 Word (.docx)",
       bilingualPdf: "双语 PDF (打印)",
       translatedOnlyPdf: "仅译文 PDF (打印)",
       subtitleFormat: "字幕格式",
@@ -1182,7 +1186,8 @@ const zh = {
       translatedOnly: "_译文"
     },
     // Default doc title
-    defaultDocTitle: "翻译文档"
+    defaultDocTitle: "翻译文档",
+    exportedAt: "导出时间"
   },
   // ===== Error Boundary =====
   errorBoundary: {
@@ -1261,7 +1266,7 @@ const zh = {
       '54004': "账户余额不足",
       '54005': "长文本请求频率受限",
       '58000': "客户端 IP 非法",
-      '58001': "译文语言方向不支持",
+      '58001': "不支持这个语言（冷门语言需要百度企业认证）",
       '58002': "服务当前已关闭",
       '90107': "认证未通过或未生效",
     },

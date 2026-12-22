@@ -6,6 +6,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Download, RefreshCw, Trash2, AlertTriangle, ExternalLink } from 'lucide-react';
+import PackProgress from './PackProgress.jsx';
 import createLogger from '../../../core/logger.js';
 const logger = createLogger('PackList');
 
@@ -76,7 +77,9 @@ const PackList = ({ bridge, prefix, notify, confirm, onChanged, onPacks, filter,
         notify(t(`${prefix}.offlineBlocked`), 'warning');
       } else if (result?.errorCode === 'APP_TOO_OLD') {
         notify(t(`${prefix}.needsApp`, { version: pack.minApp || '' }), 'warning');
-      } else {
+      } else if (result?.errorCode === 'DOWNLOAD_STALLED') {
+        notify(t('ocr.packs.stalled'), 'error');
+      } else if (result?.errorCode !== 'DOWNLOAD_CANCELLED') {
         notify(result?.error || t(`${prefix}.downloadFailed`), 'error');
       }
     } catch (e) {
@@ -162,14 +165,12 @@ const PackList = ({ bridge, prefix, notify, confirm, onChanged, onPacks, filter,
             </div>
           )}
           {progress && (
-            <div className="engine-download-progress" style={{ marginTop: 6 }}>
-              <div className="download-progress-bar">
-                <div className="download-progress-fill" style={{ width: `${Math.max(progress.progress, 2)}%` }} />
-              </div>
-              <span className="download-progress-text">
-                {progress.progress}% {t(`${prefix}.phase.${progress.phase}`, '')}
-              </span>
-            </div>
+            <PackProgress
+              progress={progress.progress}
+              phaseText={t(`${prefix}.phase.${progress.phase}`, '')}
+              onCancel={() => bridge?.cancelPack?.(pack.id)}
+              style={{ marginTop: 6 }}
+            />
           )}
         </div>
         <div className="pack-actions">

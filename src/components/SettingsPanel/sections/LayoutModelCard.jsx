@@ -5,6 +5,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LayoutPanelTop, RefreshCw, Trash2 } from 'lucide-react';
+import PackProgress from './PackProgress.jsx';
 
 // Must match electron/shared/ocr-packs.js LAYOUT_PACK_ID.
 const LAYOUT_PACK_ID = 'layout-v3';
@@ -49,7 +50,9 @@ const LayoutModelCard = ({ notify, confirm }) => {
         await refresh();
       } else if (result?.errorCode === 'OFFLINE_BLOCKED') {
         notify(t('ocr.packs.offlineBlocked'), 'warning');
-      } else {
+      } else if (result?.errorCode === 'DOWNLOAD_STALLED') {
+        notify(t('ocr.packs.stalled'), 'error');
+      } else if (result?.errorCode !== 'DOWNLOAD_CANCELLED') {
         notify(result?.error || t('ocr.packs.downloadFailed'), 'error');
       }
     } catch (e) {
@@ -118,14 +121,11 @@ const LayoutModelCard = ({ notify, confirm }) => {
       <p className="setting-hint">{t('documentSettings.layout.desc')}</p>
       {installed && gpu === false && <p className="setting-hint">{t('documentSettings.layout.needsGpu')}</p>}
       {progress && (
-        <div className="engine-download-progress">
-          <div className="download-progress-bar">
-            <div className="download-progress-fill" style={{ width: `${Math.max(progress.progress, 2)}%` }} />
-          </div>
-          <span className="download-progress-text">
-            {progress.progress}% {t(`ocr.packs.phase.${progress.phase}`, '')}
-          </span>
-        </div>
+        <PackProgress
+          progress={progress.progress}
+          phaseText={t(`ocr.packs.phase.${progress.phase}`, '')}
+          onCancel={() => window.electron?.ocr?.cancelPack?.(LAYOUT_PACK_ID)}
+        />
       )}
     </div>
   );

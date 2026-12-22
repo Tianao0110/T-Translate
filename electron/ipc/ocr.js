@@ -11,6 +11,7 @@ const { t } = require('../shared/main-i18n');
 const ocrEngine = require('../ocr/ocr-engine');
 const packManager = require('../ocr/ocr-pack-manager');
 const windowsOcr = require('../ocr/windows-ocr');
+const { createPackDownloads } = require('./pack-downloads');
 
 function register(ctx) {
   const { getMainWindow, store } = ctx;
@@ -98,19 +99,9 @@ function register(ctx) {
     }
   });
 
-  ipcMain.handle(CHANNELS.OCR.PACKS_DOWNLOAD, async (event, packId) => {
-    const mainWindow = getMainWindow();
-    try {
-      const result = await packManager.downloadPack(packId, (progress, phase) => {
-        sendPackProgress(mainWindow, packId, progress, phase);
-      });
-      return result;
-    } catch (error) {
-      logger.error(`Pack download failed (${packId}):`, error);
-      sendPackProgress(mainWindow, packId, -1, 'error');
-      return { success: false, error: error.message, errorCode: error.code };
-    }
-  });
+  const downloads = createPackDownloads({ progressChannel: CHANNELS.OCR.DOWNLOAD_PROGRESS, getMainWindow, logger });
+  ipcMain.handle(CHANNELS.OCR.PACKS_DOWNLOAD, (event, packId) => downloads.start(packManager, packId));
+  ipcMain.handle(CHANNELS.OCR.PACKS_CANCEL, (event, packId) => downloads.cancel(packId));
 
   ipcMain.handle(CHANNELS.OCR.PACKS_REMOVE, async (event, packId) => {
     try {
@@ -191,16 +182,6 @@ async function analyzeLayoutCapture(store, imageData) {
   if (store.get('settings.gpu.enabled', false) !== true || !ocrEngine.resolveLayoutModel()) return null;
   const result = await ocrEngine.analyzeLayout(imageData);
   return result.success ? result.blocks : null;
-}
-
-// ===== Helpers =====
-
-function sendPackProgress(mainWindow, packId, progress, phase) {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send(CHANNELS.OCR.DOWNLOAD_PROGRESS, {
-      packId, progress, phase,
-    });
-  }
 }
 
 module.exports = register;

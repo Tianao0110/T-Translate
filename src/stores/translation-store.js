@@ -381,6 +381,11 @@ const useTranslationStore = create(
         return service.translate(options);
       },
 
+      stopTranslation: async () => {
+        const service = await getMainTranslation();
+        service.stop();
+      },
+
       batchTranslate: async (texts, options = {}) => {
         const service = await getMainTranslation();
         return service.batchTranslate(texts, options);

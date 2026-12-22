@@ -43,6 +43,13 @@ function ensureChunkListener() {
   });
 }
 
+// Swallows what a cancelled stream still sends, up to its closing frame.
+function ignoreStream(streamId) {
+  chunkHandlers.set(streamId, (frame) => {
+    if (frame.kind !== 'chunk') chunkHandlers.delete(streamId);
+  });
+}
+
 class StackClient {
   constructor() {
     this._activeStreamId = null;
@@ -74,8 +81,9 @@ class StackClient {
 
   // `supersede` (default on): a new stream from this window aborts the
   // previous one; listen subtitles pass `supersede: false`. `noCache`
-  // mirrors the unary path's payload-level flag.
-  async translateStream(text, options = {}, onChunk, { supersede = true, noCache = false } = {}) {
+  // mirrors the unary path's payload-level flag. Aborting `signal` ends the
+  // stream and resolves it with `cancelled: true`.
+  async translateStream(text, options = {}, onChunk, { supersede = true, noCache = false, signal } = {}) {
     const b = bridge();
     if (!b) {
       if (onChunk) onChunk(NO_BRIDGE.error);
@@ -87,7 +95,7 @@ class StackClient {
     if (supersede && this._activeStreamId) {
       const stale = this._activeStreamId;
       this._activeStreamId = null;
-      chunkHandlers.delete(stale);
+      ignoreStream(stale);
       b.abort(stale).catch(() => {});
     }
 
@@ -108,6 +116,14 @@ class StackClient {
         resolve(result);
       };
 
+      signal?.addEventListener('abort', () => {
+        if (settled) return;
+        finish({ success: false, cancelled: true });
+        if (!sid) return;
+        ignoreStream(sid);
+        b.abort(sid).catch(() => {});
+      }, { once: true });
+
       const handle = (frame) => {
         if (frame.kind === 'chunk') {
           if (onChunk) onChunk(frame.text);
@@ -125,6 +141,13 @@ class StackClient {
             return;
           }
           sid = res.streamId;
+          // Cancelled while the stream was being opened.
+          if (settled) {
+            pendingFrames.delete(sid);
+            ignoreStream(sid);
+            b.abort(sid).catch(() => {});
+            return;
+          }
           if (supersede) this._activeStreamId = sid;
           chunkHandlers.set(sid, handle);
           const buffered = pendingFrames.get(sid);
@@ -163,16 +186,6 @@ class StackClient {
   async detectLanguage(text, targetLang) {
     const [result] = await this.detectLanguages([text], targetLang);
     return result;
-  }
-
-  // Kill the current in-flight stream (if any) without starting a new one.
-  async abortActiveStream() {
-    const b = bridge();
-    const sid = this._activeStreamId;
-    if (!b || !sid) return;
-    this._activeStreamId = null;
-    chunkHandlers?.delete(sid);
-    await b.abort(sid).catch(() => {});
   }
 
   async chatCompletion(messages, options = {}, { requestId } = {}) {

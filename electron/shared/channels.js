@@ -6,13 +6,10 @@ const CHANNELS = {
     MAXIMIZE: 'maximize-window',
     CLOSE: 'close-window',
     SHOW: 'show-window',
-    SET_ALWAYS_ON_TOP: 'set-always-on-top',
     OPEN_EXTERNAL: 'open-external',
     GET_PLATFORM: 'get-platform',
-    GET_APP_PATH: 'get-app-path',
   },
   DIALOG: {
-    SAVE: 'show-save-dialog',
     OPEN: 'show-open-dialog',
     SAVE_FILE: 'save-file',   // dialog + write in one round trip
   },
@@ -93,7 +90,6 @@ const CHANNELS = {
     SETTINGS_CHANGED: 'floating-window:settings-changed',
     // Child pane standalone windows
     CREATE_CHILD_WINDOW: 'floating-window:create-child-window',
-    CLOSE_CHILD_WINDOW: 'floating-window:close-child-window',
     CLOSE_ALL_CHILD_WINDOWS: 'floating-window:close-all-child-windows',
   },
   SELECTION: {
@@ -117,7 +113,6 @@ const CHANNELS = {
   CLIPBOARD: {
     WRITE_TEXT: 'clipboard:write-text',
     READ_TEXT: 'clipboard:read-text',
-    READ_IMAGE: 'read-clipboard-image',
     WRITE_TEXT_LEGACY: 'write-clipboard-text',
     READ_TEXT_LEGACY: 'read-clipboard-text',
   },
@@ -126,6 +121,7 @@ const CHANNELS = {
     CHECK_INSTALLED: 'ocr:check-installed',
     PACKS_LIST: 'ocr:packs-list',
     PACKS_DOWNLOAD: 'ocr:packs-download',
+    PACKS_CANCEL: 'ocr:packs-cancel',
     PACKS_REMOVE: 'ocr:packs-remove',
     DOWNLOAD_PROGRESS: 'ocr:download-progress',
     HEALTH_CHECK: 'ocr:health-check',
@@ -164,6 +160,8 @@ const CHANNELS = {
   DATA: {
     ADD_TO_HISTORY: 'add-to-history',
     ATTACH_AI_RESULT: 'attach-ai-result', // rides on an existing history entry, never its own
+    RECENT_HISTORY: 'recent-history', // main → main window: { requestId, limit }
+    RECENT_HISTORY_REPLY: 'recent-history:reply', // main window → main: { requestId, items }
   },
   THEME: {
     GET: 'theme:get',
@@ -184,6 +182,14 @@ const CHANNELS = {
     LOAD: 'history-vault:load',
     SAVE: 'history-vault:save',
     CLEAR: 'history-vault:clear',
+  },
+  // Encrypted resume data of the document panel, keyed by file. Main window only.
+  DOC_PROGRESS: {
+    LOAD: 'doc-progress:load',
+    SAVE: 'doc-progress:save',
+    REMOVE: 'doc-progress:remove',
+    STATS: 'doc-progress:stats',
+    CLEAR: 'doc-progress:clear',
   },
   // Main-process translation stack (facade in ipc/translation-stack.js).
   // privacyMode/useCache never cross this boundary — the facade injects them.
@@ -237,6 +243,7 @@ const CHANNELS = {
     // Model packs (settings page owns the only download entry point)
     PACKS_LIST: 'audio-engine:packs-list',
     PACKS_DOWNLOAD: 'audio-engine:packs-download',
+    PACKS_CANCEL: 'audio-engine:packs-cancel', // ASR and voice packs
     PACKS_REMOVE: 'audio-engine:packs-remove',
     DOWNLOAD_PROGRESS: 'audio-engine:download-progress', // shared by ASR and voice packs (payload carries packId)
     // Neural TTS: voice packs under tts-models, synthesis in the same worker.

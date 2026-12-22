@@ -97,7 +97,7 @@ function listInstalledPacks() {
   for (const root of packsRoots().reverse()) {
     if (!fs.existsSync(root)) continue;
     for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
+      if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
       try {
         const meta = readPackMeta(path.join(root, entry.name));
         packs.set(meta.id, { ...meta, builtin: false });

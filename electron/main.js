@@ -188,17 +188,6 @@ app.whenReady().then(() => {
   runtime.selectionEnabled = false;
   store.set('selectionEnabled', false);
 
-  // Memory monitor: GC past 500MB heap when gc is exposed.
-  runtime.memoryMonitorInterval = setInterval(() => {
-    const usage = process.memoryUsage();
-    const heapUsedMB = Math.round(usage.heapUsed / 1024 / 1024);
-    logger.debug(`Memory: ${heapUsedMB}MB`);
-    if (heapUsedMB > 500 && global.gc) {
-      logger.info('Running garbage collection...');
-      global.gc();
-    }
-  }, 5 * 60 * 1000);
-
   logger.success('App initialized');
 
   crashGuard.scheduleStableMark();
@@ -293,11 +282,6 @@ app.on('before-quit', () => {
 });
 
 app.on('will-quit', () => {
-  if (runtime.memoryMonitorInterval) {
-    clearInterval(runtime.memoryMonitorInterval);
-    runtime.memoryMonitorInterval = null;
-  }
-
   unregisterAllShortcuts();
 
   try { selection.stopSelectionHook(); } catch { /* ignore */ }

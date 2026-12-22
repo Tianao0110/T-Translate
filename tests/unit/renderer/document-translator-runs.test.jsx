@@ -16,13 +16,17 @@ vi.mock('react-i18next', () => ({
 
 const requests = [];
 const waiting = [];
+// Texts the translation source refuses.
+let refuses = () => false;
 vi.mock('../../../src/translation/stack-client.js', () => ({
   default: {
     onChanged: () => () => {},
     detectLanguages: async (texts) => texts.map(() => ({ language: 'en', inTarget: false })),
     translate: vi.fn((text) => new Promise((resolve) => {
       requests.push(text);
-      waiting.push(() => resolve({ success: true, text: `T(${text})` }));
+      waiting.push(() => resolve(refuses(text)
+        ? { success: false, error: 'refused' }
+        : { success: true, text: `T(${text})` }));
     })),
     ocr: { recognize: vi.fn() },
   },
@@ -42,8 +46,9 @@ const file = (name) => new File(
   `${name}.txt`,
   { type: 'text/plain' }
 );
+const notify = vi.fn();
 const view = (name) => (
-  <DocumentTranslator notify={() => {}} sourceLang="en" targetLang="zh" externalFile={file(name)} />
+  <DocumentTranslator notify={notify} sourceLang="en" targetLang="zh" externalFile={file(name)} />
 );
 
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 20)); });
@@ -66,6 +71,8 @@ beforeEach(() => {
   localStorage.clear();
   requests.length = 0;
   waiting.length = 0;
+  refuses = () => false;
+  notify.mockClear();
 });
 afterEach(cleanup);
 
@@ -115,5 +122,93 @@ describe('document translation runs', () => {
     await click(container, START);
     await answerAll();
     expect(translations(container).filter((s) => s.includes('T(This is beta'))).toHaveLength(PARAGRAPHS);
+  });
+});
+
+describe('what the end of a run says', () => {
+  const said = () => notify.mock.calls.map(([message]) => message);
+  const DONE = 'documentTranslator.notify.translationComplete';
+  const DONE_FAILED = 'documentTranslator.notify.translationCompleteFailed';
+
+  it('names a run with failed paragraphs as such', async () => {
+    refuses = (text) => text.includes('number 2');
+    const { container } = render(view('alpha'));
+    await shows(container, 'alpha paragraph');
+    await click(container, START);
+    await answerAll();
+
+    expect(notify).toHaveBeenCalledWith(DONE_FAILED, 'warning');
+    expect(said()).not.toContain(DONE);
+  });
+
+  it('a run without failures is simply complete', async () => {
+    const { container } = render(view('alpha'));
+    await shows(container, 'alpha paragraph');
+    await click(container, START);
+    await answerAll();
+
+    expect(notify).toHaveBeenCalledWith(DONE, 'success');
+    expect(said()).not.toContain(DONE_FAILED);
+  });
+});
+
+describe('Word export', () => {
+  it('hands the save dialog a real .docx', async () => {
+    const saveFile = vi.fn(async () => ({ success: true }));
+    window.electron = { dialog: { saveFile } };
+    const { container } = render(view('alpha'));
+    await shows(container, 'alpha paragraph');
+    await click(container, 'documentTranslator.actions.export');
+    await click(container, 'documentTranslator.export.bilingualWord');
+    await waitFor(() => expect(saveFile).toHaveBeenCalled());
+
+    const { defaultPath, filters, data } = saveFile.mock.calls[0][0];
+    expect(defaultPath).toMatch(/\.docx$/);
+    expect(filters[0].extensions).toEqual(['docx']);
+    expect(String.fromCharCode(...data.slice(0, 2))).toBe('PK');
+  });
+});
+
+describe('saved progress', () => {
+  const NOT_SAVED = 'documentTranslator.notify.progressNotSaved';
+  const bridge = (save) => {
+    const files = new Map();
+    window.electron = {
+      docProgress: {
+        load: async (key) => files.get(key) ?? null,
+        save: vi.fn(async (key, json) => (save ? save() : (files.set(key, json), { success: true }))),
+        remove: async (key) => { files.delete(key); },
+      },
+    };
+    return { files, api: window.electron.docProgress };
+  };
+
+  it('goes to the main process and comes back when the file is reopened', async () => {
+    const { files } = bridge();
+    const alpha = file('alpha');
+    const open = (f) => <DocumentTranslator notify={notify} sourceLang="en" targetLang="zh" externalFile={f} />;
+    const first = render(open(alpha));
+    await shows(first.container, 'alpha paragraph');
+    await click(first.container, START);
+    await answerAll();
+    expect(files.size).toBe(1);
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('dt_progress_'))).toEqual([]);
+    first.unmount();
+
+    const { container } = render(open(alpha));
+    await shows(container, 'documentTranslator.restore.found');
+    await click(container, 'documentTranslator.restore.restore');
+    expect(translations(container).filter((s) => s.includes('T(This is alpha'))).toHaveLength(PARAGRAPHS);
+  });
+
+  it('says once that it cannot be saved', async () => {
+    const { api } = bridge(() => ({ success: false, reason: 'ENOSPC' }));
+    const { container } = render(view('alpha'));
+    await shows(container, 'alpha paragraph');
+    await click(container, START);
+    await answerAll();
+
+    expect(api.save.mock.calls.length).toBeGreaterThan(1);
+    expect(notify.mock.calls.filter(([message]) => message === NOT_SAVED)).toHaveLength(1);
   });
 });

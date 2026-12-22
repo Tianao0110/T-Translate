@@ -20,13 +20,13 @@ function register(ctx) {
   ipcMain.handle(CHANNELS.SCREENSHOT.CAPTURE, async () => {
     try {
       if (managers.startScreenshot) {
-        return await managers.startScreenshot(false);
+        return !!(await managers.startScreenshot(false));
       }
       logger.warn('startScreenshot not available in managers');
-      return null;
+      return false;
     } catch (error) {
       logger.error('Capture screen error:', error);
-      return null;
+      return false;
     }
   });
 

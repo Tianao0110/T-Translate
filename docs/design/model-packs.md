@@ -1,6 +1,6 @@
 # 模型包与存储设计说明
 
-代码：`electron/packs/`（`model-root.js` 模型根目录、`model-pack-core.js` 通用包管理器、`model-migrate.js` 旧位置搬迁、`pack-roots.js` 多根合并）、各领域外壳 `electron/ocr/ocr-pack-manager.js`、`electron/listen/audio-pack-manager.js`、`electron/tts/tts-pack-manager.js`、`electron/llm/llm-pack-manager.js`。发布与 manifest 协议见 `docs/OCR_MODELS.md`。
+代码：`electron/packs/`（`model-root.js` 模型根目录、`model-pack-core.js` 通用包管理器、`zip-extract.js` 流式解压、`model-migrate.js` 旧位置搬迁、`pack-roots.js` 多根合并）、各领域外壳 `electron/ocr/ocr-pack-manager.js`、`electron/listen/audio-pack-manager.js`、`electron/tts/tts-pack-manager.js`、`electron/llm/llm-pack-manager.js`。发布与 manifest 协议见 `docs/OCR_MODELS.md`。
 
 ## 1. 模型放在哪（model-root.js）
 
@@ -21,13 +21,16 @@
 
 - 来历：从 OCR 包管理器原样抽出（v0.4.x），听译 / 朗读复用同一套下载 / 校验 / 暂存换入 / 删除机制。程序只写死 manifest 地址，新包靠编辑 Release 发布，不用发版。
 - **不 import electron**：`fetch` 由各领域外壳注入（`net.fetch`）。原因是 vitest 里 CJS 的 electron 外部化陷阱，与 secure-vault 一样走 DI；logger 也懒加载，单测注入 `deps.logger`。
-- **包 id 白名单** `SAFE_PACK_ID`：id 会变成目录名（`<root>/<id>` 与 `.staging-<id>`），是唯一一个由调用方给出又落到文件系统路径上的值，而且删除是递归删。v0.4.1 实证过 `../../Documents` 这种 id 能逃出根目录把落点整个删掉，之后加了这道检查；manifest 里的 id 也过同一检查（manifest 是下载来的文件，被篡改也不能写到根外面）。
+- **包 id 白名单** `SAFE_PACK_ID`：id 会变成目录名（`<root>/<id>` 与 `.tmp` 下的几个），是唯一一个由调用方给出又落到文件系统路径上的值，而且删除是递归删。v0.4.1 实证过 `../../Documents` 这种 id 能逃出根目录把落点整个删掉，之后加了这道检查；manifest 里的 id 也过同一检查（manifest 是下载来的文件，被篡改也不能写到根外面）。
 - **删除的根目录约束** `allowedRoots` / `assertInsideAllowedRoot`：递归强制删除只能对「可证明位于本领域某个根之下、且不是根本身」的目录执行，`resolvePackDir` 出错也变不成任意目录的删除。`resolvePackDir` 存在的意义是旧版本装在别的根里的包也能删——那恰恰是用户最想回收的空间。
 - **离线门** `offlineGate` 放在这一层而不是 IPC 处理器：两个领域、两条网络路径（manifest 与包下载）在结构上一起被拒，不靠每个处理器记得检查。`file://` 是本地读取不算联网，不拦（这是 env 覆盖用的测试路径）。下载前**再查一次**离线门：manifest 可能是切离线之前缓存的，不能凭它放行大得多的包下载。
 - `packFilter`：听译与朗读共用一份 manifest，一个 id 交到错误的通道会把语音包装进 asr-models，所以每个领域只认自己的包类型，其余答 `PACK_UNKNOWN`。
 - `evictSessions` 要 **await**：引擎在另一个进程里的领域，必须等文件句柄真放掉再换目录。
 - zip 解包 `safeEntryPath`：条目保留相对路径（朗读语音包带整棵 `espeak-ng-data/`、`dict/` 目录树，sherpa 按目录打开），以前靠「压扁成 basename」防 zip-slip，改成显式检查——不许绝对路径、盘符相对路径、`..` 段，解析后必须落在目标目录内，篡改的压缩包直接中止安装而不是被悄悄重排。
-- 暂存换入：解到 `.staging-<id>`，写 `pack.json`（镜像 manifest 条目，离线扫描才知道装了什么），逐出会话，删旧目录，`rename` 换入；任一步失败清掉暂存。
+- **边下边写盘**（2026-12-21）：以前整包放在内存里再拼一次，JSZip 又整包解开，300 MB 的包峰值 1.3 GB、主进程最长卡 0.76 秒；现在边收边写 `<root>/.tmp/`、边算 sha256，再由 `zip-extract.js` 逐条流式解压，同一个包峰值 116 MB、最长卡 12 ms。解压器只认发布脚本产出的那种 zip（存储 / deflate，不支持 zip64 与加密），为此不加依赖。
+- **取消与停滞**：`downloadPack` 收 `signal`，换包之前任何时候取消都答 `DOWNLOAD_CANCELLED`，已装的那份不动。连续 60 秒收不到数据答 `DOWNLOAD_STALLED`；按「多久没数据」算而不是按总时长，网慢但在动的下载不会被掐掉。
+- **换包**：解到 `.tmp/staging-<id>-<随机>`，写 `pack.json`（镜像 manifest 条目，离线扫描才知道装了什么），逐出会话，旧目录改名到 `.tmp/old-<id>`，新目录改名就位，之后才删旧的；就位失败把旧的改回来。以前先删旧包再改名，改名失败两份都没了。
+- **残留**：每次运行第一次用到时清 `.tmp`；断电断在两次改名之间的，`old-<id>` 还在而正式目录没了，改回去再清。`.tmp` 自己没有 `pack.json`，已装包的扫描不会把它当成包。
 - 版本比较 `compareVersions` 放在这里：每个包注册表（OCR、音频）都需要「manifest 比已装的新吗」这一个判断。
 - schema 上限 `supportedSchema`：老版本程序遇到更新的 manifest schema 直接拒（`MANIFEST_TOO_NEW`），不误读。
 
