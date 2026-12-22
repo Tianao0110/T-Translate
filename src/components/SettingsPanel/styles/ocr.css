@@ -81,13 +81,6 @@
   color: var(--text-tertiary);
 }
 
-.engine-desc {
-  font-size: 12px;
-  color: var(--text-secondary);
-  margin: 0;
-  line-height: 1.4;
-}
-
 .engine-meta {
   font-size: 11px;
   color: var(--text-tertiary);
@@ -166,14 +159,6 @@
   cursor: not-allowed;
 }
 
-.ocr-engine-item.disabled-engine {
-  opacity: 0.5;
-}
-
-.ocr-engine-item.disabled-engine .engine-name {
-  color: var(--text-tertiary);
-}
-
 /* 下载进度 */
 .engine-download-progress {
   display: flex;
@@ -247,13 +232,6 @@
   text-transform: uppercase;
   letter-spacing: 0.3px;
   white-space: nowrap;
-}
-
-.engine-desc {
-  font-size: 13px;
-  color: var(--text-tertiary);
-  margin: 0 0 10px 0;
-  line-height: 1.4;
 }
 
 /* ==================== 引擎健康检查 & 修复 ==================== */
@@ -346,12 +324,6 @@
 
 /* ==================== 语言包管理 ==================== */
 
-.ocr-pack-section {
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px dashed var(--border-primary);
-}
-
 .ocr-pack-section-header {
   display: flex;
   align-items: center;
@@ -359,44 +331,7 @@
   margin-bottom: 6px;
 }
 
-.pack-section-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
 /* Folded-by-default pack list: same chevron language as .section-header */
-.ocr-pack-section > summary {
-  cursor: pointer;
-  list-style: none;
-}
-
-.ocr-pack-section > summary::-webkit-details-marker {
-  display: none;
-}
-
-.pack-section-title::before {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-right: 2px solid var(--text-tertiary);
-  border-bottom: 2px solid var(--text-tertiary);
-  transform: rotate(-45deg);
-  transition: transform 0.2s;
-  margin-right: 8px;
-  vertical-align: 1px;
-}
-
-.ocr-pack-section[open] .pack-section-title::before {
-  transform: rotate(45deg);
-}
-
-.pack-count {
-  margin-left: 8px;
-  font-weight: 400;
-  color: var(--text-tertiary);
-}
 
 .ocr-pack-row {
   display: flex;
@@ -489,7 +424,6 @@
   color: var(--text-primary);
   word-break: break-word;
 }
-
 
 /* Model tier row inside the local engine card */
 .ocr-tier {

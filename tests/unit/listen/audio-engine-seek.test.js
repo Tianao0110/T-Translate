@@ -7,6 +7,7 @@
 
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { createRequire } from 'module';
+import os from 'os';
 import path from 'path';
 
 const require = createRequire(import.meta.url);
@@ -46,7 +47,7 @@ let manager;
 const prompts = [];
 
 beforeAll(() => {
-  fakeModule(require.resolve('electron', { paths: [LISTEN] }), { app: { getPath: () => path.join(LISTEN, 'no-such-dir'), getVersion: () => '0.0.0', isPackaged: false } });
+  fakeModule(require.resolve('electron', { paths: [LISTEN] }), { app: { getPath: () => path.join(os.tmpdir(), 'tt-unit-tests'), getVersion: () => '0.0.0', isPackaged: false } });
   fakeModule(require.resolve(path.join(LISTEN, '../tengine')), { get: () => ({ get: () => adapter, on: (fn) => (engineListeners.add(fn), () => engineListeners.delete(fn)) }) });
   fakeModule(require.resolve(path.join(LISTEN, '../llm/llm-manager')), { asrStatus: () => ({ usable: false }) });
   fakeModule(require.resolve(path.join(LISTEN, 'asr-models')), { locateAsrModels: () => ({ modelName: 'fake', modelPath: 'm', tokensPath: 't', vadPath: 'v', baseDir: 'b' }) });

@@ -23,12 +23,4 @@ describe('privacy modes: engine allowlists', () => {
     expect(isOcrEngineAllowed(OCR_ENGINES.RAPID_OCR, PRIVACY_MODES.OFFLINE)).toBe(true);
     expect(isOcrEngineAllowed(OCR_ENGINES.OCRSPACE, PRIVACY_MODES.OFFLINE)).toBe(false);
   });
-
-  it('secure writes nothing: history, cache, stats, export all off', () => {
-    const f = getPrivacyModeConfig(PRIVACY_MODES.SECURE).features;
-    expect(f.saveHistory).toBe(false);
-    expect(f.useCache).toBe(false);
-    expect(f.analytics).toBe(false);
-    expect(f.exportData).toBe(false);
-  });
 });

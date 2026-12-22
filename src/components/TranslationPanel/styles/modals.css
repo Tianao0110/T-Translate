@@ -344,72 +344,7 @@
   line-height: 1.5;
 }
 
-.save-option {
-  padding: 16px;
-  background: var(--bg-secondary);
-  border-radius: 8px;
-  border: 1px solid var(--border-primary);
-}
-
-.save-option .checkbox-label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text-primary);
-}
-
 /* 🔧 修复: .save-option 复选框使用自定义样式 */
-.save-option .checkbox-label input[type="checkbox"] {
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
-  width: 18px;
-  height: 18px;
-  min-width: 18px;
-  background: var(--bg-primary);
-  border: 2px solid var(--border-primary);
-  border-radius: 5px;
-  cursor: pointer;
-  transition: all 0.2s;
-  position: relative;
-  margin: 0;
-  flex-shrink: 0;
-}
-
-.save-option .checkbox-label input[type="checkbox"]:hover {
-  border-color: #8b5cf6;
-}
-
-.save-option .checkbox-label input[type="checkbox"]:checked {
-  background: #8b5cf6;
-  border-color: #8b5cf6;
-}
-
-.save-option .checkbox-label input[type="checkbox"]:checked::after {
-  content: '';
-  position: absolute;
-  left: 4px;
-  top: 2px;
-  width: 5px;
-  height: 9px;
-  border: solid white;
-  border-width: 0 2.5px 2.5px 0;
-  transform: rotate(45deg);
-}
-
-.save-option .checkbox-label svg {
-  color: #8b5cf6;
-}
-
-.save-option .option-hint {
-  margin-top: 8px;
-  margin-left: 28px;
-  font-size: 12px;
-  color: var(--text-tertiary);
-}
 
 .save-modal-footer {
   display: flex;

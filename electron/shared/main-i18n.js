@@ -21,11 +21,6 @@ const messages = {
 
     // OCR recognition
     'ocr.winOnlyWindows': 'Windows OCR 仅在 Windows 系统上可用',
-    'ocr.noApiKey': '未配置 {{service}} API Key',
-    'ocr.noApiKeySecret': '未配置百度 OCR API Key',
-    'ocr.baiduTokenFailed': '获取百度 access_token 失败',
-    'ocr.ocrspaceFailed': 'OCR.space 处理失败',
-    'ocr.baiduFailed': '百度 OCR 失败',
     
     // shortcuts
     'shortcuts.occupied': '快捷键已被占用',
@@ -39,13 +34,8 @@ const messages = {
     'system.downloadFailed': '下载失败',
     'system.installFailed': '安装失败',
     'system.logDirFailed': '无法获取日志目录',
-    'system.connectionOk': '连接正常',
-    'system.serverStatus': '服务器返回',
-    'system.timeout': '连接超时',
-    'system.cannotConnect': '无法连接服务',
     
     // floating window
-    'floatingWindow.notFound': '悬浮窗口不存在',
 
     // crash guard
     'safeMode.title': '安全模式',
@@ -57,8 +47,6 @@ const messages = {
     'screenshot.ocrTimeout': 'OCR 识别超时，请检查模型是否正常运行',
     'screenshot.ocrFailed': 'OCR 识别失败',
     'screenshot.ocrError': 'OCR 错误',
-    'screenshot.noImage': '没有预先截取的屏幕图像',
-    'screenshot.noSource': '没有可用的截图源',
     'screenshot.overlayTips': '拖动鼠标选择截图区域 | ESC 或右键取消',
     'screenshot.overlayCancel': '取消 (ESC)',
     'screenshot.overlayConfirm': '确认截图 (Enter)',
@@ -92,11 +80,6 @@ const messages = {
 
     // OCR recognition
     'ocr.winOnlyWindows': 'Windows OCR is only available on Windows',
-    'ocr.noApiKey': '{{service}} API Key is not configured',
-    'ocr.noApiKeySecret': 'Baidu OCR API Key is not configured',
-    'ocr.baiduTokenFailed': 'Failed to obtain Baidu access_token',
-    'ocr.ocrspaceFailed': 'OCR.space processing failed',
-    'ocr.baiduFailed': 'Baidu OCR failed',
     
     // shortcuts
     'shortcuts.occupied': 'Shortcut is already in use',
@@ -110,13 +93,8 @@ const messages = {
     'system.downloadFailed': 'Download failed',
     'system.installFailed': 'Installation failed',
     'system.logDirFailed': 'Cannot access log directory',
-    'system.connectionOk': 'Connection OK',
-    'system.serverStatus': 'Server returned',
-    'system.timeout': 'Connection timed out',
-    'system.cannotConnect': 'Cannot connect to service',
     
     // floating window
-    'floatingWindow.notFound': 'Floating window not found',
 
     // crash guard
     'safeMode.title': 'Safe Mode',
@@ -128,8 +106,6 @@ const messages = {
     'screenshot.ocrTimeout': 'OCR recognition timed out. Please check if the model is running.',
     'screenshot.ocrFailed': 'OCR recognition failed',
     'screenshot.ocrError': 'OCR Error',
-    'screenshot.noImage': 'No pre-captured screen image',
-    'screenshot.noSource': 'No screenshot source available',
     'screenshot.overlayTips': 'Drag to select an area | Esc or right-click to cancel',
     'screenshot.overlayCancel': 'Cancel (Esc)',
     'screenshot.overlayConfirm': 'Capture (Enter)',

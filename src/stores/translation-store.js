@@ -7,7 +7,7 @@ import { persist, subscribeWithSelector } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
 import { v4 as uuidv4 } from "uuid";
 
-import { PRIVACY_MODES, TRANSLATION_STATUS, LANGUAGE_CODES, DEFAULTS, LANGUAGES } from "../config/constants.js";
+import { PRIVACY_MODES, TRANSLATION_STATUS, LANGUAGE_CODES, LANGUAGES } from "../config/constants.js";
 import createLogger from '../core/logger.js';
 import { sanitizeTextEntries, toStoredText } from './history-sanitize.js';
 import { pickTermsForTarget } from '../stack/glossary.js';
@@ -335,7 +335,7 @@ const useTranslationStore = create(
           }
           if (target && !isKnownLanguage(state, target)) {
             logger.warn(`Invalid target language code: ${target}, falling back to default`);
-            target = DEFAULTS.TARGET_LANGUAGE;
+            target = LANGUAGE_CODES.ZH;
           }
           if (source) state.currentTranslation.sourceLanguage = source;
           if (target) state.currentTranslation.targetLanguage = target;
@@ -349,7 +349,7 @@ const useTranslationStore = create(
         set((state) => {
           if (target && !isKnownLanguage(state, target)) {
             logger.warn(`Invalid target language code: ${target}, falling back to default`);
-            target = DEFAULTS.TARGET_LANGUAGE;
+            target = LANGUAGE_CODES.ZH;
           }
           if (target) state.currentTranslation.targetLanguage = target;
         }),
@@ -471,30 +471,6 @@ const useTranslationStore = create(
           state.currentTranslation.translatedText = text;
         }),
 
-      addUserEditVersion: (text) =>
-        set((state) => {
-          const versions = state.currentTranslation.versions || [];
-
-          const existingEditIndex = versions.findIndex(v => v.type === 'user_edit');
-
-          const newVersion = {
-            id: existingEditIndex >= 0 ? versions[existingEditIndex].id : `v${versions.length + 1}`,
-            type: 'user_edit',
-            text,
-            createdAt: Date.now(),
-          };
-
-          if (existingEditIndex >= 0) {
-            versions[existingEditIndex] = newVersion;
-          } else {
-            versions.push(newVersion);
-          }
-
-          state.currentTranslation.versions = versions;
-          state.currentTranslation.currentVersionId = newVersion.id;
-          state.currentTranslation.translatedText = text;
-        }),
-
       switchVersion: (versionId) =>
         set((state) => {
           const version = state.currentTranslation.versions?.find(v => v.id === versionId);
@@ -503,12 +479,6 @@ const useTranslationStore = create(
             state.currentTranslation.translatedText = version.text;
           }
         }),
-
-      getCurrentVersion: () => {
-        const state = get();
-        const { versions, currentVersionId } = state.currentTranslation;
-        return versions?.find(v => v.id === currentVersionId) || null;
-      },
 
       clearCurrent: () =>
         set((state) => {
@@ -780,15 +750,6 @@ const useTranslationStore = create(
         } catch (error) {
           return { success: false, error: error.message };
         }
-      },
-
-      searchHistory: (query) => {
-        const searchTerm = query.toLowerCase();
-        return get().history.filter(
-          (item) =>
-            item.sourceText.toLowerCase().includes(searchTerm) ||
-            item.translatedText.toLowerCase().includes(searchTerm)
-        );
       },
 
       // Glossary terms live in the favorites pile under folderId === 'glossary';

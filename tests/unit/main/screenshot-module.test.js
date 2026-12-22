@@ -4,6 +4,7 @@
 
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { createRequire } from 'module';
+import os from 'os';
 import path from 'path';
 
 const require = createRequire(import.meta.url);
@@ -54,7 +55,7 @@ function stub(name, exports) {
 
 beforeAll(() => {
   stub('electron', {
-    app: { getPath: () => path.join(DIR, 'no-such-dir'), getVersion: () => '0.0.0', isPackaged: false },
+    app: { getPath: () => path.join(os.tmpdir(), 'tt-unit-tests'), getVersion: () => '0.0.0', isPackaged: false },
     desktopCapturer: {},
     screen: {
       getAllDisplays: () => displays,

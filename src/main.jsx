@@ -6,6 +6,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import createLogger from './core/logger.js';
 import { initGlobalErrorHandler } from './core/global-error-handler.js';
 import './styles/index.css';
+import { THEMES } from './config/constants.js';
 
 const logger = createLogger('Main');
 
@@ -43,14 +44,12 @@ const checkElectronAPI = () => {
   logger.debug('Electron API available');
 };
 
-const THEMES = ['light', 'dark', 'fresh'];
-
 const initTheme = () => {
   // A stray / unknown theme value falls back to light.
   const savedTheme = localStorage.getItem('theme');
   document.documentElement.setAttribute(
     'data-theme',
-    THEMES.includes(savedTheme) ? savedTheme : 'light'
+    Object.values(THEMES).includes(savedTheme) ? savedTheme : THEMES.LIGHT
   );
 };
 
@@ -88,83 +87,5 @@ if (document.readyState === 'loading') {
 if (import.meta.hot) {
   import.meta.hot.accept('./App', () => {
     logger.debug('Hot reload triggered');
-  });
-}
-
-// Debug surface exposed globally for devtools console use.
-window.TTranslate = {
-  getVersion: async () => {
-    try {
-      return await window.electron?.app?.getVersion?.() || '0.0.0';
-    } catch {
-      return '0.0.0';
-    }
-  },
-
-  debug: {
-    clearCache: () => {
-      localStorage.clear();
-      sessionStorage.clear();
-      logger.info('Cache cleared');
-    },
-
-    reset: () => {
-      if (confirm('确定要重置应用吗？这将清除所有数据')) {
-        localStorage.clear();
-        sessionStorage.clear();
-        window.location.reload();
-      }
-    },
-
-    exportState: () => {
-      const state = {
-        localStorage: { ...localStorage },
-        sessionStorage: { ...sessionStorage },
-        timestamp: new Date().toISOString()
-      };
-
-      const blob = new Blob([JSON.stringify(state, null, 2)], {
-        type: 'application/json'
-      });
-
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `t-translate-state-${Date.now()}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-
-      logger.info('State exported');
-    },
-
-    showPerformance: () => {
-      if (window.performance && window.performance.memory) {
-        const memory = window.performance.memory;
-        console.table({
-          '已用 JS 堆大小': `${(memory.usedJSHeapSize / 1024 / 1024).toFixed(2)} MB`,
-          'JS 堆大小限制': `${(memory.jsHeapSizeLimit / 1024 / 1024).toFixed(2)} MB`,
-          '总 JS 堆大小': `${(memory.totalJSHeapSize / 1024 / 1024).toFixed(2)} MB`
-        });
-      }
-    },
-
-    // Goes through the main-process stack.
-    testLLMConnection: async () => {
-      try {
-        const result = await window.electron?.stack?.testProvider?.('local-llm');
-        logger.info('LM Studio:', result?.success ? 'connected' : (result?.message || 'unreachable'));
-        return result;
-      } catch (error) {
-        logger.error('LM Studio error:', error.message);
-      }
-    }
-  }
-};
-
-if (process.env.NODE_ENV === 'development') {
-  document.addEventListener('keydown', (e) => {
-    if (e.ctrlKey && e.shiftKey && e.key === 'D') {
-      logger.debug('Debug shortcut triggered');
-    }
   });
 }

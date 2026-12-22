@@ -1,89 +1,5 @@
 /* SettingsPanel - 隐私模式 */
 
-/* ==================== 隐私模式增强 ==================== */
-.current-mode-banner {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 18px;
-  border-radius: 10px;
-  margin-bottom: 20px;
-  background: var(--bg-secondary);
-  border: 2px solid var(--border-primary);
-}
-
-.current-mode-banner.mode-standard {
-  border-color: var(--accent-primary);
-  background: color-mix(in srgb, var(--accent-primary) 8%, transparent);
-}
-
-.current-mode-banner.mode-secure {
-  border-color: #10b981;
-  background: rgba(16, 185, 129, 0.08);
-}
-
-.current-mode-banner.mode-offline {
-  border-color: #f59e0b;
-  background: rgba(245, 158, 11, 0.08);
-}
-
-.mode-banner-icon {
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 10px;
-  background: var(--bg-primary);
-}
-
-.mode-standard .mode-banner-icon { color: var(--accent-primary); }
-.mode-secure .mode-banner-icon { color: #10b981; }
-.mode-offline .mode-banner-icon { color: #f59e0b; }
-
-.mode-banner-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.mode-banner-label {
-  font-size: 11px;
-  color: var(--text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.mode-banner-name {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.mode-warning {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 12px;
-  padding: 12px;
-  background: rgba(245, 158, 11, 0.1);
-  border: 1px solid rgba(245, 158, 11, 0.3);
-  border-radius: 6px;
-  font-size: 12px;
-  color: #b45309;
-}
-
-.mode-warning.secure {
-  background: rgba(16, 185, 129, 0.1);
-  border-color: rgba(16, 185, 129, 0.3);
-  color: #047857;
-}
-
-.mode-warning svg {
-  flex-shrink: 0;
-  margin-top: 1px;
-}
-
 /* ==================== 数据管理 ==================== */
 /* 一张 label/value 网格：目录 → 占用 → 自动删除 → 迁移、清除，分隔线隔成三段，
    标签列全组对齐。进度条、提示、分隔线和占用方块占满整行。 */
@@ -259,7 +175,6 @@
   gap: 8px;
 }
 
-
 /* Three-mode overview right under the mode picker; the current mode's column
    is tinted. */
 .pm-table {
@@ -360,4 +275,3 @@
 .pm-table td:not(.mod) .pm-cell {
   align-items: center;
 }
-

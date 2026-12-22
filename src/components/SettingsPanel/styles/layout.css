@@ -32,9 +32,6 @@
 }
 
 /* 导航分组 */
-.nav-group {
-  margin-bottom: 8px;
-}
 
 .nav-group-title {
   font-size: 10px;
@@ -283,10 +280,6 @@
   .settings-footer {
     padding: 12px 24px;
   }
-  
-  .mode-selection-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* ==================== 搜索框 ==================== */
@@ -354,36 +347,6 @@
 }
 
 /* ==================== 可折叠区域 ==================== */
-.setting-section {
-  margin-top: 24px;
-  border: 1px solid var(--border-primary);
-  border-radius: 10px;
-  overflow: hidden;
-}
-
-.setting-section[open] {
-  background: var(--bg-secondary);
-}
-
-.section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 16px;
-  background: var(--bg-secondary);
-  cursor: pointer;
-  user-select: none;
-  transition: background 0.15s;
-  list-style: none;
-}
-
-.section-header::-webkit-details-marker {
-  display: none;
-}
-
-.section-header:hover {
-  background: var(--bg-hover);
-}
 
 .section-title {
   /* Flex so the leading lucide icon (block-level per the global svg reset)
@@ -400,33 +363,6 @@
   color: var(--accent-primary);
   opacity: 0.85;
   flex-shrink: 0;
-}
-
-.section-hint {
-  font-size: 12px;
-  color: var(--text-tertiary);
-  margin-left: auto;
-}
-
-.section-content {
-  padding: 12px 16px 16px;
-  background: var(--bg-primary);
-}
-
-/* 折叠箭头 */
-.section-header::after {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-right: 2px solid var(--text-tertiary);
-  border-bottom: 2px solid var(--text-tertiary);
-  transform: rotate(-45deg);
-  transition: transform 0.2s;
-  margin-left: 12px;
-}
-
-.setting-section[open] .section-header::after {
-  transform: rotate(45deg);
 }
 
 /* ==================== 未保存更改提示 ==================== */
@@ -649,7 +585,6 @@
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
-
 
 /* ========== Simple/Full Mode Text Link ========== */
 .mode-text-link {

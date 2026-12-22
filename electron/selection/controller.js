@@ -70,7 +70,7 @@ function buildSelectionSettingsPayload() {
     autoCloseOnCopy: s.autoCloseOnCopy || false,
     autoExplain: s.autoExplain !== false,
     minChars: s.minChars || 2,
-    maxChars: s.maxChars || 500,
+    maxChars: s.maxChars || 2000,
     windowOpacity: s.windowOpacity || 95,
     rainbowWindow: s.rainbowWindow || false,
     // UI language: the persistent window refreshes its i18n on each show.

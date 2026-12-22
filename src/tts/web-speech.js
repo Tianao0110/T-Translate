@@ -103,23 +103,6 @@ export class WebSpeechEngine extends BaseTTSEngine {
     }));
   }
 
-  getInstalledLanguages() {
-    const langs = new Set();
-    for (const voice of this._voices) {
-      langs.add(voice.lang.split('-')[0].toLowerCase());
-    }
-    return [...langs];
-  }
-
-  hasVoiceForLanguage(lang) {
-    if (!lang || lang === 'auto') return this._voices.length > 0;
-    const langLower = lang.toLowerCase();
-    return this._voices.some(v => {
-      const vLang = v.lang.toLowerCase();
-      return vLang === langLower || vLang.startsWith(langLower + '-');
-    });
-  }
-
   _detectLanguage(text) {
     if (!text) return null;
 

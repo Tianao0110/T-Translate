@@ -6,6 +6,7 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { createRequire } from 'module';
 import { EventEmitter } from 'events';
+import os from 'os';
 import path from 'path';
 
 const require = createRequire(import.meta.url);
@@ -27,7 +28,7 @@ beforeAll(() => {
     filename: file,
     loaded: true,
     exports: {
-      app: { getPath: () => path.join(IPC, 'no-such-dir'), getVersion: () => '0.0.0', isPackaged: false },
+      app: { getPath: () => path.join(os.tmpdir(), 'tt-unit-tests'), getVersion: () => '0.0.0', isPackaged: false },
       ipcMain: { handle: (channel, fn) => handlers.set(channel, fn), on: () => {} },
       BrowserWindow: {},
       screen: {},

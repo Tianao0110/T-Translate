@@ -125,12 +125,6 @@
   cursor: not-allowed;
 }
 
-/* 已设置采集区的按钮高亮 */
-.toolbar-btn.has-capture {
-  background: color-mix(in srgb, var(--floating-accent) 20%, transparent);
-  color: var(--floating-accent);
-}
-
 /* 小横条 - 点击调节透明度 */
 .toolbar-handle {
   width: 28px;   /* 缩小: 40 → 28 */
@@ -697,19 +691,6 @@
   color: white;
 }
 
-[data-theme="fresh"] .floating-status {
-  color: #10b981;
-}
-
-[data-theme="fresh"] .lang-tag {
-  background: rgba(16, 185, 129, 0.15);
-  color: #059669;
-}
-
-[data-theme="fresh"] .translation-text {
-  color: #1e3431;
-}
-
 [data-theme="fresh"] .floating-content::-webkit-scrollbar-thumb {
   background: rgba(16, 185, 129, 0.3);
 }
@@ -759,19 +740,6 @@
 [data-theme="dark"] .toolbar-btn.active {
   background: var(--floating-accent);
   color: var(--floating-on-accent);
-}
-
-[data-theme="dark"] .floating-status {
-  color: #a39d92;
-}
-
-[data-theme="dark"] .lang-tag {
-  background: color-mix(in srgb, var(--floating-accent) 20%, transparent);
-  color: var(--floating-accent);
-}
-
-[data-theme="dark"] .translation-text {
-  color: #eae6df;
 }
 
 [data-theme="dark"] .floating-content::-webkit-scrollbar-thumb {
@@ -867,28 +835,6 @@
 
 .floating-child-pane.error {
   border-color: rgba(239, 68, 68, 0.3);
-}
-
-/* 拖动手柄 */
-.child-pane-handle {
-  width: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.02);
-  cursor: grab;
-  color: #c0c4cc;
-  flex-shrink: 0;
-  transition: background 0.15s, color 0.15s;
-}
-
-.child-pane-handle:hover {
-  background: rgba(0, 0, 0, 0.04);
-  color: #9ca3af;
-}
-
-.child-pane-handle:active {
-  cursor: grabbing;
 }
 
 /* 内容区 */
@@ -993,16 +939,6 @@
   box-shadow: 0 4px 16px color-mix(in srgb, var(--floating-accent) 30%, transparent);
 }
 
-[data-theme="dark"] .child-pane-handle {
-  background: rgba(255, 255, 255, 0.03);
-  color: #8a8478;
-}
-
-[data-theme="dark"] .child-pane-handle:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #a39d92;
-}
-
 [data-theme="dark"] .child-pane-text {
   color: #eae6df;
 }
@@ -1032,16 +968,6 @@
 [data-theme="fresh"] .floating-child-pane.frozen {
   border-color: #10b981;
   box-shadow: 0 4px 16px rgba(16, 185, 129, 0.25);
-}
-
-[data-theme="fresh"] .child-pane-handle {
-  background: rgba(16, 185, 129, 0.05);
-  color: #34d399;
-}
-
-[data-theme="fresh"] .child-pane-handle:hover {
-  background: rgba(16, 185, 129, 0.1);
-  color: #10b981;
 }
 
 [data-theme="fresh"] .child-pane-text {

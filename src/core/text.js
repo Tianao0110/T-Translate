@@ -1,4 +1,4 @@
-// Text utilities: language detection, output cleaning, similarity.
+// Text utilities: language detection, same-language rule, output cleaning.
 
 import { mainLanguage } from '../stack/language-detect.js';
 
@@ -28,31 +28,30 @@ export function resolveSameLanguageTarget(inTarget, targetLang, behavior = 'orig
   return { targetLang, passthrough: true };
 }
 
-export function cleanText(text) {
-  if (!text) return '';
+const LABEL = /^\s*(?:翻译|译文|Translation)[：:]\s*/i;
+const NOTE = /\s*[（(]\s*(?:注|译注|译者注|注释|说明|note|translator'?s note)\s*[：:][^（）()]*[）)]\s*$/i;
+const QUOTE_PAIRS = { '"': '"', "'": "'", '“': '”', '‘': '’', '「': '」', '『': '』', '【': '】' };
 
-  return text
-    .replace(/\r\n/g, '\n')
-    .replace(/[ \t]+/g, ' ')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+function isQuoted(text) {
+  const close = QUOTE_PAIRS[text[0]];
+  if (!close || text.length < 3 || !text.endsWith(close)) return false;
+  const inner = text.slice(1, -1);
+  return !inner.includes(text[0]) && !inner.includes(close);
 }
 
-// Strips LLM artifacts (prefix labels, wrapping quotes, parenthetical notes)
-// and discards output that's identical to the source.
+// Strips what a model adds around a translation (a label, wrapping quotes, a
+// closing note), each only when the source has none of its own. Output equal
+// to the source comes back empty.
 export function cleanTranslationOutput(text, source = '') {
   if (!text) return '';
+  const from = source.trim();
 
-  const cleaned = text
-    .replace(/^(翻译[：:]\s*|Translation[：:]\s*|译文[：:]\s*)/i, '')
-    .replace(/^["'「」『』""''【】]|["'「」『』""''【】]$/g, '')
-    .replace(/\s*（[^）]*）/g, '')
-    .replace(/\s*\([^)]*\)/g, '')
-    .trim();
+  let cleaned = text.trim();
+  if (!LABEL.test(from)) cleaned = cleaned.replace(LABEL, '');
+  if (!/[（(]/.test(from)) cleaned = cleaned.replace(NOTE, '');
+  if (isQuoted(cleaned) && !isQuoted(from)) cleaned = cleaned.slice(1, -1).trim();
 
-  if (cleaned === source) return '';
-
-  return cleaned;
+  return cleaned === source ? '' : cleaned;
 }
 
 export function shouldTranslateText(text) {
@@ -71,49 +70,3 @@ export function shouldTranslateText(text) {
 
   return true;
 }
-
-// Jaccard similarity on character sets, scaled to 0-100
-function textSimilarity(text1, text2) {
-  if (!text1 || !text2) return 0;
-  if (text1 === text2) return 100;
-
-  const set1 = new Set(text1.toLowerCase().split(''));
-  const set2 = new Set(text2.toLowerCase().split(''));
-
-  const intersection = new Set([...set1].filter(x => set2.has(x)));
-  const union = new Set([...set1, ...set2]);
-
-  return Math.round((intersection.size / union.size) * 100);
-}
-
-export function getLanguageName(code) {
-  try {
-    const i18n = require('../i18n.js').default;
-    const key = `languages.${code}`;
-    const result = i18n.t(key);
-    if (result !== key) return result;
-  } catch {}
-
-  const names = {
-    'auto': '自动',
-    'zh': '中文',
-    'en': 'English',
-    'ja': '日本語',
-    'ko': '한국어',
-    'es': 'Español',
-    'fr': 'Français',
-    'de': 'Deutsch',
-    'ru': 'Русский',
-  };
-  return names[code] || code;
-}
-
-export default {
-  detectLanguage,
-  resolveSameLanguageTarget,
-  cleanText,
-  cleanTranslationOutput,
-  shouldTranslateText,
-  textSimilarity,
-  getLanguageName,
-};

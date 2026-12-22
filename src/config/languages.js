@@ -152,10 +152,6 @@ export const LANGUAGES = [
 
 export const LANGUAGE_BY_CODE = Object.fromEntries(LANGUAGES.map((l) => [l.code, l]));
 
-export function getLanguageName(code) {
-  return LANGUAGE_BY_CODE[code]?.name || code;
-}
-
 // Pinyin initial of every character that starts a Chinese language name
 // (the letter index follows the UI language). Keyed by character;
 // `npm run check:languages` fails if a name starts with an unmapped one.

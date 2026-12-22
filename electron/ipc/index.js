@@ -52,7 +52,6 @@ function initIPC(deps) {
     // Window getters (lazy — avoid capturing null at construction time)
     getMainWindow: () => deps.windows.main,
     getFloatingWindow: () => deps.windows.floatingWindow,
-    getScreenshotWindow: () => deps.windows.screenshot,
     getSelectionWindow: () => deps.windows.selection,
 
     runtime: deps.runtime,

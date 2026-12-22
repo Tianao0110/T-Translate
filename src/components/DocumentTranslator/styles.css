@@ -1848,13 +1848,6 @@ mark.term-highlight.is-clickable:hover {
   white-space: nowrap;
 }
 
-/* Substituted rows recede — the eye should land on what still needs doing. */
-.dt-term-list li.is-applied .dt-term-pair {
-  color: var(--text-tertiary);
-  text-decoration: line-through;
-  text-decoration-color: color-mix(in srgb, var(--text-tertiary) 50%, transparent);
-}
-
 /* The substituted term inside the paragraph itself, so the change is visible
    where it happened rather than only in the report. */
 mark.term-highlight {

@@ -180,10 +180,6 @@ const useSessionStore = create((set, get) => ({
     set({ childPanes: [], displayMode: DISPLAY_MODE.UNIFIED });
   },
 
-  clearAllPanes: () => {
-    set({ childPanes: [], frozenPanes: [], displayMode: DISPLAY_MODE.UNIFIED });
-  },
-
   // Used by pipeline / service layer to surface fallback notices to floating-window UI
   notification: null, // { message, type: 'info'|'warning'|'error'|'success' }
 

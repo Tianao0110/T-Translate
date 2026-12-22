@@ -2,13 +2,8 @@
 /* 输入框, 开关, 复选框, 滑块, Toggle, 按钮 */
 
 /* ==================== 输入框和选择器 ==================== */
-.input-group {
-  display: flex;
-  gap: 8px;
-}
 
-.setting-input,
-.setting-select {
+.setting-input {
   flex: 1;
   padding: 10px 12px;
   background: var(--bg-secondary);
@@ -19,13 +14,11 @@
   transition: all 0.15s;
 }
 
-.setting-input:hover,
-.setting-select:hover {
+.setting-input:hover {
   border-color: var(--border-secondary);
 }
 
-.setting-input:focus,
-.setting-select:focus {
+.setting-input:focus {
   outline: none;
   border-color: var(--accent-primary);
   background: var(--bg-primary);
@@ -248,98 +241,6 @@ input:checked + .switch-slider::before {
   cursor: pointer;
 }
 
-.range-value {
-  min-width: 50px;
-  text-align: right;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--accent-primary);
-}
-
-/* ==================== Toggle 按钮组 ==================== */
-.toggle-wrapper {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.toggle-button {
-  padding: 8px 16px;
-  background: var(--bg-tertiary);
-  border: 1px solid var(--border-primary);
-  border-radius: 6px;
-  color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.15s;
-  min-width: 60px;
-}
-
-.toggle-button:hover {
-  border-color: var(--border-secondary);
-}
-
-.toggle-button.active {
-  background: var(--accent-primary);
-  border-color: var(--accent-primary);
-  color: var(--text-on-accent);
-}
-
-.toggle-description {
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
-/* ==================== 输入框带标签 ==================== */
-.input-with-label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.input-with-label label {
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-}
-
-/* ==================== API Key 输入 ==================== */
-.api-key-input-wrapper {
-  position: relative;
-  display: flex;
-  align-items: center;
-  margin-top: 8px;
-}
-
-.api-key-input-wrapper .setting-input {
-  flex: 1;
-  padding-right: 40px;
-  margin-top: 0;
-}
-
-.api-key-toggle {
-  position: absolute;
-  right: 10px;
-  background: none;
-  border: none;
-  color: var(--text-tertiary);
-  cursor: pointer;
-  padding: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 4px;
-  transition: all 0.15s;
-}
-
-.api-key-toggle:hover {
-  color: var(--text-primary);
-  background: var(--bg-tertiary);
-}
-
 /* ==================== 小号按钮 ==================== */
 /* Secondary actions beside an engine's main button (rescan, open folder,
    recheck, details). Without its own border and background it fell back to
@@ -483,27 +384,6 @@ input:checked + .switch-slider::before {
 }
 
 /* ==================== 信息框 ==================== */
-.info-box {
-  padding: 14px 16px;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.info-box p {
-  margin: 0 0 6px 0;
-  color: var(--text-secondary);
-}
-
-.info-box p:last-child {
-  margin-bottom: 0;
-}
-
-.info-box strong {
-  color: var(--text-primary);
-}
 
 .checkbox-label {
   display: flex;
@@ -559,8 +439,7 @@ input:checked + .switch-slider::before {
 }
 
 /* ==================== 输入框优化 ==================== */
-.setting-input,
-.setting-select {
+.setting-input {
   flex: 1;
   padding: 12px 14px;
   background: var(--bg-primary);
@@ -571,13 +450,11 @@ input:checked + .switch-slider::before {
   transition: all 0.2s ease;
 }
 
-.setting-input:hover,
-.setting-select:hover {
+.setting-input:hover {
   border-color: var(--border-secondary);
 }
 
-.setting-input:focus,
-.setting-select:focus {
+.setting-input:focus {
   outline: none;
   border-color: var(--accent-primary);
   background: var(--bg-primary);
@@ -711,17 +588,6 @@ input:checked + .switch-slider::before {
   box-shadow: 0 4px 12px color-mix(in srgb, var(--accent-primary) 50%, transparent);
 }
 
-.range-value {
-  min-width: 55px;
-  text-align: center;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--accent-primary);
-  background: color-mix(in srgb, var(--accent-primary) 10%, transparent);
-  padding: 4px 10px;
-  border-radius: 6px;
-}
-
 /* 主要按钮 */
 .btn-primary {
   display: inline-flex;
@@ -767,7 +633,6 @@ input:checked + .switch-slider::before {
 .btn-danger:hover {
   background: color-mix(in srgb, var(--error) 16%, var(--bg-primary));
 }
-
 
 /* ==================== 分段开关（所有"选择"的统一样式） ==================== */
 .seg {

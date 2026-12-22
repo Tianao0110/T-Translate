@@ -2,8 +2,7 @@
 /* 深色模式, 青绿主题 */
 
 /* ==================== 深色模式适配 ==================== */
-[data-theme="dark"] .setting-input,
-[data-theme="dark"] .setting-select {
+[data-theme="dark"] .setting-input {
   background: rgba(255, 255, 255, 0.05);
 }
 
@@ -11,23 +10,7 @@
   background: rgba(255, 255, 255, 0.03);
 }
 
-[data-theme="dark"] .mode-card {
-  background: rgba(255, 255, 255, 0.03);
-}
-
-[data-theme="dark"] .mode-card.selected {
-  background: color-mix(in srgb, var(--accent-primary) 10%, transparent);
-}
-
 [data-theme="dark"] .ocr-engine-item {
-  background: rgba(255, 255, 255, 0.03);
-}
-
-[data-theme="dark"] .help-box {
-  background: rgba(255, 255, 255, 0.03);
-}
-
-[data-theme="dark"] .theme-option {
   background: rgba(255, 255, 255, 0.03);
 }
 
@@ -38,42 +21,6 @@
 /* ==================== 深色模式补充 ==================== */
 [data-theme="dark"] .search-input {
   background: rgba(255, 255, 255, 0.05);
-}
-
-[data-theme="dark"] .setting-section {
-  background: rgba(255, 255, 255, 0.02);
-}
-
-[data-theme="dark"] .section-content {
-  background: transparent;
-}
-
-/* ==================== 青绿主题选项按钮 ==================== */
-.theme-option.fresh {
-  background: linear-gradient(135deg, #f0fdf9 0%, #e0f7f3 50%, #d1fae5 100%);
-  border-color: rgba(16, 185, 129, 0.3);
-}
-
-.theme-option.fresh::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: linear-gradient(90deg, 
-    #6ee7b7, #34d399, #10b981, #059669
-  );
-  border-radius: 6px 6px 0 0;
-}
-
-.theme-option.fresh:hover {
-  border-color: #34d399;
-}
-
-.theme-option.fresh.active {
-  border-color: #10b981;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
 }
 
 /* ==================== 青绿主题全局样式 ==================== */
@@ -121,12 +68,6 @@
   background: linear-gradient(135deg, #34d399, #10b981) !important;
 }
 
-/* 滑块数值 */
-[data-theme="fresh"] .range-value {
-  color: #059669 !important;
-  background: rgba(16, 185, 129, 0.1) !important;
-}
-
 /* 主按钮 - 青绿色 */
 [data-theme="fresh"] .btn-primary,
 [data-theme="fresh"] .save-button {
@@ -139,27 +80,10 @@
   box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35) !important;
 }
 
-/* 切换按钮 */
-[data-theme="fresh"] .toggle-button.active {
-  background: linear-gradient(135deg, #10b981, #059669) !important;
-  border-color: transparent !important;
-  color: white !important;
-}
-
 /* 输入框聚焦 - 青绿色 */
-[data-theme="fresh"] .setting-input:focus,
-[data-theme="fresh"] .setting-select:focus {
+[data-theme="fresh"] .setting-input:focus {
   border-color: #34d399 !important;
   box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1) !important;
-}
-
-/* 模式卡片 */
-[data-theme="fresh"] .mode-card.selected .mode-icon {
-  background: linear-gradient(135deg, #10b981, #059669) !important;
-}
-
-[data-theme="fresh"] .mode-check {
-  background: linear-gradient(135deg, #34d399, #10b981) !important;
 }
 
 /* 信息卡片 */
@@ -174,12 +98,6 @@
 /* 版本标签 */
 [data-theme="fresh"] .about-name-row .version-tag {
   background: linear-gradient(135deg, #10b981, #059669) !important;
-}
-
-/* 帮助框 */
-[data-theme="fresh"] .help-box {
-  background: rgba(236, 253, 245, 0.8) !important;
-  border-color: rgba(16, 185, 129, 0.2) !important;
 }
 
 /* 分割线 - 青绿渐变 */
@@ -241,11 +159,6 @@
     #6ee7b7 100%
   ) !important;
   border-top-color: rgba(16, 185, 129, 0.2) !important;
-}
-
-/* 移除主题选项按钮顶部的装饰条（可能导致视觉问题） */
-.theme-option.fresh::before {
-  display: none !important;
 }
 
 /* 内容区域背景确保正确 */

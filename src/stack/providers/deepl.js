@@ -194,56 +194,6 @@ class DeepLProvider extends BaseProvider {
       };
     }
   }
-
-  async getUsage() {
-    if (!this.config.apiKey) return null;
-
-    try {
-      const response = await rtFetch(`${this.baseUrl}/usage`, {
-        method: 'GET',
-        headers: {
-          'Authorization': `DeepL-Auth-Key ${this.config.apiKey}`,
-        },
-        signal: AbortSignal.timeout(10000),
-      });
-
-      if (!response.ok) return null;
-
-      const data = await response.json();
-      return {
-        used: data.character_count || 0,
-        limit: data.character_limit || 0,
-        remaining: (data.character_limit || 0) - (data.character_count || 0),
-      };
-    } catch {
-      return null;
-    }
-  }
-
-  async getSupportedLanguages() {
-    if (!this.config.apiKey) return [];
-
-    try {
-      const response = await rtFetch(`${this.baseUrl}/languages`, {
-        method: 'GET',
-        headers: {
-          'Authorization': `DeepL-Auth-Key ${this.config.apiKey}`,
-        },
-        signal: AbortSignal.timeout(10000),
-      });
-
-      if (!response.ok) return [];
-
-      const data = await response.json();
-      return data.map(lang => ({
-        code: lang.language,
-        name: lang.name,
-        supportsFormality: lang.supports_formality || false,
-      }));
-    } catch {
-      return [];
-    }
-  }
 }
 
 export default DeepLProvider;

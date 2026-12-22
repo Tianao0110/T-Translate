@@ -827,39 +827,6 @@ export class TranslationService {
     return this._allFailed(tried, lastError);
   }
 
-  // ===== Batch =====
-
-  async translateBatch(texts, options = {}) {
-    if (!texts || texts.length === 0) {
-      return { success: true, translations: [] };
-    }
-
-    const translations = [];
-    let lastError = null;
-
-    for (const text of texts) {
-      try {
-        const result = await this.translate(text, options);
-        if (result.success) {
-          translations.push(result.text);
-        } else {
-          lastError = result.error;
-          translations.push(''); // preserve index alignment with input array
-        }
-      } catch (error) {
-        lastError = error.message;
-        translations.push('');
-      }
-    }
-
-    // Partial success still counts as success — caller decides per-row
-    const hasAny = translations.some(t => t.length > 0);
-    if (hasAny) {
-      return { success: true, translations };
-    }
-    return { success: false, error: lastError || _t('svc.batchFailed', '批量翻译全部失败'), translations };
-  }
-
   // ===== Misc =====
 
   // Which provider, if any, can run a real chat completion right now

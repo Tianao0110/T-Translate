@@ -5,7 +5,6 @@ import {
   FileText, Sparkles, AudioLines, Cpu, BookOpen
 } from 'lucide-react';
 
-import { PRIVACY_MODES, getModeFeatures, isFeatureEnabled, isProviderAllowed as isProviderAllowedByMode, PRIVACY_MODE_IDS } from '../../stack/privacy-modes.js';
 import { DEFAULT_TTS_CONFIG } from '../../tts/index.js';
 
 export const defaultConfig = {
@@ -314,5 +313,3 @@ export const migrateOldSettings = (savedSettings) => {
 
   return migrated;
 };
-
-export { PRIVACY_MODES, getModeFeatures, isFeatureEnabled, isProviderAllowedByMode as isProviderAllowed, PRIVACY_MODE_IDS };

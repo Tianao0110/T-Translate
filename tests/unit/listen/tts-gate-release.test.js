@@ -5,6 +5,7 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { createRequire } from 'module';
 import { EventEmitter } from 'events';
+import os from 'os';
 import path from 'path';
 
 const require = createRequire(import.meta.url);
@@ -27,7 +28,7 @@ beforeAll(() => {
   fakeModule('electron', {
     ipcMain: { handle: () => {}, on: (name, fn) => listeners.set(name, fn) },
     shell: {},
-    app: { getPath: () => path.join(IPC, 'no-such-dir'), getVersion: () => '0.0.0', isPackaged: false },
+    app: { getPath: () => path.join(os.tmpdir(), 'tt-unit-tests'), getVersion: () => '0.0.0', isPackaged: false },
   });
   fakeModule('../listen/audio-engine-manager', manager);
   fakeModule('../listen/win-audio-capture', {});
