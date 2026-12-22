@@ -6,7 +6,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Download, RefreshCw, Trash2, AlertTriangle, ExternalLink } from 'lucide-react';
-import PackProgress from './PackProgress.jsx';
+import usePackDownload from './use-pack-download.jsx';
+import { isPackInstalled } from './pack-status.js';
+import { formatSize } from '../../../core/format-size.js';
 import createLogger from '../../../core/logger.js';
 const logger = createLogger('PackList');
 
@@ -18,12 +20,13 @@ const PackList = ({ bridge, prefix, notify, confirm, onChanged, onPacks, filter,
   const [packs, setPacks] = useState([]);
   const [manifestError, setManifestError] = useState(null);
   const [packsLoading, setPacksLoading] = useState(false);
-  const [busyPackId, setBusyPackId] = useState(null);
-  const [packProgress, setPackProgress] = useState(null); // { packId, progress, phase }
   const packsRef = useRef([]);
   packsRef.current = packs;
   const onPacksRef = useRef(onPacks);
   onPacksRef.current = onPacks;
+  const { busyPackId, download, progressBar } = usePackDownload({
+    bridge, prefix, notify, owns: (packId) => packsRef.current.some((p) => p.id === packId),
+  });
 
   const loadPacks = useCallback(async (refresh = false) => {
     if (!bridge?.listPacks) return;
@@ -47,16 +50,9 @@ const PackList = ({ bridge, prefix, notify, confirm, onChanged, onPacks, filter,
 
   useEffect(() => {
     loadPacks(false);
-    // The progress channel is shared by both domains; only our own ids count.
-    const cleanup = bridge?.onPackProgress?.((data) => {
-      if (!packsRef.current.some((p) => p.id === data.packId)) return;
-      setPackProgress(data.progress >= 100 || data.progress < 0 ? null : data);
-    });
-    return () => cleanup?.();
-  }, [bridge, loadPacks]);
+  }, [loadPacks]);
 
   const handleDownload = useCallback(async (pack) => {
-    const packId = pack.id;
     // A pack made for a newer app: ask for the update instead of downloading.
     if (pack.needsApp) {
       notify(t(`${prefix}.needsApp`, { version: pack.needsApp }), 'warning');
@@ -66,29 +62,15 @@ const PackList = ({ bridge, prefix, notify, confirm, onChanged, onPacks, filter,
     const baseMissing = pack.requires?.missing?.length > 0;
     const baseMB = Math.round((pack.requires?.size || 0) / 1024 / 1024);
     if (baseMissing && !(await confirm(t(`${prefix}.downloadWithBase`, { size: baseMB }), { danger: false }))) return;
-    setBusyPackId(packId);
-    try {
-      const result = await bridge?.downloadPack?.(packId);
-      if (result?.success) {
+    await download(pack.id, {
+      minApp: pack.minApp,
+      onSuccess: async () => {
         notify(t(`${prefix}.downloaded`), 'success');
         await loadPacks(false);
         onChanged?.();
-      } else if (result?.errorCode === 'OFFLINE_BLOCKED') {
-        notify(t(`${prefix}.offlineBlocked`), 'warning');
-      } else if (result?.errorCode === 'APP_TOO_OLD') {
-        notify(t(`${prefix}.needsApp`, { version: pack.minApp || '' }), 'warning');
-      } else if (result?.errorCode === 'DOWNLOAD_STALLED') {
-        notify(t('ocr.packs.stalled'), 'error');
-      } else if (result?.errorCode !== 'DOWNLOAD_CANCELLED') {
-        notify(result?.error || t(`${prefix}.downloadFailed`), 'error');
-      }
-    } catch (e) {
-      notify(t(`${prefix}.downloadFailed`) + ': ' + e.message, 'error');
-    } finally {
-      setBusyPackId(null);
-      setPackProgress(null);
-    }
-  }, [bridge, prefix, notify, t, confirm, loadPacks, onChanged]);
+      },
+    });
+  }, [prefix, notify, t, confirm, download, loadPacks, onChanged]);
 
   const handleRemove = useCallback(async (pack) => {
     const packId = pack.id;
@@ -129,9 +111,7 @@ const PackList = ({ bridge, prefix, notify, confirm, onChanged, onPacks, filter,
 
   const renderPackRow = (pack) => {
     const busy = busyPackId === pack.id;
-    const progress = packProgress?.packId === pack.id ? packProgress : null;
-    const sizeMB = pack.size ? (pack.size / 1024 / 1024).toFixed(1) : null;
-    const installed = ['installed', 'update-available', 'orphaned'].includes(pack.status);
+    const installed = isPackInstalled(pack);
     const needsBase = installed && pack.requires?.missing?.length > 0;
     const canDownload = (pack.file && (pack.status === 'not-installed' || pack.status === 'update-available')) || needsBase;
     // Per-pack description first (voice packs differ by pack), type-level as
@@ -144,7 +124,7 @@ const PackList = ({ bridge, prefix, notify, confirm, onChanged, onPacks, filter,
           <div className="pack-header">
             <span className="pack-name">{t(`${prefix}.names.${pack.id}`, pack.model || pack.id)}</span>
             {statusBadge(pack)}
-            {sizeMB && <span className="engine-size">{sizeMB} MB</span>}
+            {pack.size > 0 && <span className="engine-size">{formatSize(pack.size)}</span>}
           </div>
           {desc && <p className="setting-hint">{desc}</p>}
           {/* Link-only packs: the upstream link and the target folder. */}
@@ -164,14 +144,7 @@ const PackList = ({ bridge, prefix, notify, confirm, onChanged, onPacks, filter,
               {pack.targetDir && <p className="setting-hint">{t(`${prefix}.manualDir`, { dir: pack.targetDir })}</p>}
             </div>
           )}
-          {progress && (
-            <PackProgress
-              progress={progress.progress}
-              phaseText={t(`${prefix}.phase.${progress.phase}`, '')}
-              onCancel={() => bridge?.cancelPack?.(pack.id)}
-              style={{ marginTop: 6 }}
-            />
-          )}
+          {progressBar(pack.id, { marginTop: 6 })}
         </div>
         <div className="pack-actions">
           {pack.manual && !installed && (

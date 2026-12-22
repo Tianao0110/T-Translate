@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import createLogger from '../../../core/logger.js';
 import { useConfirm } from '../../shared/ConfirmDialog.jsx';
 import { Switch, Slider } from './shared';
+import { DEFAULT_SETTINGS } from '../constants.js';
 
 const logger = createLogger('Settings:Selection');
 
@@ -61,7 +62,7 @@ const SelectionSection = ({
   };
 
   const sel = settings.selection;
-  const opacity = sel.windowOpacity || 95;
+  const opacity = sel.windowOpacity;
 
   return (
     <div className="setting-content">
@@ -90,7 +91,7 @@ const SelectionSection = ({
             type="number"
             className="setting-input small"
             value={sel.minChars}
-            onChange={(e) => updateSetting('selection', 'minChars', parseInt(e.target.value) || 2)}
+            onChange={(e) => updateSetting('selection', 'minChars', parseInt(e.target.value) || DEFAULT_SETTINGS.selection.minChars)}
             min="1"
             max="10"
           />
@@ -99,7 +100,7 @@ const SelectionSection = ({
             type="number"
             className="setting-input small"
             value={sel.maxChars}
-            onChange={(e) => updateSetting('selection', 'maxChars', parseInt(e.target.value) || 2000)}
+            onChange={(e) => updateSetting('selection', 'maxChars', parseInt(e.target.value) || DEFAULT_SETTINGS.selection.maxChars)}
             min="50"
             max="5000"
           />

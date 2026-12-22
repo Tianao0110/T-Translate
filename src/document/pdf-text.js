@@ -61,7 +61,8 @@ function addWeight(map, key, weight) {
   map.set(key, (map.get(key) || 0) + weight);
 }
 
-function median(values) {
+// Always one of the values themselves, so it can be matched against the list.
+function upperMedian(values) {
   if (!values.length) return null;
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)];
@@ -133,7 +134,7 @@ function finishLine(line, rot) {
   const sizeWeights = new Map();
   for (const item of items) addWeight(sizeWeights, round(item.size), item.text.length);
   const size = mode(sizeWeights);
-  const base = median(items.filter((i) => Math.abs(round(i.size) - size) < 0.01).map((i) => i.base));
+  const base = upperMedian(items.filter((i) => Math.abs(round(i.size) - size) < 0.01).map((i) => i.base));
   for (const item of items) {
     item.role = 'text';
     if (item.size < size * SCRIPT_SIZE_RATIO) {
@@ -370,8 +371,8 @@ function documentStats(layoutPages) {
       if (line.font && Math.abs(line.size - bodySize) < 0.5) addWeight(fontWeights, line.font, line.text.length);
     }
   }
-  const pitch = new Map([...ratios].map(([size, list]) => [size, median(list)]));
-  return { bodySize, bodyFont: mode(fontWeights), pitch, defaultPitch: median(all) || DEFAULT_PITCH_RATIO };
+  const pitch = new Map([...ratios].map(([size, list]) => [size, upperMedian(list)]));
+  return { bodySize, bodyFont: mode(fontWeights), pitch, defaultPitch: upperMedian(all) || DEFAULT_PITCH_RATIO };
 }
 
 function wordForms(layoutPages) {
@@ -489,7 +490,7 @@ function columnEdges(rows) {
   let group = [];
   const flush = () => {
     if (new Set(group.map((s) => s.row)).size >= COLUMN_EDGE_ROWS) {
-      edges.push({ u: median(group.map((s) => s.u)), tol: COLUMN_EDGE_TOLERANCE * median(group.map((s) => s.em)) });
+      edges.push({ u: upperMedian(group.map((s) => s.u)), tol: COLUMN_EDGE_TOLERANCE * upperMedian(group.map((s) => s.em)) });
     }
   };
   for (const start of starts) {
@@ -601,7 +602,7 @@ function assembleCenteredRows(lines, stats, words) {
   const rows = mergeRows(lines, stats).filter((row) => row.cells >= 3);
   const edges = columnEdges(rows);
   if (!edges.length) return lines;
-  const size = median(rows.map((row) => row.size));
+  const size = upperMedian(rows.map((row) => row.size));
   const top = Math.max(...rows.map((row) => row.base)) + 2.5 * size;
   const bottom = Math.min(...rows.map((row) => row.base)) - 2.5 * size;
   const left = Math.min(...rows.map((row) => row.u0)) - size;

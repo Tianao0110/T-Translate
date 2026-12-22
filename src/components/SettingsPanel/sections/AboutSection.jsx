@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GitBranch, RefreshCw, FolderOpen, Download, X, Loader2, CheckCircle, AlertCircle, ExternalLink, Rocket, Heart, PartyPopper, Package } from 'lucide-react';
 import appIcon from '/icon.png';
+import { formatSize } from '../../../core/format-size.js';
 
 const FEATURE_KEYS = ['feature1', 'feature2', 'feature3', 'feature4', 'feature5', 'feature6'];
 
@@ -50,12 +51,6 @@ const AboutSection = ({ notify, resetSettings }) => {
 
   const openGitHub = () => {
     window.electron?.shell?.openExternal?.('https://github.com/Tianao0110/T-Translate');
-  };
-
-  const formatSize = (bytes) => {
-    if (!bytes || bytes <= 0) return '';
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
   };
 
   const formatDate = (dateStr) => {

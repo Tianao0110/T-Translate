@@ -11,6 +11,7 @@ const { CHANNELS } = require('../shared/channels');
 const windowManager = require('../windows/window-manager');
 const screenshotModule = require('./screenshot-module');
 const { t } = require('../shared/main-i18n');
+const { settingsBucket } = require('../shared/settings-reader');
 const pinWindows = require('./pin-windows');
 const ocrEngine = require('../ocr/ocr-engine');
 const { showSelectionLoading } = require('../selection/controller');
@@ -101,21 +102,14 @@ async function startScreenshot(fromHotkey = false) {
   });
 
   const screenshotWindow = windowManager.createScreenshotWindow(totalBounds);
-  const settings = store.get('settings') || {};
-  const outputMode = settings.screenshot?.outputMode || 'pin';
+  const settings = store.get('settings');
+  const { outputMode, showConfirmButtons } = settingsBucket(settings, 'screenshot');
+  const ocr = settingsBucket(settings, 'ocr');
   if (outputMode === 'pin') pinWindows.prewarm();
   // Pins recognize locally first; the other outputs only with the local engine chosen.
-  if (outputMode === 'pin' || settings.ocr?.engine === 'rapid-ocr') ocrEngine.warmFor(settings.ocr?.recognitionLanguage);
+  if (outputMode === 'pin' || ocr.engine === 'rapid-ocr') ocrEngine.warmFor(ocr.recognitionLanguage);
 
   screenshotWindow.webContents.on('did-finish-load', () => {
-    let showConfirmButtons = true;
-    try {
-      const settings = store.get('settings');
-      if (settings?.screenshot?.showConfirmButtons !== undefined) {
-        showConfirmButtons = settings.screenshot.showConfirmButtons;
-      }
-    } catch {}
-
     screenshotWindow.webContents.send(CHANNELS.SCREENSHOT.CONFIG, {
       showConfirmButtons,
       labels: {
@@ -175,9 +169,7 @@ async function handleScreenshotSelection(bounds) {
     screenshotModule.clearScreenshotData();
     runtime.screenshotFromHotkey = false;
 
-    const settings = store.get('settings', {});
-    const screenshotSettings = settings.screenshot || {};
-    const outputMode = screenshotSettings.outputMode || 'pin';
+    const { outputMode } = settingsBucket(store.get('settings'), 'screenshot');
 
     if (outputMode === 'pin') {
       if (dataURL) pinWindows.createPin(dataURL, bounds);

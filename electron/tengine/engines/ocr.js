@@ -5,6 +5,7 @@
 
 const { createHostManager } = require('../host-manager');
 const { createWorkClock } = require('../work-clock');
+const { createIdleShutdown } = require('../idle-shutdown');
 
 const CODES = {
   crashed: 'OCR_HOST_CRASHED',
@@ -14,19 +15,13 @@ const CODES = {
   failed: 'OCR_FAILED',
 };
 
-// The host and its sessions go after this long without a request; the next
-// request respawns it (docs/design/ocr.md §2).
-const IDLE_SHUTDOWN_MS = 3 * 60 * 1000;
-
 function createOcrEngine({
   fork, logger, workerPath, now = Date.now, onEvent = () => {}, readyTimeoutMs, requestTimeoutMs,
-  idleShutdownMs = IDLE_SHUTDOWN_MS, timers = { set: setTimeout, clear: clearTimeout },
+  idleShutdownMs, timers = { set: setTimeout, clear: clearTimeout },
 }) {
   let provider = 'cpu';
   let lastHealth = null;
-  let inFlight = 0;
   const work = createWorkClock({ now });
-  let idleTimer = null;
   const host = createHostManager({
     name: 'ocr',
     serviceName: 't-translate-ocr',
@@ -43,36 +38,13 @@ function createOcrEngine({
     ...(requestTimeoutMs ? { requestTimeoutMs } : {}),
   });
 
-  function armIdle() {
-    if (idleTimer) timers.clear(idleTimer);
-    idleTimer = null;
-    if (inFlight > 0 || !idleShutdownMs) return;
-    idleTimer = timers.set(() => {
-      idleTimer = null;
-      if (inFlight > 0 || !host.running()) return;
-      logger.info?.(`ocr host idle for ${Math.round(idleShutdownMs / 1000)}s, shutting down`);
-      host.shutdown();
-    }, idleShutdownMs);
-    if (typeof idleTimer?.unref === 'function') idleTimer.unref();
-  }
-
-  async function tracked(fn) {
-    if (idleTimer) timers.clear(idleTimer);
-    idleTimer = null;
-    inFlight++;
-    try {
-      return await work.track(fn);
-    } finally {
-      inFlight--;
-      armIdle();
-    }
-  }
+  const idle = createIdleShutdown({ name: 'ocr', host, work, logger, idleShutdownMs, timers });
 
   return {
     id: 'ocr',
     host,
-    recognize: (payload) => tracked(() => host.request('recognize', payload)),
-    layout: (payload) => tracked(() => host.request('layout', payload)),
+    recognize: (payload) => idle.track(() => host.request('recognize', payload)),
+    layout: (payload) => idle.track(() => host.request('layout', payload)),
     evict(packId) {
       host.post({ type: 'evict', packId });
     },
@@ -85,7 +57,7 @@ function createOcrEngine({
     provider: () => provider,
     // Builds the given pack's session in the host and records what it
     // actually ran on — the self-test behind the GPU switch.
-    health: (payload) => tracked(async () => {
+    health: (payload) => idle.track(async () => {
       const t0 = now();
       try {
         const r = await host.request('health', payload);
@@ -96,7 +68,7 @@ function createOcrEngine({
         throw e;
       }
     }),
-    prewarm: () => host.prewarm().then(armIdle),
+    prewarm: () => host.prewarm().then(idle.arm),
     shutdown: () => host.shutdown(),
     running: () => host.running(),
     working: () => work.working(),

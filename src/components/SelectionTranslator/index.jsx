@@ -15,31 +15,17 @@ import { resolveSameLanguageTarget, detectLanguage } from '../../core/text.js';
 import './styles.css';
 
 import { THEMES } from '../../config/constants.js';
+import defaults from '../../../electron/shared/settings-defaults.json';
 
 const logger = createLogger('Selection');
 
-const DEFAULT_SETTINGS = {
-  triggerTimeout: 4000,
-  showSourceByDefault: false,
-  autoCloseOnCopy: false,
-  autoExplain: true,
-  minChars: 2,
-  maxChars: 2000,
-  windowOpacity: 95,
-  rainbowWindow: false,
-};
+const { selection: DEFAULT_SETTINGS, translation: DEFAULT_TRANSLATION } = defaults;
 
 // The transient line telling the reader why the card explains.
 const EXPLAINED_NOTICE = {
   code: 'selection.explainedCode',
   error: 'selection.explainedError',
   formula: 'selection.explainedFormula',
-};
-
-const DEFAULT_TRANSLATION = {
-  targetLanguage: 'zh',
-  sourceLanguage: 'auto',
-  sameLanguageBehavior: 'original',
 };
 
 // Shared validation between trigger-click and CapsLock-direct paths.
@@ -550,7 +536,7 @@ const SelectionTranslator = () => {
   const reading = ttsStatus === TTS_STATUS.SPEAKING;
   useEffect(() => {
     if (mode !== 'overlay' || isFrozen || cardHovered || reading) return;
-    const timeout = settings.triggerTimeout || 4000;
+    const timeout = settings.triggerTimeout;
     if (timeout <= 0) return;
     const timer = setTimeout(() => handleAutoHide(), timeout);
     return () => clearTimeout(timer);
@@ -575,8 +561,8 @@ const SelectionTranslator = () => {
     const gen = generationRef.current;
     // Override > state > default.
     const requestedTarget = overrideTargetLang || translation.targetLanguage || 'zh';
-    const sourceLang = overrideSourceLang || translation.sourceLanguage || 'auto';
-    const behavior = overrideBehavior || translation.sameLanguageBehavior || 'original';
+    const sourceLang = overrideSourceLang || translation.sourceLanguage;
+    const behavior = overrideBehavior || translation.sameLanguageBehavior;
 
     // Text already in the target language: per
     // settings.translation.sameLanguageBehavior (resolveSameLanguageTarget).
@@ -852,7 +838,7 @@ const SelectionTranslator = () => {
           onContextMenu={handleClose}
           onMouseEnter={() => setCardHovered(true)}
           onMouseLeave={() => setCardHovered(false)}
-          style={{ '--sel-opacity': (settings.windowOpacity || 95) / 100 }}
+          style={{ '--sel-opacity': settings.windowOpacity / 100 }}
         >
           <div className="sel-toolbar">
             {isFrozen && (

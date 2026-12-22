@@ -258,8 +258,6 @@ const useTranslationStore = create(
       historyLimit: 1000,
       historyUnreadable: false, // saved history exists but could not be read this run
       favorites: [],
-      queue: [],
-      isProcessingQueue: false,
 
       // Stash for Secure mode — not persisted, restored on mode exit
       _savedHistory: null,
@@ -371,11 +369,6 @@ const useTranslationStore = create(
 
       // ===== Translation delegates to service =====
 
-      streamTranslate: async (options = {}) => {
-        const service = await getMainTranslation();
-        return service.streamTranslate(options);
-      },
-
       translate: async (options = {}) => {
         const service = await getMainTranslation();
         return service.translate(options);
@@ -384,11 +377,6 @@ const useTranslationStore = create(
       stopTranslation: async () => {
         const service = await getMainTranslation();
         service.stop();
-      },
-
-      batchTranslate: async (texts, options = {}) => {
-        const service = await getMainTranslation();
-        return service.batchTranslate(texts, options);
       },
 
       recognizeImage: async (image, options = {}) => {

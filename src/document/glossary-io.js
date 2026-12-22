@@ -1,10 +1,6 @@
 // Glossary import/export — JSON, CSV, TBX (TermBase eXchange) formats.
 
-import i18n from '../i18n.js';
-const _t = (key, fallback) => {
-  try { const r = i18n.t(key); return r === key ? fallback : r; } catch { return fallback; }
-};
-
+import { _t } from '../i18n.js';
 export function exportToJSON(items) {
   const data = {
     format: 'T-Translate Glossary',

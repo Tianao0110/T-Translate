@@ -1,0 +1,55 @@
+{
+  "interface": { "theme": "light", "language": "", "systemNotifications": true },
+  "startup": { "autoEnableSelection": false },
+  "translation": { "sourceLanguage": "auto", "targetLanguage": "zh", "sameLanguageBehavior": "original" },
+  "document": {
+    "maxCharsPerSegment": 800,
+    "concurrency": 2,
+    "displayStyle": "below",
+    "filters": { "skipShort": true, "minLength": 10, "skipNumbers": true, "skipCode": true, "skipTargetLang": true }
+  },
+  "floatingWindow": { "defaultOpacity": 0.85, "displayMode": "auto", "captureVisible": false },
+  "selection": {
+    "enabled": false,
+    "triggerTimeout": 4000,
+    "showSourceByDefault": false,
+    "autoCloseOnCopy": false,
+    "autoExplain": true,
+    "minChars": 2,
+    "maxChars": 2000,
+    "windowOpacity": 95,
+    "rainbowWindow": false,
+    "stickyViaCapsLock": false,
+    "stickyWarningShown": false
+  },
+  "shortcuts": {
+    "screenshot": "Alt+Q",
+    "toggleWindow": "Ctrl+Shift+W",
+    "floatingWindow": "Ctrl+Alt+G",
+    "selectionTranslate": "Ctrl+Shift+T",
+    "floatingCapture": "Ctrl+Alt+Space"
+  },
+  "privacy": { "autoDeleteDays": 0 },
+  "llm": { "pack": "qwen3-1.7b", "allowUnlistedModels": false, "trialLogText": false },
+  "ocr": {
+    "engine": "llm-vision",
+    "recognitionLanguage": "auto",
+    "enablePreprocess": true,
+    "scaleFactor": 2,
+    "modelTier": "standard",
+    "llmEndpoint": "http://localhost:1234/v1",
+    "llmModel": ""
+  },
+  "aiActions": { "imported": [], "longFormChars": 150 },
+  "tts": {
+    "enabled": true,
+    "engine": "web-speech",
+    "rate": 1.0,
+    "pitch": 1.0,
+    "volume": 0.8,
+    "voiceId": "",
+    "voiceByLang": {},
+    "endpoint": { "baseUrl": "", "model": "", "voice": "", "hasKey": false }
+  },
+  "screenshot": { "outputMode": "pin", "showConfirmButtons": true }
+}

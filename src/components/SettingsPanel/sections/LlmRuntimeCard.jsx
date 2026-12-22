@@ -3,34 +3,18 @@
 // grid the local-engines card uses, plus self-test / unload in the card's own
 // button style. Self-contained: needs only notify.
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshCw, Cpu, Zap, Power } from 'lucide-react';
+import useLlmStatus from '../../shared/use-llm-status.js';
 
 const SLOW_TOK_PER_SEC = 8;
 
 const LlmRuntimeCard = ({ notify }) => {
   const { t } = useTranslation();
   const bridge = window.electron?.llm;
-  const [status, setStatus] = useState(null);
+  const { status, load } = useLlmStatus();
   const [busy, setBusy] = useState(null); // 'test' | 'unload'
-
-  const load = useCallback(async () => {
-    try {
-      const s = await bridge?.status?.();
-      if (s) setStatus(s);
-    } catch {
-      // no bridge in this window
-    }
-  }, [bridge]);
-
-  useEffect(() => {
-    load();
-    const off = window.electron?.tengine?.onEvent?.((evt) => {
-      if (evt?.engine === 'llm') load();
-    });
-    return () => off?.();
-  }, [load]);
 
   const run = async (key, fn) => {
     setBusy(key);

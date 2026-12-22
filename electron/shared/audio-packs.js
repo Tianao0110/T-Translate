@@ -9,6 +9,7 @@
 // hardcoding sherpa's filenames.
 
 const { compareVersions } = require('../packs/model-pack-core');
+const { INSTALLED_STATES, mergePackList } = require('./pack-list');
 
 // Final-pass engine (+ the VAD that gates it). Listen mode needs exactly one.
 const ASR_BASE_TYPE = 'asr-base';
@@ -66,45 +67,19 @@ const MANUAL_PACKS = [
 
 const manualPackById = (id) => MANUAL_PACKS.find((m) => m.id === id) || null;
 
-// Merge what's installed with what the manifest offers into one UI-ready list.
-// installedPacks: [{ id, version, type, ... }] from the disk scan
-// manifest: { packs: [...] } or null (offline / unreachable)
 // types: manifest types this list is for (default: everything this build knows)
-// Returns [{ id, status: 'installed'|'update-available'|'not-installed'|'orphaned',
-//            installedVersion?, ...manifestFields }]
 function computePackList(installedPacks, manifest, types = KNOWN_TYPES) {
-  const installed = new Map((installedPacks || []).map((p) => [p.id, p]));
-  const result = [];
-
-  for (const entry of manifest?.packs || []) {
-    if (!types.includes(entry.type)) continue;
-    // A link-only pack: the manifest may or may not carry the link; the
-    // catalog shipped with the app always does.
-    const manual = entry.manual || manualPackById(entry.id)?.manual || null;
-    const mp = manual ? { ...entry, manual } : entry;
-
-    const local = installed.get(mp.id);
-    if (!local) {
-      result.push({ ...mp, status: 'not-installed' });
-    } else {
-      installed.delete(mp.id);
-      result.push({
-        ...mp,
-        status: compareVersions(mp.version, local.version) > 0 ? 'update-available' : 'installed',
-        installedVersion: local.version,
-      });
-    }
-  }
-
-  // Installed but not in the manifest (or none loaded): still listed.
-  for (const local of installed.values()) {
-    result.push({ ...local, status: 'orphaned', installedVersion: local.version });
-  }
-
-  return result;
+  return mergePackList(installedPacks, manifest, {
+    offer: (entry) => {
+      if (!types.includes(entry.type)) return null;
+      // A link-only pack: the manifest may or may not carry the link; the
+      // catalog shipped with the app always does.
+      const manual = entry.manual || manualPackById(entry.id)?.manual || null;
+      return manual ? { ...entry, manual } : entry;
+    },
+  });
 }
 
-const INSTALLED_STATES = ['installed', 'update-available', 'orphaned'];
 const toList = (v) => (Array.isArray(v) ? v : v ? [v] : []);
 
 // The TTS list as the settings page shows it: base packs drop out (they come

@@ -10,12 +10,8 @@ import useTranslationStore from '../stores/translation-store.js';
 
 import { PRIVACY_MODES, TRANSLATION_STATUS } from '../config/constants.js';
 import createLogger from '../core/logger.js';
-import i18n from '../i18n.js';
+import { _t } from '../i18n.js';
 const logger = createLogger('MainTranslation');
-
-const _t = (key, fallback) => {
-  try { const r = i18n.t(key); return r === key ? fallback : r; } catch { return fallback; }
-};
 
 class MainTranslationService {
   // The translation in progress: { id, streaming, stopped, abort }.
@@ -41,297 +37,103 @@ class MainTranslationService {
     });
   }
 
-  // Picks stream vs one-shot based on user preference in the store
-  async execute(options = {}) {
-    const state = useTranslationStore.getState();
-    const { useStreamOutput } = state;
-
-    if (useStreamOutput) {
-      return this.streamTranslate(options);
-    } else {
-      return this.translate(options);
-    }
-  }
-
-  async streamTranslate(options = {}) {
-    const state = useTranslationStore.getState();
-    const { sourceText, sourceLanguage, targetLanguage } = state.currentTranslation;
+  // Translates the source box, streamed or in one piece by the user's setting.
+  async translate(options = {}) {
+    const { currentTranslation, useStreamOutput: streaming } = useTranslationStore.getState();
+    const { sourceText, sourceLanguage, targetLanguage } = currentTranslation;
 
     if (!sourceText.trim()) {
       return { success: false, error: _t('translation.enterText', '请输入要翻译的文本') };
     }
 
     const startTime = Date.now();
-    const translationId = uuidv4();
+    const id = uuidv4();
+    // Writes only while this run is still the one on screen (not cleared, stopped or re-translated).
+    const update = (apply) => useTranslationStore.setState((draft) => {
+      if (draft.currentTranslation.id === id) apply(draft.currentTranslation, draft);
+    });
 
     useTranslationStore.setState((draft) => {
-      draft.currentTranslation.status = TRANSLATION_STATUS.TRANSLATING;
-      draft.currentTranslation.error = null;
-      draft.currentTranslation.translatedText = '';
-      draft.currentTranslation.id = translationId;
-      // Stale glossary notice (and its undo) must not linger over a new run
-      draft.currentTranslation.glossaryApplied = null;
+      const current = draft.currentTranslation;
+      current.id = id;
+      current.status = TRANSLATION_STATUS.TRANSLATING;
+      current.error = null;
+      // The last run's glossary notice (and its undo) goes with it.
+      current.glossaryApplied = null;
+      if (streaming) current.translatedText = '';
     });
 
     const controller = new AbortController();
-    const run = { id: translationId, streaming: true, stopped: false, abort: () => controller.abort() };
-    this._run = run;
-
-    try {
-      const glossaryTerms = useTranslationStore.getState().getGlossaryTerms?.(targetLanguage) || [];
-
-      const result = await translationService.translateStream(
-        sourceText,
-        {
-          sourceLang: sourceLanguage,
-          targetLang: targetLanguage,
-          template: options.template || state.currentTranslation.metadata.template,
-          glossaryTerms,
-        },
-        // Per-chunk UI update for typewriter effect
-        (fullText) => {
-          useTranslationStore.setState((draft) => {
-            // Drop chunks from a superseded run (cleared or re-translated)
-            if (draft.currentTranslation.id !== translationId) return;
-            draft.currentTranslation.translatedText = fullText;
-          });
-        },
-        { signal: controller.signal }
-      );
-      if (run.stopped) return { success: false, cancelled: true };
-
-      const duration = Date.now() - startTime;
-
-      if (result.success) {
-        useTranslationStore.setState((draft) => {
-          // Superseded run must not touch UI state or write history
-          if (draft.currentTranslation.id !== translationId) return;
-          draft.currentTranslation.status = TRANSLATION_STATUS.SUCCESS;
-          draft.currentTranslation.translatedText = result.text;
-          draft.currentTranslation.metadata = {
-            timestamp: Date.now(),
-            duration,
-            model: result.provider,
-            template: options.template || draft.currentTranslation.metadata.template,
-            fromCache: result.fromCache,
-          };
-
-          if (result.glossaryReplacements?.length > 0) {
-            draft.currentTranslation.glossaryApplied = {
-              replacements: result.glossaryReplacements,
-              originalText: result.originalText,
-            };
-          } else {
-            draft.currentTranslation.glossaryApplied = null;
-          }
-
-          // Seed version list with the original translation as v1
-          const originalVersion = {
-            id: 'v1',
-            type: 'original',
-            text: result.text,
-            createdAt: Date.now(),
-          };
-          draft.currentTranslation.versions = [originalVersion];
-          draft.currentTranslation.currentVersionId = 'v1';
-
-          if (result.effectivePrivacyMode !== PRIVACY_MODES.SECURE && result.text) {
-            this._addToHistory(draft, {
-              id: translationId,
-              sourceText,
-              translatedText: result.text,
-              sourceLanguage,
-              targetLanguage,
-              timestamp: Date.now(),
-              duration,
-              model: result.provider,
-              source: 'main',
-            });
-          }
-        });
-
-        return { success: true, translated: result.text };
-      } else {
-        throw new Error(result.error || _t('svc.translateFailed', '翻译失败'));
-      }
-    } catch (error) {
-      logger.error('Stream translation error:', error);
-      useTranslationStore.setState((draft) => {
-        if (draft.currentTranslation.id !== translationId) return;
-        draft.currentTranslation.status = TRANSLATION_STATUS.ERROR;
-        draft.currentTranslation.error = error.message;
-      });
-      return { success: false, error: error.message };
-    } finally {
-      if (this._run === run) this._run = null;
-    }
-  }
-
-  async translate(options = {}) {
-    const state = useTranslationStore.getState();
-    const { sourceText, sourceLanguage, targetLanguage } = state.currentTranslation;
-
-    if (!sourceText.trim()) {
-      return { success: false, error: _t('translation.enterText', '请输入要翻译的文本') };
-    }
-
-    const startTime = Date.now();
-    const translationId = uuidv4();
-
-    useTranslationStore.setState((draft) => {
-      draft.currentTranslation.status = TRANSLATION_STATUS.TRANSLATING;
-      draft.currentTranslation.error = null;
-      draft.currentTranslation.id = translationId;
-      draft.currentTranslation.glossaryApplied = null;
-    });
-
     const run = {
-      id: translationId,
-      streaming: false,
+      id,
+      streaming,
       stopped: false,
-      abort: () => translationService.abortRequest(translationId),
+      abort: () => (streaming ? controller.abort() : translationService.abortRequest(id)),
     };
     this._run = run;
 
     try {
-      const glossaryTerms = useTranslationStore.getState().getGlossaryTerms?.(targetLanguage) || [];
-
-      const result = await translationService.translate(sourceText, {
+      const request = {
         sourceLang: sourceLanguage,
         targetLang: targetLanguage,
-        template: options.template || state.currentTranslation.metadata.template,
-        glossaryTerms,
-      }, { requestId: translationId });
+        template: options.template || currentTranslation.metadata.template,
+        glossaryTerms: useTranslationStore.getState().getGlossaryTerms?.(targetLanguage) || [],
+      };
+      const result = streaming
+        ? await translationService.translateStream(
+          sourceText,
+          request,
+          (textSoFar) => update((current) => { current.translatedText = textSoFar; }),
+          { signal: controller.signal }
+        )
+        : await translationService.translate(sourceText, request, { requestId: id });
       if (run.stopped) return { success: false, cancelled: true };
+      if (!result.success) throw new Error(result.error || _t('svc.translateFailed', '翻译失败'));
 
       const duration = Date.now() - startTime;
+      update((current, draft) => {
+        current.status = TRANSLATION_STATUS.SUCCESS;
+        current.translatedText = result.text;
+        current.metadata = {
+          timestamp: Date.now(),
+          duration,
+          model: result.provider,
+          template: options.template || current.metadata.template,
+          fromCache: result.fromCache,
+        };
+        current.glossaryApplied = result.glossaryReplacements?.length > 0
+          ? { replacements: result.glossaryReplacements, originalText: result.originalText }
+          : null;
+        // The version list starts with the plain translation.
+        current.versions = [{ id: 'v1', type: 'original', text: result.text, createdAt: Date.now() }];
+        current.currentVersionId = 'v1';
 
-      if (result.success) {
-        useTranslationStore.setState((draft) => {
-          if (draft.currentTranslation.id !== translationId) return;
-          draft.currentTranslation.translatedText = result.text;
-          draft.currentTranslation.status = TRANSLATION_STATUS.SUCCESS;
-          draft.currentTranslation.metadata = {
+        if (result.effectivePrivacyMode !== PRIVACY_MODES.SECURE && result.text) {
+          this._addToHistory(draft, {
+            id,
+            sourceText,
+            translatedText: result.text,
+            sourceLanguage,
+            targetLanguage,
             timestamp: Date.now(),
             duration,
             model: result.provider,
-            template: options.template || draft.currentTranslation.metadata.template,
-            fromCache: result.fromCache,
-          };
+            source: 'main',
+          });
+        }
+      });
 
-          if (result.glossaryReplacements?.length > 0) {
-            draft.currentTranslation.glossaryApplied = {
-              replacements: result.glossaryReplacements,
-              originalText: result.originalText,
-            };
-          } else {
-            draft.currentTranslation.glossaryApplied = null;
-          }
-
-          const originalVersion = {
-            id: 'v1',
-            type: 'original',
-            text: result.text,
-            createdAt: Date.now(),
-          };
-          draft.currentTranslation.versions = [originalVersion];
-          draft.currentTranslation.currentVersionId = 'v1';
-
-          if (result.effectivePrivacyMode !== PRIVACY_MODES.SECURE) {
-            this._addToHistory(draft, {
-              id: translationId,
-              sourceText,
-              translatedText: result.text,
-              sourceLanguage,
-              targetLanguage,
-              timestamp: Date.now(),
-              duration,
-              model: result.provider,
-              source: 'main',
-            });
-          }
-        });
-
-        return { success: true, translated: result.text };
-      } else {
-        throw new Error(result.error || _t('svc.translateFailed', '翻译失败'));
-      }
+      return { success: true, translated: result.text };
     } catch (error) {
       logger.error('Translation error:', error);
-      useTranslationStore.setState((draft) => {
-        if (draft.currentTranslation.id !== translationId) return;
-        draft.currentTranslation.status = TRANSLATION_STATUS.ERROR;
-        draft.currentTranslation.error = error.message;
+      update((current) => {
+        current.status = TRANSLATION_STATUS.ERROR;
+        current.error = error.message;
       });
       return { success: false, error: error.message };
     } finally {
       if (this._run === run) this._run = null;
     }
-  }
-
-  async batchTranslate(texts, options = {}) {
-    const state = useTranslationStore.getState();
-
-    const queue = texts.map((text) => ({
-      id: uuidv4(),
-      text,
-      status: 'pending',
-      result: null,
-    }));
-
-    useTranslationStore.setState((draft) => {
-      draft.queue = queue;
-      draft.isProcessingQueue = true;
-    });
-
-    const results = [];
-
-    for (let i = 0; i < queue.length; i++) {
-      const item = queue[i];
-
-      useTranslationStore.setState((draft) => {
-        const queueItem = draft.queue.find((q) => q.id === item.id);
-        if (queueItem) queueItem.status = 'processing';
-      });
-
-      try {
-        const result = await translationService.translate(item.text, {
-          sourceLang: state.currentTranslation.sourceLanguage,
-          targetLang: state.currentTranslation.targetLanguage,
-          template: options.template,
-        });
-
-        useTranslationStore.setState((draft) => {
-          const queueItem = draft.queue.find((q) => q.id === item.id);
-          if (queueItem) {
-            queueItem.status = 'completed';
-            queueItem.result = result.text;
-          }
-        });
-
-        results.push({ success: true, text: result.text });
-      } catch (error) {
-        useTranslationStore.setState((draft) => {
-          const queueItem = draft.queue.find((q) => q.id === item.id);
-          if (queueItem) {
-            queueItem.status = TRANSLATION_STATUS.ERROR;
-            queueItem.error = error.message;
-          }
-        });
-
-        results.push({ success: false, error: error.message });
-      }
-
-      if (options.onProgress) {
-        options.onProgress(i + 1, texts.length);
-      }
-    }
-
-    useTranslationStore.setState((draft) => {
-      draft.isProcessingQueue = false;
-    });
-
-    return results;
   }
 
   // OCR runs in the main-process stack; this side forwards the image and

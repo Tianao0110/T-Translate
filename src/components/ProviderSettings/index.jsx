@@ -11,6 +11,7 @@ import { buildDefaultProviderList } from './defaults.js';
 import { Seg } from '../SettingsPanel/sections/shared.jsx';
 import LlmRuntimeCard from '../SettingsPanel/sections/LlmRuntimeCard.jsx';
 import './styles.css';
+import useLlmStatus from '../shared/use-llm-status.js';
 
 // Text fields short enough to pair up beside another short field.
 const SHORT_FIELDS = new Set(['model', 'region', 'appId']);
@@ -40,26 +41,7 @@ const ProviderSettings = ({ settings, settingsReady, updateSettings, notify }) =
 
   // The built-in model's card carries the model's own name once a
   // whitelisted file is installed and the source is on.
-  const [builtinModel, setBuiltinModel] = useState(null);
-  useEffect(() => {
-    let alive = true;
-    const load = async () => {
-      try {
-        const s = await window.electron?.llm?.status?.();
-        if (alive) setBuiltinModel(s?.selected || null);
-      } catch {
-        // no bridge in this window
-      }
-    };
-    load();
-    const off = window.electron?.tengine?.onEvent?.((evt) => {
-      if (evt?.engine === 'llm') load();
-    });
-    return () => {
-      alive = false;
-      off?.();
-    };
-  }, []);
+  const builtinModel = useLlmStatus().status?.selected || null;
   const providerName = (provider, meta) => {
     if (provider.id === 'tengine' && provider.enabled && builtinModel?.status === 'ready' && builtinModel.name) return builtinModel.name;
     return t(`providerSettings.names.${provider.id}`, { defaultValue: meta.name });

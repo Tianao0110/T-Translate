@@ -2,6 +2,7 @@
 
 const { ipcMain, BrowserWindow } = require('electron');
 const { CHANNELS } = require('../shared/channels');
+const { settingsBucket } = require('../shared/settings-reader');
 
 let currentTheme = 'light';
 
@@ -10,8 +11,7 @@ function registerThemeIPC({ store, logger }) {
 
   ipcMain.handle(CHANNELS.THEME.GET, async () => {
     try {
-      const settings = store.get('settings') || {};
-      currentTheme = settings.interface?.theme || 'light';
+      currentTheme = settingsBucket(store.get('settings'), 'interface').theme;
       return { success: true, theme: currentTheme };
     } catch (error) {
       logger.error('Failed to get theme:', error);
@@ -42,8 +42,7 @@ function registerThemeIPC({ store, logger }) {
   // Pull current theme — used when a window mounts and needs to initialize its UI.
   ipcMain.handle(CHANNELS.THEME.SYNC, async () => {
     try {
-      const settings = store.get('settings') || {};
-      const theme = settings.interface?.theme || 'light';
+      const { theme } = settingsBucket(store.get('settings'), 'interface');
       return { success: true, theme };
     } catch (error) {
       logger.error('Failed to sync theme:', error);

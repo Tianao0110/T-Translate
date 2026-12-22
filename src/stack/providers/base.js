@@ -1,7 +1,7 @@
 // Base class for all translation providers.
 
 import { _t } from '../i18n.js';
-import { LANGUAGES } from '../../config/languages.js';
+import { promptLanguageName } from '../../config/templates.js';
 
 export { _t };
 
@@ -77,15 +77,9 @@ export class BaseProvider {
   }
 }
 
-// English language names for LLM prompts, derived from the shared catalogue
-// so every picker language has one.
-export const LANGUAGE_CODES = Object.fromEntries(
-  LANGUAGES.map((lang) => [lang.code, { name: lang.en, nativeName: lang.nativeName }])
-);
-
-export function getLanguageName(code) {
-  return LANGUAGE_CODES[code]?.name || code;
-}
+// The instruction when the caller sends no system prompt.
+export const defaultPrompt = (targetLang) =>
+  `You are a professional translator. Translate the following text to ${promptLanguageName(targetLang)}. Output only the translation, nothing else.`;
 
 // Chat messages for a translation request. `options.systemPrompt` is a string
 // or `{ content, mode }`; mode 'user' folds the instruction into the user
@@ -97,9 +91,7 @@ export function buildTranslationMessages(text, targetLang, options = {}) {
     mode = prompt.mode || 'system';
     prompt = prompt.content;
   }
-  if (!prompt) {
-    prompt = `You are a professional translator. Translate the following text to ${getLanguageName(targetLang)}. Output only the translation, nothing else.`;
-  }
+  if (!prompt) prompt = defaultPrompt(targetLang);
   return mode === 'user'
     ? [{ role: 'user', content: `${prompt}\n\n${text}` }]
     : [{ role: 'system', content: prompt }, { role: 'user', content: text }];

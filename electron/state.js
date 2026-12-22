@@ -4,6 +4,7 @@
 
 const Store = require('electron-store');
 const { pruneRetiredSettings } = require('./platform/store-cleanup');
+const DEFAULTS = require('./shared/settings-defaults.json');
 
 const isDev = process.env.NODE_ENV === 'development' || !require('electron').app.isPackaged;
 
@@ -48,15 +49,7 @@ const store = new Store({
       selection: {},
       screenshot: {},
       floatingWindow: {},
-      // Must stay value-identical to DEFAULT_TTS_CONFIG in src/tts/index.js.
-      tts: {
-        enabled: true,
-        engine: 'web-speech',
-        voiceId: '',
-        rate: 1.0,
-        pitch: 1.0,
-        volume: 0.8,
-      },
+      tts: { ...DEFAULTS.tts },
     },
   },
 });

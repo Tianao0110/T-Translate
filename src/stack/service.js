@@ -25,7 +25,7 @@ import { isProviderAllowed, PRIVACY_MODE_IDS } from './privacy-modes.js';
 import { isLoopbackUrl } from './loopback.js';
 import { getEnabledFilters } from '../config/filters.js';
 import { reorderForLanguage } from '../config/model-language-coverage.js';
-import { getSystemPrompt, LANGUAGE_NAMES } from '../config/templates.js';
+import { getSystemPrompt, promptLanguageName } from '../config/templates.js';
 import { detectTemplateFromModel } from '../config/model-template-mapping.js';
 import { createStreamThrottle } from '../core/stream-throttle.js';
 import { getLocalLlm } from './runtime.js';
@@ -36,6 +36,8 @@ function endpointIsLocal(config) {
   const url = config?.endpoint || config?.baseUrl || '';
   return !url || isLoopbackUrl(url);
 }
+
+const canStream = (provider) => !!provider.supportsStreaming && typeof provider.translateStream === 'function';
 
 const logger = createLogger('StackTranslation');
 
@@ -58,7 +60,7 @@ const _MT_TONE = {
   ocr: 'natural and conversational',
 };
 function buildMTPrompt(toneTemplate, targetLang) {
-  const langName = LANGUAGE_NAMES[targetLang] || targetLang;
+  const langName = promptLanguageName(targetLang);
   const tone = _MT_TONE[toneTemplate] || _MT_TONE.natural;
   return {
     content: `Translate the following text into ${langName} in a ${tone} tone. ONLY output the translated result without any explanation:`,
@@ -94,7 +96,7 @@ function isBuiltinProvider(provider) {
 }
 
 function withOutputLanguage(prompt, targetLang) {
-  const langName = LANGUAGE_NAMES[targetLang] || targetLang;
+  const langName = promptLanguageName(targetLang);
   return { ...prompt, content: `${prompt.content}\n- Output language: ${langName}. Never answer in any other language.` };
 }
 
@@ -476,7 +478,7 @@ export class TranslationService {
     return DEFAULT_PRIORITY.normal;
   }
 
-  // ===== Scheduling helpers (shared by translate / translateStream) =====
+  // ===== Scheduling helpers =====
 
   // One answer to "may this provider run right now": the privacy allowlist,
   // its configuration, and (offline only) that a local provider points at
@@ -542,8 +544,6 @@ export class TranslationService {
     );
   }
 
-  // Success finalization shared by every scheduler exit: placeholder restore,
-  // glossary pass, cache write (raw provider output), result envelope.
   // Placeholder restore plus the glossary pass: the text fields of a result,
   // for a fresh provider answer and for a cache hit alike.
   _textFields(rawText, ctx) {
@@ -568,6 +568,7 @@ export class TranslationService {
     };
   }
 
+  // A fresh answer: cached as the provider gave it, returned with its text fields.
   _finalize(rawText, providerId, ctx) {
     const { cacheKey, useCache, privacyMode, sourceLang, targetLang } = ctx;
 
@@ -585,116 +586,20 @@ export class TranslationService {
     };
   }
 
-  // ===== translate() =====
+  // ===== translate() / translateStream() =====
 
-  async translate(text, options = {}) {
-    if (!this._initialized) {
-      await this.init();
-    }
-
-    const {
-      sourceLang = 'auto',
-      targetLang = 'zh',
-      template = 'natural',
-      enableFallback = true,
-      privacyMode = PRIVACY_MODE_IDS.STANDARD,
-      signal = undefined,
-    } = options;
-    const glossaryTerms = this._termsFor(options, targetLang);
-
-    const { processed, protectedMap } = this._preProcess(text);
-    const promptTerms = termsForPrompt(glossaryTerms, processed);
-    const context = promptContext(options.context);
-
-    const usableProviders = this._selectProviders({ privacyMode, targetLang });
-
-    const tried = [];
-    let lastError = null;
-
-    for (const id of usableProviders) {
-      const provider = getProvider(id);
-      if (!provider) continue;
-      if (signal?.aborted) return this._cancelled();
-
-      const finalizeCtx = {
-        protectedMap, glossaryTerms, sourceText: text, privacyMode, sourceLang, targetLang,
-        ...this._cacheSlot(id, { processed, targetLang, template, promptTerms, context, options }),
-      };
-      const cached = this._checkCache(finalizeCtx.cacheKey, finalizeCtx);
-      if (cached) return this._fromCache(cached, finalizeCtx);
-
-      tried.push(id);
-
-      try {
-        logger.debug(`Trying provider: ${id}`);
-
-        const systemPrompt = resolveSystemPrompt(provider, template, targetLang, options.systemPrompt);
-
-        let result = await provider.translate(processed, sourceLang, targetLang, {
-          systemPrompt,
-          template,
-          signal,
-          glossary: promptTerms,
-          context,
-        });
-
-        // The model answered with the prompt's requirement list: once more
-        // with the short prompt, then this provider counts as failed.
-        if (result.success && isPromptEcho(result.text, processed, systemPrompt?.content)) {
-          logger.warn(`Provider ${id} echoed the prompt, retrying with the short prompt`);
-          result = await provider.translate(processed, sourceLang, targetLang, {
-            systemPrompt: buildMTPrompt(template, targetLang),
-            template,
-            signal,
-            glossary: promptTerms,
-            context,
-          });
-          if (result.success && isPromptEcho(result.text, processed, systemPrompt?.content)) {
-            result = { success: false, error: _t('svc.promptEcho', '模型把提示词当成了译文'), skipFailureCount: true };
-          } else if (result.success) {
-            result = { ...result, text: stripInstructionLead(result.text, processed) };
-          }
-        }
-
-        if (result.success) {
-          this._recordSuccess(id);
-          return this._finalize(result.text, id, finalizeCtx);
-        }
-        if (signal?.aborted) return this._cancelled();
-        lastError = result.error;
-
-        // skipFailureCount: a deterministic "can't do this input" is not a failure.
-        if (!result.skipFailureCount) this._recordFailure(id);
-
-        if (!enableFallback) {
-          return { success: false, error: result.error, provider: id };
-        }
-
-      } catch (error) {
-        if (signal?.aborted) return this._cancelled();
-        this._recordFailure(id);
-        logger.error(`Provider ${id} error:`, error);
-        lastError = error.message;
-
-        if (!enableFallback) {
-          return { success: false, error: error.message, provider: id };
-        }
-      }
-    }
-
-    // Every provider was tried or skipped: clear the skip-list and retry once.
-    if (usableProviders.length === 0 && Object.keys(this._failures).length > 0) {
-      logger.debug('All providers skipped, resetting failure counts...');
-      this._failures = {};
-      return this.translate(text, options);
-    }
-
-    return this._allFailed(tried, lastError);
+  translate(text, options = {}) {
+    return this._schedule(text, options);
   }
 
-  // Streaming variant. Same shape as translate() but pipes chunks through
-  // onChunk; falls back to non-streaming if the chosen provider lacks support.
-  async translateStream(text, options = {}, onChunk) {
+  // onChunk gets the whole text so far, each call replacing the last. A
+  // cached or non-streaming answer arrives as one chunk.
+  translateStream(text, options = {}, onChunk = () => {}) {
+    return this._schedule(text, options, onChunk);
+  }
+
+  // Asks the usable providers in order until one answers.
+  async _schedule(text, options, onChunk = null) {
     if (!this._initialized) {
       await this.init();
     }
@@ -712,6 +617,7 @@ export class TranslationService {
     const { processed, protectedMap } = this._preProcess(text);
     const promptTerms = termsForPrompt(glossaryTerms, processed);
     const context = promptContext(options.context);
+    const request = { processed, protectedMap, sourceLang, targetLang, template, signal, promptTerms, context, onChunk };
 
     const usableProviders = this._selectProviders({ privacyMode, targetLang });
 
@@ -730,101 +636,90 @@ export class TranslationService {
       const cached = this._checkCache(finalizeCtx.cacheKey, finalizeCtx);
       if (cached) {
         const result = this._fromCache(cached, finalizeCtx);
-        // Replay the cached result as a single chunk.
-        if (onChunk) onChunk(result.text);
+        onChunk?.(result.text);
         return result;
       }
 
       tried.push(id);
 
       try {
-        logger.debug(`Trying stream provider: ${id}`);
+        logger.debug(`Trying provider: ${id}`);
 
         const systemPrompt = resolveSystemPrompt(provider, template, targetLang, options.systemPrompt);
+        const result = await this._askPastEcho(id, provider, request, systemPrompt);
 
-        if (provider.supportsStreaming && typeof provider.translateStream === 'function') {
-          let fullText = '';
-
-          // Coalesced flush: the stack's one batching point (the IPC facade
-          // forwards each emission as a frame).
-          const throttle = createStreamThrottle(() => {
-            onChunk(this._postProcess(fullText, protectedMap));
-          });
-
-          let result;
-          try {
-            result = await provider.translateStream(
-              processed,
-              sourceLang,
-              targetLang,
-              (chunk) => {
-                fullText += chunk;
-                if (onChunk) throttle.schedule();
-              },
-              { systemPrompt, template, signal, glossary: promptTerms, context }
-            );
-          } finally {
-            // No flush after the final result has been applied.
-            throttle.cancel();
-          }
-
-          if (result.success) {
-            this._recordSuccess(id);
-            return this._finalize(result.text || fullText, id, finalizeCtx);
-          }
-          if (signal?.aborted) return this._cancelled();
-          lastError = result.error;
-          if (!result.skipFailureCount) this._recordFailure(id);
-          if (!enableFallback) {
-            return { success: false, error: lastError || _t('svc.translateFailed', '翻译失败'), provider: id };
-          }
-          continue;
-        } else {
-          // Provider doesn't stream; do a single shot and emit it as one chunk
-          const result = await provider.translate(processed, sourceLang, targetLang, {
-            systemPrompt,
-            template,
-            signal,
-            glossary: promptTerms,
-            context,
-          });
-
-          if (result.success) {
-            this._recordSuccess(id);
-
-            const finalized = this._finalize(result.text, id, finalizeCtx);
-            if (onChunk) {
-              onChunk(finalized.text);
-            }
-            return finalized;
-          }
-          if (signal?.aborted) return this._cancelled();
-          lastError = result.error;
-          if (!result.skipFailureCount) this._recordFailure(id);
-          if (!enableFallback) {
-            return { success: false, error: lastError || _t('svc.translateFailed', '翻译失败'), provider: id };
-          }
+        if (result.success) {
+          this._recordSuccess(id);
+          const finalized = this._finalize(result.text, id, finalizeCtx);
+          if (onChunk && !canStream(provider)) onChunk(finalized.text);
+          return finalized;
         }
+        if (signal?.aborted) return this._cancelled();
+        lastError = result.error || _t('svc.translateFailed', '翻译失败');
 
+        // skipFailureCount: a deterministic "can't do this input" is not a failure.
+        if (!result.skipFailureCount) this._recordFailure(id);
       } catch (error) {
         if (signal?.aborted) return this._cancelled();
-        lastError = error.message;
         this._recordFailure(id);
-        logger.error(`Stream provider ${id} error:`, error);
+        logger.error(`Provider ${id} error:`, error);
+        lastError = error.message;
+      }
 
-        if (!enableFallback) {
-          return { success: false, error: error.message, provider: id };
-        }
+      if (!enableFallback) {
+        return { success: false, error: lastError, provider: id };
       }
     }
 
+    // Every provider was tried or skipped: clear the skip-list and retry once.
     if (usableProviders.length === 0 && Object.keys(this._failures).length > 0) {
-      logger.debug('All stream providers skipped, resetting...');
+      logger.debug('All providers skipped, resetting failure counts...');
       this._failures = {};
-      return this.translateStream(text, options, onChunk);
+      return this._schedule(text, options, onChunk);
     }
 
     return this._allFailed(tried, lastError);
+  }
+
+  // One request to one provider, streamed when the caller and it both can.
+  async _ask(provider, request, systemPrompt) {
+    const { processed, protectedMap, sourceLang, targetLang, template, signal, promptTerms, context, onChunk } = request;
+    const options = { systemPrompt, template, signal, glossary: promptTerms, context };
+    if (!onChunk || !canStream(provider)) {
+      return provider.translate(processed, sourceLang, targetLang, options);
+    }
+
+    let fullText = '';
+    // Coalesced flush: the stack's one batching point (the IPC facade
+    // forwards each emission as a frame).
+    const throttle = createStreamThrottle(() => onChunk(this._postProcess(fullText, protectedMap)));
+    try {
+      const result = await provider.translateStream(processed, sourceLang, targetLang, (chunk) => {
+        fullText += chunk;
+        throttle.schedule();
+      }, options);
+      return result.success ? { ...result, text: result.text || fullText } : result;
+    } finally {
+      // No flush after the final result has been applied.
+      throttle.cancel();
+    }
+  }
+
+  // A model that answers with the prompt's requirement list is asked once
+  // more with the short prompt; a second echo is a failed answer.
+  async _askPastEcho(id, provider, request, systemPrompt) {
+    const { processed, template, targetLang } = request;
+    const echoed = (r) => r.success && isPromptEcho(r.text, processed, systemPrompt?.content);
+
+    const first = await this._ask(provider, request, systemPrompt);
+    if (!echoed(first)) return first;
+
+    logger.warn(`Provider ${id} echoed the prompt, retrying with the short prompt`);
+    const second = await this._ask(provider, request, buildMTPrompt(template, targetLang));
+    if (echoed(second)) {
+      return { success: false, error: _t('svc.promptEcho', '模型把提示词当成了译文'), skipFailureCount: true };
+    }
+    return second.success ? { ...second, text: stripInstructionLead(second.text, processed) } : second;
   }
 
   // ===== Misc =====

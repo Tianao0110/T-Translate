@@ -1,6 +1,8 @@
 // Scattered-vs-unified display decision for the floating window. Pure
 // geometry. Design notes: docs/design/renderer.md §4.
 
+import { median } from '../core/median.js';
+
 // Tunables, from typical OCR line boxes; revisit with real captures.
 const PILE_MIN_BLOCKS = 4; // fewer blocks never count as a word pile
 const PILE_MAX_ASPECT = 6; // median width/height ≤ this reads "words", not "lines"
@@ -13,13 +15,6 @@ const ALIGN_MAX_DEVIATION = 0.25; // median edge deviation beyond this × avg wi
 const AUDIT_MAX_EDGE_DEVIATION = 0.2; // center or left MAD vs avg width
 const AUDIT_MIN_WIDTH_RATIO = 0.35; // narrowest/widest constituent line
 const AUDIT_MAX_LINE_GAP = 0.9; // vertical gap × avg line height between lines
-
-function median(nums) {
-  if (!nums.length) return 0;
-  const s = [...nums].sort((a, b) => a - b);
-  const mid = s.length >> 1;
-  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
-}
 
 function positioned(blocks) {
   return (blocks || []).filter(b => b.bbox && b.bbox.width > 0 && b.bbox.height > 0);

@@ -8,7 +8,7 @@ const engineManager = require('../listen/audio-engine-manager');
 const winAudio = require('../listen/win-audio-capture');
 const packManager = require('../listen/audio-pack-manager');
 const ttsPackManager = require('../tts/tts-pack-manager');
-const { createPackDownloads } = require('./pack-downloads');
+const { createPackHandlers } = require('./pack-handlers');
 const logger = require('../platform/logger')('IPC:AudioEngine');
 
 const AE = CHANNELS.AUDIO_ENGINE;
@@ -72,29 +72,13 @@ function registerAudioEngineIPC(ctx) {
   // The settings page is the only download entry point (the floating window's
   // listen button stays disabled until a base pack lands).
 
-  ipcMain.handle(AE.PACKS_LIST, async (event, options = {}) => {
-    try {
-      return { success: true, ...(await packManager.listPacks(options)) };
-    } catch (error) {
-      logger.error('Pack list failed:', error);
-      return { success: false, error: error.message, errorCode: error.code };
-    }
-  });
-
   // The offline gate lives in the pack managers; OFFLINE_BLOCKED comes back
   // like any other refusal. Voice packs share the cancel channel.
-  const downloads = createPackDownloads({ progressChannel: AE.DOWNLOAD_PROGRESS, getMainWindow, logger });
-  ipcMain.handle(AE.PACKS_DOWNLOAD, (event, packId) => downloads.start(packManager, packId));
-  ipcMain.handle(AE.PACKS_CANCEL, (event, packId) => downloads.cancel(packId));
-
-  ipcMain.handle(AE.PACKS_REMOVE, async (event, packId) => {
-    try {
-      return await packManager.removePack(packId);
-    } catch (error) {
-      logger.error(`Pack remove failed (${packId}):`, error);
-      return { success: false, error: error.message, errorCode: error.code };
-    }
-  });
+  const packs = createPackHandlers({ progressChannel: AE.DOWNLOAD_PROGRESS, getMainWindow, logger });
+  ipcMain.handle(AE.PACKS_LIST, (event, options) => packs.list(packManager, options));
+  ipcMain.handle(AE.PACKS_DOWNLOAD, (event, packId) => packs.start(packManager, packId));
+  ipcMain.handle(AE.PACKS_CANCEL, (event, packId) => packs.cancel(packId));
+  ipcMain.handle(AE.PACKS_REMOVE, (event, packId) => packs.remove(packManager, packId));
 
   // ===== Neural TTS =====
   // Local synthesis only; audio streams back to event.sender.
@@ -135,25 +119,9 @@ function registerAudioEngineIPC(ctx) {
 
   // Voice packs: same manifest and progress channel as the ASR packs, own
   // root and manager (tts-models; eviction unloads the voice, not the session).
-  ipcMain.handle(AE.TTS_PACKS_LIST, async (event, options = {}) => {
-    try {
-      return { success: true, ...(await ttsPackManager.listPacks(options)) };
-    } catch (error) {
-      logger.error('Voice pack list failed:', error);
-      return { success: false, error: error.message, errorCode: error.code };
-    }
-  });
-
-  ipcMain.handle(AE.TTS_PACKS_DOWNLOAD, (event, packId) => downloads.start(ttsPackManager, packId));
-
-  ipcMain.handle(AE.TTS_PACKS_REMOVE, async (event, packId) => {
-    try {
-      return await ttsPackManager.removePack(packId);
-    } catch (error) {
-      logger.error(`Voice pack remove failed (${packId}):`, error);
-      return { success: false, error: error.message, errorCode: error.code };
-    }
-  });
+  ipcMain.handle(AE.TTS_PACKS_LIST, (event, options) => packs.list(ttsPackManager, options));
+  ipcMain.handle(AE.TTS_PACKS_DOWNLOAD, (event, packId) => packs.start(ttsPackManager, packId));
+  ipcMain.handle(AE.TTS_PACKS_REMOVE, (event, packId) => packs.remove(ttsPackManager, packId));
 }
 
 module.exports = registerAudioEngineIPC;

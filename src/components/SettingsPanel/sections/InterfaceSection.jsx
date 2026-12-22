@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Sun, Moon, Leaf, RefreshCw, Keyboard, Camera, AppWindow, Layers, Pencil, ScanLine } from 'lucide-react';
-import { defaultConfig } from '../constants.js';
+import { DEFAULT_SETTINGS } from '../constants.js';
 import { Seg, Switch } from './shared';
 
 const LANGUAGES = [
@@ -143,10 +143,10 @@ const InterfaceSection = ({
   const resetShortcuts = () => {
     // Each update() call re-registers and persists to store, so this reset
     // takes effect immediately without going through the panel's save.
-    setSettings(prev => ({ ...prev, shortcuts: { ...defaultConfig.shortcuts } }));
+    setSettings(prev => ({ ...prev, shortcuts: { ...DEFAULT_SETTINGS.shortcuts } }));
     if (window.electron?.shortcuts?.update) {
-      Object.keys(defaultConfig.shortcuts).forEach(action => {
-        window.electron.shortcuts.update(action, defaultConfig.shortcuts[action]);
+      Object.keys(DEFAULT_SETTINGS.shortcuts).forEach(action => {
+        window.electron.shortcuts.update(action, DEFAULT_SETTINGS.shortcuts[action]);
       });
     }
     notify(t('shortcuts.reset'), 'success');
@@ -173,7 +173,7 @@ const InterfaceSection = ({
           />
           <span>{t('settings.general.theme')}</span>
           <Seg
-            value={settings.interface?.theme || 'light'}
+            value={settings.interface.theme}
             onChange={switchTheme}
             options={themeOptions}
           />
@@ -190,13 +190,13 @@ const InterfaceSection = ({
         />
         {autoLaunch && (
           <Switch
-            checked={settings.startup?.autoEnableSelection ?? false}
+            checked={settings.startup.autoEnableSelection}
             onChange={toggleAutoSelection}
             label={t('settings.startup.autoSelection')}
           />
         )}
         <Switch
-          checked={settings.interface?.systemNotifications ?? true}
+          checked={settings.interface.systemNotifications}
           onChange={toggleSystemNotifications}
           label={t('settings.notifications.system')}
         />
@@ -209,7 +209,7 @@ const InterfaceSection = ({
         </label>
 
         <div className="shortcut-editor">
-          {Object.entries({ ...defaultConfig.shortcuts, ...settings.shortcuts }).map(([action, shortcut]) => {
+          {Object.entries(settings.shortcuts).map(([action, shortcut]) => {
             const config = shortcutConfig[action];
             if (!config) return null;
 

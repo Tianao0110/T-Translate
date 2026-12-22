@@ -1,24 +1,19 @@
 // Translation templates: a system prompt per tone (natural / precise /
 // formal / OCR-correction). UI labels come from i18n (templates.*).
 
-export const LANGUAGE_NAMES = {
+import { LANGUAGE_BY_CODE } from './languages.js';
+
+// Where a prompt needs more than the catalogue's name.
+const PROMPT_LANGUAGE_NAMES = {
   'auto': 'the same language as the source',
   'zh': 'Chinese (Simplified)',
-  'zh-TW': 'Chinese (Traditional)',
-  'en': 'English',
-  'ja': 'Japanese',
-  'ko': 'Korean',
-  'es': 'Spanish',
-  'fr': 'French',
-  'de': 'German',
-  'ru': 'Russian',
-  'pt': 'Portuguese',
-  'it': 'Italian',
-  'ar': 'Arabic',
-  'th': 'Thai',
-  'vi': 'Vietnamese',
-  'pa': 'Punjabi',
 };
+
+// A language as prompts name it. A user-added language is written into the
+// instruction as typed (config/custom-languages.js).
+export function promptLanguageName(code) {
+  return PROMPT_LANGUAGE_NAMES[code] || LANGUAGE_BY_CODE[code]?.en || code;
+}
 
 // Templates here = tone; the message structure (system+user vs user-only)
 // is decided by the main-process stack (stack/service.js).
@@ -81,16 +76,10 @@ Requirements:
 // Returns { content, mode }, the shape the service layer expects.
 export function getSystemPrompt(templateId, targetLang) {
   const template = TEMPLATES[templateId] || TEMPLATES.natural;
-  const langName = LANGUAGE_NAMES[targetLang] || targetLang;
+  const langName = promptLanguageName(targetLang);
 
   return {
     content: (template.systemPrompt || '').replace(/{targetLang}/g, langName),
     mode: template.mode || 'system',
   };
 }
-
-export default {
-  TEMPLATES,
-  LANGUAGE_NAMES,
-  getSystemPrompt,
-};

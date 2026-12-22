@@ -2,12 +2,15 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Eye, EyeOff, AlertTriangle, RefreshCw, Download, Cpu, Sparkles, Globe, ExternalLink, FolderOpen } from 'lucide-react';
+import { Eye, EyeOff, AlertTriangle, RefreshCw, Download, Cpu, Sparkles, Globe, FolderOpen } from 'lucide-react';
 import stackClient from '../../../translation/stack-client.js';
 import { OCR_LANGUAGE_GROUPS, ocrLanguageName } from '../../../config/ocr-languages.js';
 import LanguagePicker from '../../shared/LanguagePicker.jsx';
 import PackList from './PackList.jsx';
-import PackProgress from './PackProgress.jsx';
+import usePackDownload from './use-pack-download.jsx';
+import { isPackInstalled } from './pack-status.js';
+import { ModelBadge, ModelFileLines, ModelLinks } from './ModelFiles.jsx';
+import useLlmStatus from '../../shared/use-llm-status.js';
 import { Seg, Switch } from './shared';
 
 // Must match electron/shared/ocr-packs.js BASE_PACK_ID / HQ_PACK_ID.
@@ -24,8 +27,6 @@ const ENGINE_TAB = {
   'azure-ocr': 'online',
   'baidu-ocr': 'online',
 };
-
-const INSTALLED_STATES = ['installed', 'update-available', 'orphaned'];
 
 const OcrSection = ({
   settings,
@@ -45,8 +46,9 @@ const OcrSection = ({
   // Full pack list (PackList hands it over on every load); the base and
   // high-accuracy packs are driven from here, language packs by PackList.
   const [packs, setPacks] = useState([]);
-  const [busyPackId, setBusyPackId] = useState(null);
-  const [packProgress, setPackProgress] = useState(null); // { packId, progress, phase }
+  const { busyPackId, download, progressBar } = usePackDownload({
+    bridge: window.electron?.ocr, prefix: 'ocr.packs', notify, owns: (packId) => [BASE_PACK_ID, HQ_PACK_ID].includes(packId),
+  });
 
   // Windows OCR system engine info
   const [winOcrLangs, setWinOcrLangs] = useState(null);
@@ -54,32 +56,8 @@ const OcrSection = ({
   const [tab, setTab] = useState(ENGINE_TAB[settings.ocr.engine] || 'local');
 
   // The built-in vision model: install state of its two files and which
-  // backend it runs on, from the model manager (same bridge as the local
-  // model page).
-  const [llmStatus, setLlmStatus] = useState(null);
-  const [visionBusy, setVisionBusy] = useState(false);
-  const loadLlmStatus = useCallback(async () => {
-    try {
-      const s = await window.electron?.llm?.status?.();
-      if (s) setLlmStatus(s);
-    } catch {
-      // the card reads as not installed until the next visit
-    }
-  }, []);
-  useEffect(() => {
-    loadLlmStatus();
-  }, [loadLlmStatus]);
-  const rescanVision = async () => {
-    setVisionBusy(true);
-    try {
-      const s = await window.electron?.llm?.rescan?.();
-      if (s) setLlmStatus(s);
-    } catch {
-      // the next load picks it up
-    } finally {
-      setVisionBusy(false);
-    }
-  };
+  // backend it runs on.
+  const { status: llmStatus, rescan, scanning } = useLlmStatus();
 
   const refreshPacks = useCallback(async () => {
     if (!window.electron?.ocr?.listPacks) return;
@@ -120,43 +98,20 @@ const OcrSection = ({
   }, [settings.ocr.engine, settings.ocr.rapidInstalled, checkEngineHealth]);
 
   useEffect(() => {
-    // Only the packs this page drives itself; PackList tracks its own rows.
-    const cleanup = window.electron?.ocr?.onPackProgress?.((data) => {
-      if (![BASE_PACK_ID, HQ_PACK_ID].includes(data.packId)) return;
-      setPackProgress(data.progress >= 100 || data.progress < 0 ? null : data);
-    });
-
     if (settings.ocr.isWindows && window.electron?.ocr?.checkWindowsOCR) {
       window.electron.ocr.checkWindowsOCR()
         .then((r) => setWinOcrLangs(r?.languages || []))
         .catch(() => setWinOcrLangs([]));
     }
-
-    return () => cleanup?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const downloadPack = useCallback(async (packId, onSuccess) => {
-    setBusyPackId(packId);
-    try {
-      const result = await window.electron?.ocr?.downloadPack?.(packId);
-      if (result?.success) {
-        await onSuccess?.();
-        await refreshPacks();
-      } else if (result?.errorCode === 'OFFLINE_BLOCKED') {
-        notify(t('ocr.packs.offlineBlocked'), 'warning');
-      } else if (result?.errorCode === 'DOWNLOAD_STALLED') {
-        notify(t('ocr.packs.stalled'), 'error');
-      } else if (result?.errorCode !== 'DOWNLOAD_CANCELLED') {
-        notify(result?.error || t('ocr.packs.downloadFailed'), 'error');
-      }
-    } catch (e) {
-      notify(t('ocr.packs.downloadFailed') + ': ' + e.message, 'error');
-    } finally {
-      setBusyPackId(null);
-      setPackProgress(null);
-    }
-  }, [notify, t, refreshPacks]);
+  const downloadPack = useCallback((packId, onSuccess) => download(packId, {
+    onSuccess: async () => {
+      await onSuccess();
+      await refreshPacks();
+    },
+  }), [download, refreshPacks]);
 
   const handleDownloadBase = useCallback(() => downloadPack(BASE_PACK_ID, async () => {
     notify(t('ocr.packs.downloaded'), 'success');
@@ -212,8 +167,8 @@ const OcrSection = ({
 
   const basePack = packs.find((p) => p.type === 'base');
   const hqPack = packs.find((p) => p.id === HQ_PACK_ID);
-  const hqInstalled = !!hqPack && INSTALLED_STATES.includes(hqPack.status);
-  const modelTier = settings.ocr.modelTier || 'standard';
+  const hqInstalled = isPackInstalled(hqPack);
+  const modelTier = settings.ocr.modelTier;
 
   const handleTierChange = async (tier) => {
     if (tier === modelTier) return;
@@ -227,19 +182,6 @@ const OcrSection = ({
     }
     await applyTier(tier);
     notify(tier === 'high' ? t('ocr.tier.enabled') : t('ocr.tier.disabled'), 'success');
-  };
-
-  const progressBar = (packId) => {
-    const progress = packProgress?.packId === packId ? packProgress : null;
-    if (!progress) return null;
-    return (
-      <PackProgress
-        progress={progress.progress}
-        phaseText={t(`ocr.packs.phase.${progress.phase}`, '')}
-        onCancel={() => window.electron?.ocr?.cancelPack?.(packId)}
-        style={{ marginTop: 6 }}
-      />
-    );
   };
 
   // Render helpers, not inline components (an inline component would remount
@@ -371,7 +313,7 @@ const OcrSection = ({
           </div>
         </div>
       )}
-      {progressBar(BASE_PACK_ID)}
+      {progressBar(BASE_PACK_ID, { marginTop: 6 })}
       {basePack?.status === 'update-available' && settings.ocr.rapidInstalled && (
         <button
           className="btn-small download"
@@ -395,7 +337,7 @@ const OcrSection = ({
             { value: 'high', label: t('ocr.tier.high'), disabled: tierBusy },
           ]}
         />
-        {progressBar(HQ_PACK_ID)}
+        {progressBar(HQ_PACK_ID, { marginTop: 6 })}
       </div>
     </>
   );
@@ -404,44 +346,26 @@ const OcrSection = ({
   const visionReady = visionPack?.status === 'ready';
   // Pack ready and the vision host on the GPU: the engine never runs on the CPU.
   const visionUsable = !!llmStatus?.vision?.usable;
-  const visionBadge = visionReady
-    ? <span className="engine-badge installed">{t('ocr.installed')}</span>
-    : visionPack?.status === 'mismatch'
-      ? <span className="engine-badge error"><AlertTriangle size={11} style={{ marginRight: 3 }} />{t('ocr.tengineVision.mismatch')}</span>
-      : visionPack?.status === 'partial'
-        ? <span className="engine-badge download">{t('ocr.tengineVision.partial')}</span>
-        : <span className="engine-badge download">{t('ocr.tengineVision.notInstalled')}</span>;
-  const openLink = (url) => url && window.electron?.shell?.openExternal?.(url);
+  const visionBadge = (
+    <ModelBadge
+      status={visionPack?.status}
+      text={{
+        ready: t('ocr.installed'),
+        mismatch: t('ocr.tengineVision.mismatch'),
+        partial: t('ocr.tengineVision.partial'),
+        missing: t('ocr.tengineVision.notInstalled'),
+      }}
+    />
+  );
   const visionBody = (
     <>
       <p className="engine-meta">{t('ocr.tengineVision.desc')}</p>
-      {(visionPack?.files || []).map((f) => (
-        <p className="engine-meta" key={f.part}>
-          {t(`ocr.tengineVision.part.${f.part}`)}: {f.file} · {t(`ocr.tengineVision.state.${f.status}`)}
-        </p>
-      ))}
+      <ModelFileLines files={visionPack?.files} prefix="ocr.tengineVision" />
       {llmStatus?.dir && <p className="engine-meta">{llmStatus.dir}</p>}
       {visionPack && !visionReady && visionPack.source && (
         <>
           <p className="engine-meta">{t('ocr.tengineVision.howTo')}</p>
-          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginTop: 6 }}>
-            <button className="link-button" onClick={() => openLink(visionPack.source.url)}>
-              <ExternalLink size={14} /> {t('ocr.tengineVision.linkModel')}
-            </button>
-            <button className="link-button" onClick={() => openLink(visionPack.source.mmproj?.url)}>
-              <ExternalLink size={14} /> {t('ocr.tengineVision.linkEncoder')}
-            </button>
-            {visionPack.source.mirror && (
-              <button className="link-button" onClick={() => openLink(visionPack.source.mirror)}>
-                <ExternalLink size={14} /> {t('ocr.tengineVision.mirrorModel')}
-              </button>
-            )}
-            {visionPack.source.mmproj?.mirror && (
-              <button className="link-button" onClick={() => openLink(visionPack.source.mmproj.mirror)}>
-                <ExternalLink size={14} /> {t('ocr.tengineVision.mirrorEncoder')}
-              </button>
-            )}
-          </div>
+          <ModelLinks source={visionPack.source} prefix="ocr.tengineVision" />
         </>
       )}
       {visionReady && !visionUsable && (
@@ -463,12 +387,12 @@ const OcrSection = ({
       </button>
       <button
         className="btn-small"
-        onClick={rescanVision}
-        disabled={visionBusy}
+        onClick={rescan}
+        disabled={scanning}
         title={t('ocr.tengineVision.rescan')}
         style={{ marginLeft: 6 }}
       >
-        <RefreshCw size={12} className={visionBusy ? 'spinning' : ''} />
+        <RefreshCw size={12} className={scanning ? 'spinning' : ''} />
       </button>
     </>
   );
@@ -590,7 +514,7 @@ const OcrSection = ({
     </div>
   );
 
-  const preprocess = settings.ocr?.enablePreprocess ?? true;
+  const preprocess = settings.ocr.enablePreprocess;
 
   return (
     <div className="setting-content animate-fade-in">
@@ -600,13 +524,13 @@ const OcrSection = ({
       <div className="setting-group">
         <label className="setting-label">{t('ocr.recognitionLanguage')}</label>
         <LanguagePicker
-          value={settings.ocr.recognitionLanguage || 'auto'}
+          value={settings.ocr.recognitionLanguage}
           options={langOptions}
           onChange={(code) => updateSetting('ocr', 'recognitionLanguage', code)}
         />
         <div style={{ marginTop: '16px' }}>
           <Switch
-            checked={settings.screenshot?.showConfirmButtons ?? true}
+            checked={settings.screenshot.showConfirmButtons}
             onChange={(on) => updateSetting('screenshot', 'showConfirmButtons', on)}
             label={t('ocr.showConfirmButtons')}
           />
@@ -621,7 +545,7 @@ const OcrSection = ({
             <label className="setting-label">{t('ocr.scaleFactor')}</label>
             <Seg
               size="small"
-              value={String(settings.ocr?.scaleFactor || 2)}
+              value={String(settings.ocr.scaleFactor)}
               onChange={(v) => updateSetting('ocr', 'scaleFactor', parseFloat(v))}
               options={[
                 { value: '1.5', label: '1.5x' },

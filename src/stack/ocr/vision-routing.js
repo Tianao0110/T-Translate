@@ -5,6 +5,7 @@
 // PP-OCR's own line boxes goes on (docs/design/stack.md §5).
 
 import { isUsableResult } from './result-quality.js';
+import { median } from '../../core/median.js';
 
 export const ROUTING = {
   // Physical pixels: a full- or half-screen capture.
@@ -69,12 +70,6 @@ export function imageSize(input) {
   return null;
 }
 
-const median = (xs) => {
-  if (!xs.length) return 0;
-  const s = [...xs].sort((a, c) => a - c);
-  const m = s.length >> 1;
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-};
 const percentile = (xs, p) => {
   if (!xs.length) return 0;
   const s = [...xs].sort((a, c) => a - c);

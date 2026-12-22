@@ -5,6 +5,8 @@ import WebSpeechEngine from './web-speech.js';
 import NeuralTTSEngine from './neural.js';
 import EndpointTTSEngine from './endpoint.js';
 import createLogger from '../core/logger.js';
+import defaults from '../../electron/shared/settings-defaults.json';
+
 const logger = createLogger('TTSManager');
 
 export { BaseTTSEngine, TTS_STATUS } from './base.js';
@@ -25,18 +27,10 @@ const engines = {
 // web-speech is the zero-download floor.
 const FALLBACK_ENGINE_ID = 'web-speech';
 
-export const DEFAULT_TTS_CONFIG = {
-  enabled: true,
-  engine: 'web-speech',
-  rate: 1.0,
-  pitch: 1.0,
-  volume: 0.8,
-  voiceId: '', // empty = auto-pick by language (system voices)
-  voiceByLang: {}, // neural voices: { zh: 'pack:sid', en: 'pack:sid' }, missing = featured voice
-  // External server (OpenAI-compatible). The key lives in the vault under
-  // tts_endpoint_apiKey; hasKey only records that one was saved.
-  endpoint: { baseUrl: '', model: '', voice: '', hasKey: false },
-};
+// voiceId is the system voice (empty = picked by language); voiceByLang maps a
+// language to a 'pack:sid' neural voice; endpoint is the external server, whose
+// key stays in the vault (hasKey only records that one was saved).
+export const DEFAULT_TTS_CONFIG = defaults.tts;
 
 class TTSManager {
   constructor() {

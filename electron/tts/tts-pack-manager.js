@@ -48,7 +48,8 @@ const manager = createPackManager({
   deps: { fetch: (...args) => net.fetch(...args) },
 });
 
-const INSTALLED_STATES = ['installed', 'orphaned'];
+// On disk with nothing newer to fetch.
+const UP_TO_DATE_STATES = ['installed', 'orphaned'];
 
 // The settings page's list: voices only, each with what it still needs.
 async function listPacks(options) {
@@ -69,7 +70,7 @@ async function downloadPack(packId, onProgress = () => {}, options = {}) {
     throw err;
   }
   if (!voice?.requires) return manager.downloadPack(packId, onProgress, options);
-  const steps = [...voice.requires.missing, ...(INSTALLED_STATES.includes(voice.status) ? [] : [packId])];
+  const steps = [...voice.requires.missing, ...(UP_TO_DATE_STATES.includes(voice.status) ? [] : [packId])];
   const sizeOf = (id) => packs.find((p) => p.id === id)?.size || 1;
   const total = steps.reduce((sum, id) => sum + sizeOf(id), 0);
   let done = 0;

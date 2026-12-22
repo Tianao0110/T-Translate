@@ -8,6 +8,7 @@ const { screen } = require('electron');
 const { store, runtime, windows } = require('../state');
 const { CHANNELS } = require('../shared/channels');
 const { t } = require('../shared/main-i18n');
+const { settingsBucket } = require('../shared/settings-reader');
 const { isCapsLockOn } = require('../platform/native-helper');
 const { fetchSelectedText } = require('../ipc/selection');
 const { SelectionStateMachine, STATES, CONFIG: FSM_CONFIG } = require('./selection-state-machine');
@@ -61,21 +62,22 @@ function isTerminalClass(className) {
   return TERMINAL_CLASSES.some((c) => className.includes(c));
 }
 
-// The settings payload every selection-window path sends.
-function buildSelectionSettingsPayload() {
-  const s = store.get('settings.selection', {}) || {};
+// Theme and settings, part of every message to the selection window.
+function windowLook(settings = store.get('settings', {})) {
   return {
-    triggerTimeout: s.triggerTimeout || 4000,
-    showSourceByDefault: s.showSourceByDefault || false,
-    autoCloseOnCopy: s.autoCloseOnCopy || false,
-    autoExplain: s.autoExplain !== false,
-    minChars: s.minChars || 2,
-    maxChars: s.maxChars || 2000,
-    windowOpacity: s.windowOpacity || 95,
-    rainbowWindow: s.rainbowWindow || false,
-    // UI language: the persistent window refreshes its i18n on each show.
-    language: store.get('settings.interface.language') || undefined,
+    theme: settingsBucket(settings, 'interface').theme,
+    settings: {
+      ...settingsBucket(settings, 'selection'),
+      // The persistent window refreshes its i18n on each show.
+      language: settings.interface?.language || undefined,
+    },
   };
+}
+
+// The language pair and what to do with text already in the target language.
+function languagePair(settings) {
+  const { targetLanguage, sourceLanguage, sameLanguageBehavior } = settingsBucket(settings, 'translation');
+  return { targetLanguage, sourceLanguage, sameLanguageBehavior };
 }
 
 // Cached mirror of settings.selection for the mouse-hook hot path.
@@ -200,12 +202,8 @@ async function showSelectionTrigger(mouseX, mouseY, prefetchedText = null, optio
   }
 
   const settings = store.get('settings', {});
-  const interfaceSettings = settings.interface || {};
-  const translationSettings = settings.translation || {};
-
-  const currentTargetLang = translationSettings.targetLanguage || 'zh';
-  const currentSourceLang = translationSettings.sourceLanguage || 'auto';
-  logger.debug(`Language from electron-store: ${currentSourceLang} -> ${currentTargetLang}`);
+  const translation = languagePair(settings);
+  logger.debug(`Language from electron-store: ${translation.sourceLanguage} -> ${translation.targetLanguage}`);
 
   const win = takeSelectionWindow();
 
@@ -243,13 +241,8 @@ async function showSelectionTrigger(mouseX, mouseY, prefetchedText = null, optio
       mouseY,
       // Work area of the display the selection happened on, for the card clamp.
       screenBounds: { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height },
-      theme: interfaceSettings.theme || 'light',
-      settings: buildSelectionSettingsPayload(),
-      translation: {
-        targetLanguage: currentTargetLang,
-        sourceLanguage: currentSourceLang,
-        sameLanguageBehavior: translationSettings.sameLanguageBehavior || 'original',
-      },
+      ...windowLook(settings),
+      translation,
       text: prefetchedText,
       // Sticky-direct capture came back empty: failed icon, a click retries.
       failed: !!options.failed,
@@ -283,10 +276,6 @@ async function handleHotkeyDirectPath(x, y) {
   }
 
   const settings = store.get('settings', {});
-  const interfaceSettings = settings.interface || {};
-  const translationSettings = settings.translation || {};
-  const currentTargetLang = translationSettings.targetLanguage || 'zh';
-  const currentSourceLang = translationSettings.sourceLanguage || 'auto';
 
   const win = takeSelectionWindow();
   if (!win || win.isDestroyed()) {
@@ -321,13 +310,8 @@ async function handleHotkeyDirectPath(x, y) {
     mouseX: x,
     mouseY: y,
     screenBounds: { x: displayBounds.x, y: displayBounds.y, width: displayBounds.width, height: displayBounds.height },
-    theme: interfaceSettings.theme || 'light',
-    settings: buildSelectionSettingsPayload(),
-    translation: {
-      targetLanguage: currentTargetLang,
-      sourceLanguage: currentSourceLang,
-      sameLanguageBehavior: translationSettings.sameLanguageBehavior || 'original',
-    },
+    ...windowLook(settings),
+    translation: languagePair(settings),
   };
 
   const whenReady = (fn) => {
@@ -384,10 +368,7 @@ function showSelectionWithText(text, notice) {
   logger.debug('Sending OCR text to selection window');
 
   const settings = store.get('settings', {});
-  const interfaceSettings = settings.interface || {};
-  const translationSettings = settings.translation || {};
-
-  const currentTargetLang = translationSettings.targetLanguage || 'zh';
+  const { targetLanguage, sameLanguageBehavior } = languagePair(settings);
 
   // Work area of the display the loading window sits on, for the card clamp.
   const wb = win.getBounds();
@@ -396,11 +377,10 @@ function showSelectionWithText(text, notice) {
   win.webContents.send(CHANNELS.SELECTION.SHOW_RESULT, {
     text: text,
     notice: notice || undefined,
-    targetLanguage: currentTargetLang,
-    sameLanguageBehavior: translationSettings.sameLanguageBehavior || 'original',
-    theme: interfaceSettings.theme || 'light',
+    targetLanguage,
+    sameLanguageBehavior,
     screenBounds: { x: disp.workArea.x, y: disp.workArea.y, width: disp.workArea.width, height: disp.workArea.height },
-    settings: buildSelectionSettingsPayload(),
+    ...windowLook(settings),
   });
 }
 
@@ -414,15 +394,11 @@ function showSelectionResult(data) {
     return;
   }
 
-  const settings = store.get('settings', {});
-  const interfaceSettings = settings.interface || {};
-
   win.webContents.send(CHANNELS.SELECTION.SHOW_RESULT, {
     sourceText: data.sourceText || '',
     translatedText: data.translatedText || '',
     isOcrError: data.isOcrError === true,
-    theme: interfaceSettings.theme || 'light',
-    settings: buildSelectionSettingsPayload(),
+    ...windowLook(),
   });
 }
 
@@ -442,8 +418,7 @@ function hideSelectionLoading(errorMsg) {
     if (errorMsg) {
       win.webContents.send(CHANNELS.SELECTION.SHOW_RESULT, {
         error: errorMsg,
-        theme: (store.get('settings.interface.theme')) || 'light',
-        settings: buildSelectionSettingsPayload(),
+        ...windowLook(),
       });
       clearTimeout(runtime.selectionErrorTimer);
       runtime.selectionErrorTimer = setTimeout(() => {
@@ -461,8 +436,6 @@ function hideSelectionLoading(errorMsg) {
 async function showSelectionLoading(bounds) {
   logger.debug('Showing selection loading window');
 
-  const settings = store.get('settings', {});
-  const interfaceSettings = settings.interface || {};
 
   const win = takeSelectionWindow();
   runtime.screenshotSelectionWindow = win;
@@ -497,8 +470,7 @@ async function showSelectionLoading(bounds) {
   const sendData = () => {
     win.webContents.send(CHANNELS.SELECTION.SHOW_RESULT, {
       isLoading: true,
-      theme: interfaceSettings.theme || 'light',
-      settings: buildSelectionSettingsPayload(),
+      ...windowLook(),
     });
   };
 

@@ -5,19 +5,18 @@
 // page (LlmRuntimeCard); the GPU switch and every local engine's status sit
 // here (LocalEnginesCard).
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, AlertCircle, RefreshCw, ExternalLink, Check, ChevronRight, ChevronDown } from 'lucide-react';
 import { Seg, Switch } from './shared';
 import LocalEnginesCard from './LocalEnginesCard.jsx';
-
-const GB = 1024 * 1024 * 1024;
-const formatSize = (bytes) => (bytes >= GB ? `${(bytes / GB).toFixed(1)} GB` : `${Math.round(bytes / 1048576)} MB`);
+import useLlmStatus from '../../shared/use-llm-status.js';
+import { formatSize } from '../../../core/format-size.js';
 
 const LlmSection = ({ settings, updateSetting, notify, confirm }) => {
   const { t } = useTranslation();
   const bridge = window.electron?.llm;
-  const [status, setStatus] = useState(null);
+  const { status, load, rescan } = useLlmStatus();
   const [busy, setBusy] = useState(null); // 'scan' | 'test' | 'unload' | `probe:${file}` | `report:${file}`
   const [probes, setProbes] = useState({});
   const [reports, setReports] = useState({});
@@ -43,23 +42,6 @@ const LlmSection = ({ settings, updateSetting, notify, confirm }) => {
       document.removeEventListener('keydown', escape);
     };
   }, [listOpen]);
-
-  const load = useCallback(async () => {
-    try {
-      const s = await bridge?.status?.();
-      if (s) setStatus(s);
-    } catch {
-      // no bridge — the page shows its description only
-    }
-  }, [bridge]);
-
-  useEffect(() => {
-    load();
-    const off = window.electron?.tengine?.onEvent?.((evt) => {
-      if (evt?.engine === 'llm') load();
-    });
-    return () => off?.();
-  }, [load]);
 
   const llm = settings.llm || {};
   // Translation models only; the vision and speech packs belong to their own sections.
@@ -105,9 +87,8 @@ const LlmSection = ({ settings, updateSetting, notify, confirm }) => {
     }
   };
 
-  const rescan = () => run('scan', async () => {
-    const s = await bridge?.rescan?.();
-    if (s) setStatus(s);
+  const handleRescan = () => run('scan', async () => {
+    await rescan();
     notify(t('llm.scanned'), 'success');
   });
 
@@ -218,7 +199,7 @@ const LlmSection = ({ settings, updateSetting, notify, confirm }) => {
                   </button>
                   <button
                     className="btn-small"
-                    onClick={rescan}
+                    onClick={handleRescan}
                     disabled={busy !== null}
                     title={t('llm.rescan')}
                     style={{ marginLeft: 6 }}
@@ -273,14 +254,7 @@ const LlmSection = ({ settings, updateSetting, notify, confirm }) => {
             persist('allowUnlistedModels', on);
             // Files dropped in since the last scan show up the moment the
             // door opens.
-            if (on) {
-              try {
-                const s = await bridge?.rescan?.();
-                if (s) setStatus(s);
-              } catch {
-                // the next load picks it up
-              }
-            }
+            if (on) await rescan();
             load();
           }}
           label={t('llm.dev.allow')}

@@ -39,6 +39,7 @@ electron/tengine/
   index.js             门面：createTengine() 与程序实例 get()，status() 快照 + on() 事件流
   registry.js          引擎表：id、宿主、运行时、包类型、可用后端、自检方式
   host-manager.js      主进程侧宿主框架：fork / ready / 请求配对与超时 / 流式事件 / 退出→拒绝在途→重生+退避 / 闲置卸载 / 后端切换+自检 / health
+  idle-shutdown.js     闲置 3 分钟关宿主，下次请求再起；OCR 与语音宿主共用
   engines/ocr.js       OCR 适配器：持有 OCR 宿主，provider / health / status
   engines/audio.js     音频适配器：进程生命周期、模型载入计时、退出分类、provider 与 stderr 回退标记、朗读自检
   engines/voice.js     语音宿主适配器：GPT-SoVITS 音色的载入（兼显卡自检）、按句流回的合成、取消、闲置 3 分钟退出、停下并等退出（换包 / 卸包前）

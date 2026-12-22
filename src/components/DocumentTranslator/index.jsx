@@ -39,6 +39,7 @@ import useSegmentNotes from '../../ai/use-segment-notes.js';
 import { runAiAction } from '../../ai/ai-action-runner.js';
 import { getAiAction, DOCUMENT_SUMMARY } from '../../config/ai-actions.js';
 import { mergeLanguages, customCodesOf } from '../../config/custom-languages.js';
+import defaults from '../../../electron/shared/settings-defaults.json';
 import './styles.css';
 
 // Segment status
@@ -52,12 +53,7 @@ const STATUS = {
 
 // Settings are read at action time (mount / parse / translate), not
 // subscribed. Design notes: docs/design/renderer.md §5.
-const DOC_SETTINGS_DEFAULTS = {
-  maxCharsPerSegment: 800,
-  concurrency: 2,
-  displayStyle: 'below',
-  filters: { skipShort: true, minLength: 10, skipNumbers: true, skipCode: true, skipTargetLang: true },
-};
+const { document: DOC_SETTINGS_DEFAULTS } = defaults;
 
 async function readDocumentSettings() {
   let saved = null;

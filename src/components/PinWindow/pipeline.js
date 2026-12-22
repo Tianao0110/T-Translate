@@ -11,6 +11,7 @@ import { getShortErrorMessage, detectErrorType, ERROR_TYPES } from '../../core/e
 import { resolveDisplayMode } from '../../floating/display-mode.js';
 import { isUsableResult } from '../../stack/ocr/result-quality.js';
 import i18n from '../../i18n.js';
+import { median } from '../../core/median.js';
 
 const CONCURRENCY = 2;
 
@@ -20,12 +21,6 @@ function describeError(error, options) {
   const raw = typeof error === 'string' ? error : error?.message || String(error);
   return detectErrorType(raw) === ERROR_TYPES.UNKNOWN ? raw : getShortErrorMessage(raw, options);
 }
-
-const median = (nums) => {
-  const s = [...nums].sort((a, b) => a - b);
-  const mid = s.length >> 1;
-  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
-};
 
 // Resolves to one of, never throws:
 //   { mode: 'blocks', blocks: [{ text, bbox, translatedText?, passthrough?, error? }], lines: [{ text, bbox }], lineHeight, partialError, ...summary }

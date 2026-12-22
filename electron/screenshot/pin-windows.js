@@ -12,6 +12,7 @@ const { hardenWebContents } = require('../windows/window-manager');
 const logger = require('../platform/logger')('Pin');
 const { dockSide, stackSlots, peekBounds } = require('./dock-layout');
 const { CHANNELS } = require('../shared/channels');
+const { settingsBucket } = require('../shared/settings-reader');
 
 const MAX_PINS = 8;
 const READY_TIMEOUT_MS = 10000;
@@ -141,13 +142,14 @@ function getInit(sender) {
 }
 
 function getInitFor(pin) {
-  const settings = store.get('settings') || {};
+  const settings = store.get('settings');
+  const { targetLanguage, sameLanguageBehavior } = settingsBucket(settings, 'translation');
   return {
     image: pin.image,
-    theme: settings.interface?.theme || 'light',
-    targetLanguage: settings.translation?.targetLanguage || 'zh',
-    sameLanguageBehavior: settings.translation?.sameLanguageBehavior || 'original',
-    ocrEngine: settings.ocr?.engine || 'llm-vision',
+    theme: settingsBucket(settings, 'interface').theme,
+    targetLanguage,
+    sameLanguageBehavior,
+    ocrEngine: settingsBucket(settings, 'ocr').engine,
   };
 }
 

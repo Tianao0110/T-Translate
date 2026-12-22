@@ -2,17 +2,16 @@
 // outline detection, batch grouping, and bilingual export.
 
 import createLogger from '../core/logger.js';
-import i18n from '../i18n.js';
+import i18n, { _t } from '../i18n.js';
 import { judgeLanguage, mainLanguage, unsure } from '../stack/language-detect.js';
 import { readPageLayout, isGarbledPage, buildParagraphs } from './pdf-text.js';
 import { splitSentences } from './sentence-breaks.js';
 import { htmlToParagraphs } from './html-blocks.js';
 import { packDocx, paragraph, run, table } from './docx-writer.js';
-const logger = createLogger('DocumentParser');
+import defaults from '../../electron/shared/settings-defaults.json';
 
-const _t = (key, fallback) => {
-  try { const r = i18n.t(key); return r === key ? fallback : r; } catch { return fallback; }
-};
+const DEFAULT_SEGMENT_CHARS = defaults.document.maxCharsPerSegment;
+const logger = createLogger('DocumentParser');
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
 const MAX_FILE_SIZE_LABEL = '20MB';
@@ -213,7 +212,7 @@ async function settleTargetLanguage(segments, { filters = {}, detectLanguages } 
 
 export function splitIntoSegments(text, options = {}) {
   const {
-    maxCharsPerSegment = 800,
+    maxCharsPerSegment = DEFAULT_SEGMENT_CHARS,
     filters = {},
   } = options;
 
@@ -416,7 +415,7 @@ function unitBox(viewport, box) {
 // piece carries the paragraph's heading level, table-row mark and, for PDF,
 // page locations (loc). Shared by the PDF, Word and EPUB parsers.
 // Exported for tests.
-export function segmentsFromParagraphs(paragraphs, viewports, { maxCharsPerSegment = 800, filters = {} } = {}) {
+export function segmentsFromParagraphs(paragraphs, viewports, { maxCharsPerSegment = DEFAULT_SEGMENT_CHARS, filters = {} } = {}) {
   const segments = [];
   let id = 0;
   for (const para of paragraphs) {
@@ -517,7 +516,7 @@ async function layoutPdfPage(page, layoutAnalyze) {
 }
 
 async function parsePDF(file, options = {}) {
-  const { password, maxCharsPerSegment = 800, filters = {}, ocrRecognize, onProgress } = options;
+  const { password, maxCharsPerSegment = DEFAULT_SEGMENT_CHARS, filters = {}, ocrRecognize, onProgress } = options;
   let { layoutAnalyze } = options;
 
   const pdf = await openPdf(file, password);
@@ -583,7 +582,7 @@ async function parsePDF(file, options = {}) {
 }
 
 async function parseDOCX(file, options = {}) {
-  const { maxCharsPerSegment = 800, filters = {} } = options;
+  const { maxCharsPerSegment = DEFAULT_SEGMENT_CHARS, filters = {} } = options;
 
   const mammoth = await import('mammoth');
   const arrayBuffer = await file.arrayBuffer();
@@ -710,7 +709,7 @@ async function parseJSON(file, options = {}) {
 
 // EPUB is a ZIP of (X)HTML — we follow container.xml → OPF → spine.
 async function parseEPUB(file, options = {}) {
-  const { maxCharsPerSegment = 800, filters = {} } = options;
+  const { maxCharsPerSegment = DEFAULT_SEGMENT_CHARS, filters = {} } = options;
 
   const JSZip = (await import('jszip')).default;
   const arrayBuffer = await file.arrayBuffer();

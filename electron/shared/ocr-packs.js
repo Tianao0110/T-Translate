@@ -3,8 +3,7 @@
 // by a pack.json; the base pack ships with the app, language packs are
 // downloaded on demand from the GitHub `ocr-models` release.
 
-// Version compare lives in packs/model-pack-core.js.
-const { compareVersions } = require('../packs/model-pack-core');
+const { mergePackList } = require('./pack-list');
 
 const BASE_PACK_ID = 'base-v6';
 
@@ -49,41 +48,17 @@ function packIdForLanguage(language) {
   return LANGUAGE_TO_PACK[language] || BASE_PACK_ID;
 }
 
-// Merge what's installed with what the manifest offers into one UI-ready list.
-// installedPacks: [{ id, version, ... }] from disk scan
-// manifest: { packs: [{ id, version, size, languages, ... }] } or null (offline)
-// Returns [{ id, status: 'installed'|'update-available'|'not-installed'|'orphaned',
-//            installedVersion?, ...manifestFields }]
+// Entries for other app generations are left out; the bundled base never
+// shows as orphaned.
 function computePackList(installedPacks, manifest) {
-  const installed = new Map((installedPacks || []).map((p) => [p.id, p]));
-  const result = [];
-
-  for (const mp of manifest?.packs || []) {
-    // Entries for other app generations are skipped; a still-installed one
-    // falls through to the orphan branch below.
-    if (mp.type === 'base' && mp.id !== BASE_PACK_ID) continue;
-    if (mp.type === 'lang' && !(mp.languages || []).some((l) => LANGUAGE_TO_PACK[l] === mp.id)) continue;
-
-    const local = installed.get(mp.id);
-    if (!local) {
-      result.push({ ...mp, status: 'not-installed' });
-    } else {
-      installed.delete(mp.id);
-      result.push({
-        ...mp,
-        status: compareVersions(mp.version, local.version) > 0 ? 'update-available' : 'installed',
-        installedVersion: local.version,
-      });
-    }
-  }
-
-  // Installed but not in the manifest (or none loaded): still listed.
-  for (const local of installed.values()) {
-    if (local.id === BASE_PACK_ID) continue;
-    result.push({ ...local, status: 'orphaned', installedVersion: local.version });
-  }
-
-  return result;
+  return mergePackList(installedPacks, manifest, {
+    offer: (entry) => {
+      if (entry.type === 'base' && entry.id !== BASE_PACK_ID) return null;
+      if (entry.type === 'lang' && !(entry.languages || []).some((l) => LANGUAGE_TO_PACK[l] === entry.id)) return null;
+      return entry;
+    },
+    keep: (pack) => pack.id !== BASE_PACK_ID,
+  });
 }
 
 module.exports = {
@@ -92,6 +67,5 @@ module.exports = {
   LAYOUT_PACK_ID,
   LANGUAGE_TO_PACK,
   packIdForLanguage,
-  compareVersions,
   computePackList,
 };

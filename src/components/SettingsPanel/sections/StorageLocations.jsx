@@ -7,12 +7,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshCw, FolderOpen, HardDrive, Trash2 } from 'lucide-react';
-
-const formatSize = (bytes) => {
-  if (!bytes || bytes <= 0) return '';
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
-};
+import { formatSize } from '../../../core/format-size.js';
 
 const StorageLocations = ({ confirm }) => {
   const { t } = useTranslation();

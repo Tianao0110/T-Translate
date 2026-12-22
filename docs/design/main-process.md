@@ -76,3 +76,19 @@
 ## 8. 全局状态（state.js）
 
 electron-store 是跨进程配置的唯一真相，渲染端经 IPC 读写；Zustand 存 UI 状态并把相关切片镜像进 store。主进程只读 store，永不用 executeJavaScript 往渲染端塞东西。`runtime.safeMode` 是启动期决定，`windows` 是带 getter/setter 的窗口引用代理。
+
+**默认设置只有一份**：`electron/shared/settings-defaults.json`。用 JSON 是因为主进程（CommonJS、不打包）和渲染端（ESM、Vite）都能直接读；放在 `electron/` 下是因为 `src/` 不进安装包。主进程经 `electron/shared/settings-reader.js` 的 `settingsBucket(settings, 名字)` 取一栏（没存过、空串、null 都落回默认）；设置页的 `DEFAULT_SETTINGS`、划词窗、文档翻译、朗读直接引用。改默认值只改 JSON。几个看名字猜不出的键：
+
+| 键 | 含义 |
+| --- | --- |
+| `translation.sameLanguageBehavior` | `original`：原文已是目标语言时原样显示；`swap`：中英互换（旧行为）。划词窗、悬浮窗、贴图共用 |
+| `translation.sourceLanguage / targetLanguage` | 由翻译 store 拥有、`stores/sync-to-electron.js` 镜像过来，设置页的 `DEFAULT_SETTINGS` 不含它们 |
+| `floatingWindow.displayMode` | `auto` 按版面几何判断，`scattered` / `unified` 固定散点 / 整段 |
+| `floatingWindow.captureVisible` | 关 = `WDA_EXCLUDEFROMCAPTURE`，截图和录屏看不到悬浮窗，识别也不会读到自己 |
+| `selection.stickyViaCapsLock` | CapsLock 亮着时跳过图标直接出译文；`stickyWarningShown` 记首次提醒已看过 |
+| `selection.rainbowWindow` | 三个主题统一用彩虹皮肤；关 = 跟随主题 |
+| `llm.pack` | 内置翻译源跑的白名单模型包；`allowUnlistedModels` 放开白名单外的文件，`trialLogText` 让试跑日志带文字 |
+| `ocr.modelTier` | `standard` 随包小模型，`high` 可下载的高精度模型，改了立即生效 |
+| `ocr.llmModel` | 空 = 用服务器当前加载的模型 |
+| `aiActions.longFormChars` | 多长才出「总结」按钮；拉丁文字的词数门槛由它推出（`src/config/ai-actions.js`） |
+| `tts.voiceByLang / endpoint.hasKey` | 语言 → `包:音色`；`hasKey` 只记录存过 key，key 本身在保险库 |

@@ -39,7 +39,7 @@
 - 没有 OPEN 处理器：悬浮窗只经全局快捷键打开。
 - 透明度由渲染端以 CSS 变量套用（子面板不受影响），主进程只持久化。
 - **手动拖窗**：透明无边框窗上 `-webkit-app-region` 拖拽在 Electron 42 失效（装机版 0.2.8 亦复现），渲染端自己跟踪指针、以 mousemove 频率 `on`（非 handle）流式送位置。尺寸在拖动开始时抓一次随每帧传入：分数缩放（1.75x）下裸 `setPosition` 每次都重新舍入尺寸，误差累积、窗口拖着拖着就变大；恒定 DIP 尺寸经 `setBounds` 每帧舍入一致。
-- 设置合并的兜底值镜像 `src/components/SettingsPanel/constants.js` 的 `DEFAULT_SETTINGS.floatingWindow`，窗口本地的滑块值优先于设置页默认。
+- 设置的兜底值来自 `electron/shared/settings-defaults.json`（`docs/design/main-process.md` 第 8 节），窗口本地的滑块值优先于设置页默认。
 - 捕获可见性即时生效：`WDA_EXCLUDEFROMCAPTURE` 让 OCR 不会读到自己的覆盖层，用户可选择允许被截图 / 录屏。
 - 设置广播必须也送到划词窗：它是常驻（hide 不 close）的渲染进程，带自己的翻译栈客户端，否则一直用第一次翻译时的配置快照直到重启。
 - 翻译结果与 AI 结果经主窗口的 `DATA.ADD_TO_HISTORY` 通道进历史 store（与划词窗同一条路），store 自己套安全模式门，这里不再查。跳设置用 `navigate` 带 `settings:<section>`，一趟同时切页签与滚到分节。
@@ -74,7 +74,7 @@
 ## 4. 引擎与包类 IPC
 
 - **OCR**（`ipc/ocr.js`）：注册时从设置播种模型档位，渲染端切换经 `SET_MODEL_TIER` 更新。原生库在闲置时预热，且只在本地引擎被选中时——否则白付内存。健康检查默认轻量（只看文件），`deep` 才建会话。各引擎识别函数没有自己的 IPC：v0.3.1 栈迁移退役了 `ocr:paddle-ocr / ocr:windows-ocr` 通道，翻译栈门面（`ctx.localOcr`）在主进程内直接调这些导出。
-- **模型包下载**（`ipc/pack-downloads.js`）：OCR、听译、朗读共用的下载与取消处理器。每个包同时只跑一个下载，重复点并到同一个；取消按包 id 找到它的 `AbortController`。拒绝（离线、取消、停滞）都以 `errorCode` 回给设置页，不 throw。
+- **模型包下载**（`ipc/pack-handlers.js`）：OCR、听译、朗读共用的列表、下载、取消、删除处理器。每个包同时只跑一个下载，重复点并到同一个；取消按包 id 找到它的 `AbortController`。拒绝（离线、取消、停滞）都以 `errorCode` 回给设置页，不 throw。
 - **听译**（`ipc/audio-engine.js`）：朗读单次文本封顶（翻译面板最长也就几段，再长不是朗读请求）；渲染端请求收窄到 worker 接受的字段。音源列表要采样峰值表，所以是 invoke。每句终稿的翻译与会话结束的字幕文件在主进程 `listen/listen-translator.js`。下载的离线门**不在这里**，在 `audio-pack-manager.downloadPack`，对所有调用方成立；`OFFLINE_BLOCKED` 经 catch 像其他拒绝一样到达。神经 TTS 纯本地合成，离线与安全门都不适用，音频只回给 `event.sender` 不广播。静音门：每扇窗报自己的播放状态，manager 取或——一扇窗停了不会在另一扇还在说时解除静音。语音包与识别包同一份 manifest、同一进度通道，自己的根与管理器（`tts-models`，逐出的是语音不是会话）。
 - **GPU 开关**（`ipc/gpu.js`）：一个持久化标志 `settings.gpu.enabled`，主进程套到 `tengine/registry.js` 里每个能上显卡的引擎。打开是一次自检不是许愿：每个引擎在自己的宿主进程里把模型载上显卡并热身，上不去的自己回 CPU 并说明原因；至少一个成功开关才生效，设置页显示每个引擎的真实后端。提供器即时切换（下次请求重建会话），不重启程序。听译的标准档按表留在 CPU（int8，见 T-ENGINE §10），高精度档的语音槽跟开关走。自检的顺序：带 `solo` 的驱动（语音槽）先单独跑、跑完卸载（听译正在用它时除外），其余一起跑——文本、视觉、语音三个模型同时进显存要 7.6 GB，8 GB 以下的卡会互相挤掉（T-ENGINE §6）。每引擎记最近一次自检，页面显示后端不用为了问一句就拉进程。
 - **存储**（`ipc/models.js`）：引擎持有模型文件句柄，搬迁与清理前先停听译会话、释放语音、丢 OCR 会话。旧 `%APPDATA%` 文件夹只在 userData 真的搬走过**且**里面还有东西时才提供清理：Electron 每次启动都会重建默认 userData 目录（空的），那个壳不是旧数据，不能让按钮复活。删除在还有模型包时拒绝（先搬——700 MB 不是该误删的量），也拒绝删活目录或其父目录。

@@ -67,7 +67,6 @@ const TranslationPanel = ({ showNotification, screenshotData, onScreenshotProces
     inputCompletion,
     languagePicker,
     customLanguages,
-    useStreamOutput,
     autoTranslate,
     autoTranslateDelay,
     ocrStatus,
@@ -79,7 +78,6 @@ const TranslationPanel = ({ showNotification, screenshotData, onScreenshotProces
     recordLanguageBrowse,
     addCustomLanguage,
     translate,
-    streamTranslate,
     stopTranslation,
     recognizeImage,
     clearCurrent,
@@ -95,7 +93,6 @@ const TranslationPanel = ({ showNotification, screenshotData, onScreenshotProces
     favorites: s.favorites,
     history: s.history,
     inputCompletion: s.inputCompletion,
-    useStreamOutput: s.useStreamOutput,
     autoTranslate: s.autoTranslate,
     autoTranslateDelay: s.autoTranslateDelay,
     ocrStatus: s.ocrStatus,
@@ -109,7 +106,6 @@ const TranslationPanel = ({ showNotification, screenshotData, onScreenshotProces
     recordLanguageUse: s.recordLanguageUse,
     recordLanguageBrowse: s.recordLanguageBrowse,
     translate: s.translate,
-    streamTranslate: s.streamTranslate,
     stopTranslation: s.stopTranslation,
     recognizeImage: s.recognizeImage,
     clearCurrent: s.clearCurrent,
@@ -282,11 +278,7 @@ const TranslationPanel = ({ showNotification, screenshotData, onScreenshotProces
     const effectiveTemplate = isOcrSource ? 'ocr' : (overrideTemplate || selectedTemplate);
 
     // History gating lives in the service layer (mode-aware); no per-call flag
-    const options = { template: effectiveTemplate };
-
-    const result = useStreamOutput
-      ? await streamTranslate(options)
-      : await translate(options);
+    const result = await translate({ template: effectiveTemplate });
 
     if (result.success) {
       const translatedText = result.translatedText || useTranslationStore.getState().currentTranslation.translatedText;

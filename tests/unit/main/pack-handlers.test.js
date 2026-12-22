@@ -1,16 +1,16 @@
 // @vitest-environment node
-// The settings pages' download and cancel handlers.
+// The settings pages' pack handlers: download, cancel, list and remove.
 
 import { describe, it, expect, vi } from 'vitest';
 import { createRequire } from 'module';
 
 const require = createRequire(import.meta.url);
-const { createPackDownloads } = require('../../../electron/ipc/pack-downloads.js');
+const { createPackHandlers } = require('../../../electron/ipc/pack-handlers.js');
 
 function setup() {
   const send = vi.fn();
   const logger = { info: vi.fn(), error: vi.fn() };
-  const downloads = createPackDownloads({
+  const downloads = createPackHandlers({
     progressChannel: 'progress',
     getMainWindow: () => ({ isDestroyed: () => false, webContents: { send } }),
     logger,
@@ -70,5 +70,13 @@ describe('pack downloads', () => {
     await expect(downloads.start(manager, 'korean')).resolves.toEqual({
       success: false, error: 'offline-mode', errorCode: 'OFFLINE_BLOCKED',
     });
+  });
+
+  it('list and remove answer a refusal with its code', async () => {
+    const { downloads } = setup();
+    const blocked = Object.assign(new Error('offline'), { code: 'OFFLINE_BLOCKED' });
+    const packManager = { listPacks: async (options) => ({ packs: [], options }), removePack: async () => { throw blocked; } };
+    expect(await downloads.list(packManager)).toEqual({ success: true, packs: [], options: {} });
+    expect(await downloads.remove(packManager, 'korean')).toEqual({ success: false, error: 'offline', errorCode: 'OFFLINE_BLOCKED' });
   });
 });

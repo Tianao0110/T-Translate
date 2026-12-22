@@ -8,14 +8,15 @@ import { useTranslation } from 'react-i18next';
 import { Plug, KeyRound, FolderOpen } from 'lucide-react';
 import PackList from './PackList.jsx';
 import SpeechPacks from './SpeechPacks.jsx';
+import { isPackInstalled } from './pack-status.js';
+import useLlmStatus from '../../shared/use-llm-status.js';
 import { Seg, Switch } from './shared.jsx';
 import createLogger from '../../../core/logger.js';
 const logger = createLogger('ListenSection');
 
 // The old high-accuracy pack: listed only while it is still on disk, to be removed.
 const LEGACY_HQ_TYPE = 'asr-hq';
-const INSTALLED_STATES = ['installed', 'update-available', 'orphaned'];
-const showPack = (p) => p.type !== LEGACY_HQ_TYPE || INSTALLED_STATES.includes(p.status);
+const showPack = (p) => p.type !== LEGACY_HQ_TYPE || isPackInstalled(p);
 
 // The switch is a store key the main process watches; status comes from the
 // channel itself. The token never reaches this page.
@@ -127,8 +128,7 @@ const ListenSection = ({ notify, confirm, embedded = false }) => {
   const [info, setInfo] = useState(null); // { modelName, streamingPresent, hqPresent, modelsDir, ... }
   const [tier, setTier] = useState('standard');
   const [autosave, setAutosave] = useState(true);
-  const [llm, setLlm] = useState(null); // llm:status, for the speech models
-  const [rescanning, setRescanning] = useState(false);
+  const { status: llm, rescan, scanning } = useLlmStatus(); // for the speech models
 
   const loadInfo = useCallback(async () => {
     try {
@@ -139,25 +139,15 @@ const ListenSection = ({ notify, confirm, embedded = false }) => {
     }
   }, []);
 
-  const loadLlm = useCallback(async () => {
-    try {
-      setLlm((await window.electron?.llm?.status?.()) || null);
-    } catch (e) {
-      logger.debug('model status failed:', e.message);
-      setLlm(null);
-    }
-  }, []);
-
   useEffect(() => {
     loadInfo();
-    loadLlm();
     window.electron?.store?.get?.('settings.listen.tier')
       .then((v) => setTier(v === 'high' ? 'high' : 'standard'))
       .catch(() => {});
     window.electron?.store?.get?.('settings.listen.autosave')
       .then((v) => setAutosave(v !== false))
       .catch(() => {});
-  }, [loadInfo, loadLlm]);
+  }, [loadInfo]);
 
   const handleAutosaveChange = async (next) => {
     setAutosave(next);
@@ -169,18 +159,6 @@ const ListenSection = ({ notify, confirm, embedded = false }) => {
     loadInfo();
     window.electron?.floatingWindow?.notifySettingsChanged?.();
   }, [loadInfo]);
-
-  const rescanSpeech = async () => {
-    setRescanning(true);
-    try {
-      const s = await window.electron?.llm?.rescan?.();
-      if (s) setLlm(s);
-    } catch (e) {
-      logger.debug('model rescan failed:', e.message);
-    } finally {
-      setRescanning(false);
-    }
-  };
 
   const hqReady = !!llm?.asr?.usable;
 
@@ -233,7 +211,7 @@ const ListenSection = ({ notify, confirm, embedded = false }) => {
         <p className="setting-hint">{t('listen.tier.hint')}</p>
         {tier === 'high' && llm && !hqReady && <p className="setting-hint">{t('listen.hq.inactive')}</p>}
         {/* The high tier's models belong to the tier choice, right under it. */}
-        {llm && <SpeechPacks nested status={llm} busy={rescanning} onRescan={rescanSpeech} />}
+        {llm && <SpeechPacks nested status={llm} busy={scanning} onRescan={rescan} />}
       </div>
 
       <div className="setting-group">

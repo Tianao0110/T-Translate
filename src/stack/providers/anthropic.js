@@ -1,6 +1,6 @@
 // Anthropic Messages API provider (not OpenAI-compatible).
 
-import { BaseProvider, LANGUAGE_CODES, _t, combineSignal, linkAbort } from './base.js';
+import { BaseProvider, defaultPrompt, _t, combineSignal, linkAbort } from './base.js';
 import { PROVIDER_METADATA } from './metadata.js';
 import { rtFetch } from '../runtime.js';
 import createLogger from '../logger.js';
@@ -47,8 +47,7 @@ class AnthropicProvider extends BaseProvider {
   // Supports both legacy string and `{ content, mode }` from the service layer
   _resolveSystemPrompt(options, targetLang) {
     const promptOpt = options.systemPrompt;
-    return (promptOpt && typeof promptOpt === 'object' ? promptOpt.content : promptOpt) ||
-      `You are a professional translator. Translate the following text to ${LANGUAGE_CODES[targetLang]?.name || targetLang}. Output only the translation, nothing else.`;
+    return (promptOpt && typeof promptOpt === 'object' ? promptOpt.content : promptOpt) || defaultPrompt(targetLang);
   }
 
   // The answer is the text blocks of the reply; thinking blocks carry none.

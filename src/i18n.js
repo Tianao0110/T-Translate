@@ -44,4 +44,14 @@ i18n.on('languageChanged', (lng) => {
   localStorage.setItem('app-language', lng);
 });
 
+// Text for code outside React: the fallback stands in for a missing key.
+export const _t = (key, fallback) => {
+  try {
+    const text = i18n.t(key);
+    return text === key ? fallback : text;
+  } catch {
+    return fallback;
+  }
+};
+
 export default i18n;

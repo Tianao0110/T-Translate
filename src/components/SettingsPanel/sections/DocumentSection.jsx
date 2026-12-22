@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Filter } from 'lucide-react';
 import { Seg, Switch } from './shared';
 import LayoutModelCard from './LayoutModelCard.jsx';
+import { DEFAULT_SETTINGS } from '../constants.js';
 
 const DocumentSection = ({
   settings,
@@ -11,16 +12,18 @@ const DocumentSection = ({
 }) => {
   const { t } = useTranslation();
 
+  const doc = settings.document;
+  const { filters } = doc;
+  const DEFAULTS = DEFAULT_SETTINGS.document;
+  // An emptied field falls back to its default; the rest is kept in range.
+  const numberIn = (e, min, max, fallback) => Math.min(Math.max(parseInt(e.target.value) || fallback, min), max);
+
   const updateFilter = (key, value) => {
     updateSetting('document', 'filters', {
-      ...settings.document?.filters,
+      ...filters,
       [key]: value
     });
   };
-
-  const filters = settings.document?.filters || {};
-
-  const skipShort = filters.skipShort ?? true;
 
   return (
     <div className="setting-content">
@@ -34,8 +37,8 @@ const DocumentSection = ({
           <input
             type="number"
             className="setting-input small"
-            value={settings.document?.maxCharsPerSegment || 800}
-            onChange={(e) => updateSetting('document', 'maxCharsPerSegment', Math.min(Math.max(parseInt(e.target.value) || 800, 200), 2000))}
+            value={doc.maxCharsPerSegment}
+            onChange={(e) => updateSetting('document', 'maxCharsPerSegment', numberIn(e, 200, 2000, DEFAULTS.maxCharsPerSegment))}
             min="200"
             max="2000"
             step="100"
@@ -44,14 +47,14 @@ const DocumentSection = ({
           <input
             type="number"
             className="setting-input small"
-            value={settings.document?.concurrency || 2}
-            onChange={(e) => updateSetting('document', 'concurrency', Math.min(Math.max(parseInt(e.target.value) || 2, 1), 6))}
+            value={doc.concurrency}
+            onChange={(e) => updateSetting('document', 'concurrency', numberIn(e, 1, 6, DEFAULTS.concurrency))}
             min="1"
             max="6"
           />
           <span>{t('documentSettings.displayStyle')}</span>
           <Seg
-            value={settings.document?.displayStyle || 'below'}
+            value={doc.displayStyle}
             onChange={(v) => updateSetting('document', 'displayStyle', v)}
             options={[
               { value: 'below', label: t('documentSettings.styleBelow') },
@@ -70,18 +73,18 @@ const DocumentSection = ({
         {/* The length threshold sits on the same line as its switch. */}
         <div className="doc-filter-row">
           <Switch
-            checked={skipShort}
+            checked={filters.skipShort}
             onChange={(on) => updateFilter('skipShort', on)}
             label={t('documentSettings.skipShort')}
           />
-          {skipShort && (
+          {filters.skipShort && (
             <>
               <span className="input-suffix">{t('documentSettings.minLength')}</span>
               <input
                 type="number"
                 className="setting-input small"
-                value={filters.minLength || 10}
-                onChange={(e) => updateFilter('minLength', Math.min(Math.max(parseInt(e.target.value) || 10, 1), 50))}
+                value={filters.minLength}
+                onChange={(e) => updateFilter('minLength', numberIn(e, 1, 50, DEFAULTS.filters.minLength))}
                 min="1"
                 max="50"
               />
@@ -89,17 +92,17 @@ const DocumentSection = ({
           )}
         </div>
         <Switch
-          checked={filters.skipNumbers ?? true}
+          checked={filters.skipNumbers}
           onChange={(on) => updateFilter('skipNumbers', on)}
           label={t('documentSettings.skipNumbers')}
         />
         <Switch
-          checked={filters.skipCode ?? true}
+          checked={filters.skipCode}
           onChange={(on) => updateFilter('skipCode', on)}
           label={t('documentSettings.skipCode')}
         />
         <Switch
-          checked={filters.skipTargetLang ?? true}
+          checked={filters.skipTargetLang}
           onChange={(on) => updateFilter('skipTargetLang', on)}
           label={t('documentSettings.skipTargetLang')}
         />

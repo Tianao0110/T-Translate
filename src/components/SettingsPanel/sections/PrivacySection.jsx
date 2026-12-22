@@ -11,12 +11,10 @@ import { buildMigrationPack, parseMigrationPack, stripSecrets, MAX_PACK_BYTES } 
 import { validateImportedActions, refreshImportedActions } from '../../../ai/ai-action-store.js';
 import { getAllProviderMetadata } from '../../../config/provider-icons.js';
 import StorageLocations from './StorageLocations.jsx';
+import { formatSize } from '../../../core/format-size.js';
 
-const formatBytes = (bytes) => {
-  if (!bytes) return '0 KB';
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
-};
+// An empty store still shows a size.
+const storedSize = (bytes) => formatSize(bytes) || '0 KB';
 
 const PrivacySection = ({
   settings,
@@ -354,11 +352,11 @@ const PrivacySection = ({
                 [t('privacy.stats.history'), `${dataStats.historyCount} ${t('privacy.stats.items')}`],
                 [t('privacy.stats.favorites'), `${dataStats.favoritesCount} ${t('privacy.stats.items')}`],
                 [t('privacy.stats.cache'), `${dataStats.cacheCount} ${t('privacy.stats.items')}`],
-                [t('privacy.stats.docProgress'), `${dataStats.docProgressCount} ${t('privacy.stats.items')} · ${formatBytes(dataStats.docProgressBytes)}`],
-                [t('privacy.stats.historyStore'), dataStats.vaultAvailable ? formatBytes(dataStats.vaultFileSize) : t('privacy.stats.plaintext')],
-                [t('privacy.stats.localData'), formatBytes(dataStats.localStorageBytes)],
-                [t('privacy.stats.settingsFile'), formatBytes(dataStats.settingsFileSize)],
-                [t('privacy.stats.logs'), formatBytes(dataStats.logsDirSize)],
+                [t('privacy.stats.docProgress'), `${dataStats.docProgressCount} ${t('privacy.stats.items')} · ${storedSize(dataStats.docProgressBytes)}`],
+                [t('privacy.stats.historyStore'), dataStats.vaultAvailable ? storedSize(dataStats.vaultFileSize) : t('privacy.stats.plaintext')],
+                [t('privacy.stats.localData'), storedSize(dataStats.localStorageBytes)],
+                [t('privacy.stats.settingsFile'), storedSize(dataStats.settingsFileSize)],
+                [t('privacy.stats.logs'), storedSize(dataStats.logsDirSize)],
               ].map(([label, value]) => (
                 <div key={label} className="data-stat">
                   <span className="data-stat-label">{label}</span>

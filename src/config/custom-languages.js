@@ -1,5 +1,5 @@
 // User-added languages: the code is the prompt name (LLM providers build
-// their instruction as `LANGUAGE_CODES[code]?.name || code`). `name` is
+// their instruction from promptLanguageName, config/templates.js). `name` is
 // what the picker shows, `promptName` what the model is told.
 // Design notes: docs/design/renderer.md §8.
 

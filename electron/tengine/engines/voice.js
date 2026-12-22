@@ -5,6 +5,7 @@
 
 const { createHostManager } = require('../host-manager');
 const { createWorkClock } = require('../work-clock');
+const { createIdleShutdown } = require('../idle-shutdown');
 
 const CODES = {
   crashed: 'VOICE_HOST_CRASHED',
@@ -14,8 +15,6 @@ const CODES = {
   failed: 'VOICE_FAILED',
 };
 
-// The host and its voice go after this long without a request.
-const IDLE_SHUTDOWN_MS = 3 * 60 * 1000;
 // Ceiling for a voice load: models plus the GPU warm-up.
 const LOAD_TIMEOUT_MS = 120000;
 // Ceiling per utterance: one minute plus half a second per character.
@@ -23,12 +22,10 @@ const generateTimeoutMs = (text) => 60000 + 500 * Array.from(text || '').length;
 
 function createVoiceEngine({
   fork, logger, workerPath, now = Date.now, onEvent = () => {}, readyTimeoutMs,
-  idleShutdownMs = IDLE_SHUTDOWN_MS, timers = { set: setTimeout, clear: clearTimeout },
+  idleShutdownMs, timers = { set: setTimeout, clear: clearTimeout },
 }) {
   let provider = 'cpu';
   let lastHealth = null;
-  let inFlight = 0;
-  let idleTimer = null;
   const work = createWorkClock({ now });
   const listeners = new Map(); // ttsId -> onChunk
   let exitWaiters = [];
@@ -58,34 +55,11 @@ function createVoiceEngine({
     ...(readyTimeoutMs ? { readyTimeoutMs } : {}),
   });
 
-  function armIdle() {
-    if (idleTimer) timers.clear(idleTimer);
-    idleTimer = null;
-    if (inFlight > 0 || !idleShutdownMs) return;
-    idleTimer = timers.set(() => {
-      idleTimer = null;
-      if (inFlight > 0 || !host.running()) return;
-      logger.info?.(`voice host idle for ${Math.round(idleShutdownMs / 1000)}s, shutting down`);
-      host.shutdown();
-    }, idleShutdownMs);
-    if (typeof idleTimer?.unref === 'function') idleTimer.unref();
-  }
-
-  async function tracked(fn) {
-    if (idleTimer) timers.clear(idleTimer);
-    idleTimer = null;
-    inFlight++;
-    try {
-      return await work.track(fn);
-    } finally {
-      inFlight--;
-      armIdle();
-    }
-  }
+  const idle = createIdleShutdown({ name: 'voice', host, work, logger, idleShutdownMs, timers });
 
   // Loads the voice and reports where it actually ran: the GPU self-test.
   async function load(pack) {
-    return tracked(async () => {
+    return idle.track(async () => {
       const t0 = now();
       try {
         const r = await host.request('load', { pack }, { timeoutMs: LOAD_TIMEOUT_MS });
@@ -101,7 +75,7 @@ function createVoiceEngine({
   // Streams PCM through onChunk({samples, sampleRate, progress}); resolves
   // with {cancelled, audioS, genMs} once the utterance is finished.
   function generate({ ttsId, text, pack }, onChunk) {
-    return tracked(async () => {
+    return idle.track(async () => {
       listeners.set(ttsId, onChunk);
       try {
         return await host.request('generate', { ttsId, text, pack }, { timeoutMs: LOAD_TIMEOUT_MS + generateTimeoutMs(text) });
@@ -149,4 +123,4 @@ function createVoiceEngine({
   };
 }
 
-module.exports = { createVoiceEngine, CODES, IDLE_SHUTDOWN_MS };
+module.exports = { createVoiceEngine, CODES };

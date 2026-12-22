@@ -12,13 +12,9 @@ import { ensureImportedActions } from '../ai/ai-action-store.js';
 import { getActionCapabilities, runAiAction } from '../ai/ai-action-runner.js';
 import createLogger from '../core/logger.js';
 import { getShortErrorMessage } from '../core/error-handler.js';
-import i18n from '../i18n.js';
+import { _t } from '../i18n.js';
 
 const logger = createLogger('Pipeline');
-
-const _t = (key, fallback) => {
-  try { const r = i18n.t(key); return r === key ? fallback : r; } catch { return fallback; }
-};
 
 // Used to skip OCR/translate when the same image/text comes back from a refresh tick
 let lastImageHash = '';

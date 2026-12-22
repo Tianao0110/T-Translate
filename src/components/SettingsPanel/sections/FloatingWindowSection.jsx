@@ -2,7 +2,6 @@
 
 import { useTranslation } from 'react-i18next';
 import { Seg, Switch, Slider } from './shared';
-import { defaultConfig } from '../constants.js';
 
 const FloatingWindowSection = ({
   settings,
@@ -11,13 +10,7 @@ const FloatingWindowSection = ({
 }) => {
   const { t } = useTranslation();
 
-  // Fallbacks mirror DEFAULT_SETTINGS.floatingWindow.
-  const gw = {
-    defaultOpacity: 0.85,
-    displayMode: 'auto',
-    captureVisible: false,
-    ...(settings.floatingWindow || {}),
-  };
+  const gw = settings.floatingWindow;
 
   // Display names as the OCR page shows them.
   const getOcrEngineName = (engine) => {
@@ -37,7 +30,7 @@ const FloatingWindowSection = ({
   const opacityPct = Math.round(gw.defaultOpacity * 100);
   // The open/close shortcut is a global one the appearance page can change,
   // so show the configured key; Space and Esc are fixed inside the window.
-  const toggleKey = settings.shortcuts?.floatingWindow || defaultConfig.shortcuts.floatingWindow;
+  const toggleKey = settings.shortcuts.floatingWindow;
 
   return (
     <div className="setting-content">

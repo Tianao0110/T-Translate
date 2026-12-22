@@ -2,11 +2,7 @@
 // Two layers: pattern-matched type (network/api_key/quota/etc.) plus
 // provider-specific overrides for higher-fidelity hints.
 
-import i18n from '../i18n.js';
-
-const _t = (key, fallback) => {
-  try { const r = i18n.t(key); return r === key ? fallback : r; } catch { return fallback; }
-};
+import i18n, { _t } from '../i18n.js';
 
 export const ERROR_TYPES = {
   NETWORK: 'network',

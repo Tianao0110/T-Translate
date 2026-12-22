@@ -3,18 +3,9 @@
 const { ipcMain, globalShortcut } = require('electron');
 const { CHANNELS } = require('../shared/channels');
 const { isAllowedGlobalShortcut } = require('../shared/shortcut-rules');
+const { shortcuts: DEFAULT_SHORTCUTS } = require('../shared/settings-defaults.json');
 const logger = require('../platform/logger')('IPC:Shortcuts');
 const { t } = require('../shared/main-i18n');
-
-const DEFAULT_SHORTCUTS = {
-  screenshot: 'Alt+Q',
-  toggleWindow: 'CommandOrControl+Shift+W',
-  floatingWindow: 'CommandOrControl+Alt+G',
-  selectionTranslate: 'CommandOrControl+Shift+T',
-  // Re-capture the floating window's region without it taking focus; no-op
-  // when the window is hidden.
-  floatingCapture: 'CommandOrControl+Alt+Space',
-};
 
 // Renderer uses Ctrl/Meta; Electron globalShortcut wants CommandOrControl/Command
 function toElectronFormat(shortcut) {

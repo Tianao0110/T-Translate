@@ -115,49 +115,58 @@ describe('stack TranslationService', () => {
   // requirement list, translated.
   const ECHO = '要求：\n- 使用自然、口语化的语气\n- 保持原意和语境\n- 只输出翻译，不添加任何解释或注释\n- 输出语言：简体中文';
 
-  it('retries a prompt echo once with the short user-only prompt', async () => {
-    const answers = [ECHO, '参考文献，1980 年'];
-    const fetchMock = vi.fn(async () => okChatResponse(answers.shift()));
-    configureRuntime({ fetch: fetchMock });
+  // One body for both paths: a streamed request gets the answer as SSE.
+  const reply = (init, text) => (JSON.parse(init.body).stream ? okSseResponse(text) : okChatResponse(text));
+  const ECHO_PATHS = [
+    ['translate', (s, text, options) => s.translate(text, options)],
+    ['translateStream', (s, text, options) => s.translateStream(text, options, () => {})],
+  ];
 
-    const svc = makeService(makeFakeL2());
-    await svc.init(SETTINGS);
-    const result = await svc.translate(', 1980; Van Wyk, 1987;', { targetLang: 'zh' });
+  describe.each(ECHO_PATHS)('%s: prompt echo', (_name, run) => {
+    it('retries a prompt echo once with the short user-only prompt', async () => {
+      const answers = [ECHO, '参考文献，1980 年'];
+      const fetchMock = vi.fn(async (_url, init) => reply(init, answers.shift()));
+      configureRuntime({ fetch: fetchMock });
 
-    expect(result.success).toBe(true);
-    expect(result.provider).toBe('openai');
-    expect(result.text).toBe('参考文献，1980 年');
-    const retry = JSON.parse(fetchMock.mock.calls[1][1].body).messages;
-    expect(retry).toHaveLength(1);
-    expect(retry[0].role).toBe('user');
-    expect(retry[0].content).toContain('ONLY output the translated result');
-    expect(retry[0].content).toContain(', 1980; Van Wyk, 1987;');
-  });
+      const svc = makeService(makeFakeL2());
+      await svc.init(SETTINGS);
+      const result = await run(svc, ', 1980; Van Wyk, 1987;', { targetLang: 'zh' });
 
-  it('a provider that echoes twice fails over and the echo is never cached', async () => {
-    const fetchMock = vi.fn(async (url) => okChatResponse(String(url).includes('api.openai.com') ? ECHO : '你好'));
-    configureRuntime({ fetch: fetchMock });
+      expect(result.success).toBe(true);
+      expect(result.provider).toBe('openai');
+      expect(result.text).toBe('参考文献，1980 年');
+      const retry = JSON.parse(fetchMock.mock.calls[1][1].body).messages;
+      expect(retry).toHaveLength(1);
+      expect(retry[0].role).toBe('user');
+      expect(retry[0].content).toContain('ONLY output the translated result');
+      expect(retry[0].content).toContain(', 1980; Van Wyk, 1987;');
+    });
 
-    const l2 = makeFakeL2();
-    const svc = makeService(l2);
-    await svc.init(SETTINGS);
-    const result = await svc.translate('hello there', { targetLang: 'zh' });
+    it('a provider that echoes twice fails over and the echo is never cached', async () => {
+      const fetchMock = vi.fn(async (url, init) => reply(init, String(url).includes('api.openai.com') ? ECHO : '你好'));
+      configureRuntime({ fetch: fetchMock });
 
-    expect(result.provider).toBe('deepseek');
-    expect(result.text).toBe('你好');
-    expect(fetchMock.mock.calls.filter(c => String(c[0]).includes('api.openai.com'))).toHaveLength(2);
-    expect(JSON.stringify(l2.set.mock.calls)).not.toContain('要求');
-  });
+      const l2 = makeFakeL2();
+      const svc = makeService(l2);
+      await svc.init(SETTINGS);
+      const result = await run(svc, 'hello there', { targetLang: 'zh' });
 
-  it('with fallback off an echo comes back as a failure', async () => {
-    configureRuntime({ fetch: vi.fn(async () => okChatResponse(ECHO)) });
+      expect(result.provider).toBe('deepseek');
+      expect(result.text).toBe('你好');
+      expect(fetchMock.mock.calls.filter(c => String(c[0]).includes('api.openai.com'))).toHaveLength(2);
+      expect(JSON.stringify(l2.set.mock.calls)).not.toContain('要求');
+    });
 
-    const svc = makeService(makeFakeL2());
-    await svc.init(SETTINGS);
-    const result = await svc.translate('hello there', { targetLang: 'zh', enableFallback: false });
+    it('with fallback off an echo comes back as a failure', async () => {
+      configureRuntime({ fetch: vi.fn(async (_url, init) => reply(init, ECHO)) });
 
-    expect(result.success).toBe(false);
-    expect(result.error).toBe('模型把提示词当成了译文');
+      const svc = makeService(makeFakeL2());
+      await svc.init(SETTINGS);
+      const result = await run(svc, 'hello there', { targetLang: 'zh', enableFallback: false });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('模型把提示词当成了译文');
+    });
   });
 
   it('SECURE mode never writes the persistent L2 cache', async () => {

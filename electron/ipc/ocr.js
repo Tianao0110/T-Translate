@@ -8,10 +8,11 @@ const { CHANNELS } = require('../shared/channels');
 const { BASE_PACK_ID } = require('../shared/ocr-packs');
 const logger = require('../platform/logger')('IPC:OCR');
 const { t } = require('../shared/main-i18n');
+const { settingsBucket } = require('../shared/settings-reader');
 const ocrEngine = require('../ocr/ocr-engine');
 const packManager = require('../ocr/ocr-pack-manager');
 const windowsOcr = require('../ocr/windows-ocr');
-const { createPackDownloads } = require('./pack-downloads');
+const { createPackHandlers } = require('./pack-handlers');
 
 function register(ctx) {
   const { getMainWindow, store } = ctx;
@@ -90,27 +91,11 @@ function register(ctx) {
 
   // ===== Model packs =====
 
-  ipcMain.handle(CHANNELS.OCR.PACKS_LIST, async (event, options = {}) => {
-    try {
-      return { success: true, ...(await packManager.listPacks(options)) };
-    } catch (error) {
-      logger.error('Pack list failed:', error);
-      return { success: false, error: error.message, errorCode: error.code };
-    }
-  });
-
-  const downloads = createPackDownloads({ progressChannel: CHANNELS.OCR.DOWNLOAD_PROGRESS, getMainWindow, logger });
-  ipcMain.handle(CHANNELS.OCR.PACKS_DOWNLOAD, (event, packId) => downloads.start(packManager, packId));
-  ipcMain.handle(CHANNELS.OCR.PACKS_CANCEL, (event, packId) => downloads.cancel(packId));
-
-  ipcMain.handle(CHANNELS.OCR.PACKS_REMOVE, async (event, packId) => {
-    try {
-      return await packManager.removePack(packId);
-    } catch (error) {
-      logger.error(`Pack remove failed (${packId}):`, error);
-      return { success: false, error: error.message, errorCode: error.code };
-    }
-  });
+  const packs = createPackHandlers({ progressChannel: CHANNELS.OCR.DOWNLOAD_PROGRESS, getMainWindow, logger });
+  ipcMain.handle(CHANNELS.OCR.PACKS_LIST, (event, options) => packs.list(packManager, options));
+  ipcMain.handle(CHANNELS.OCR.PACKS_DOWNLOAD, (event, packId) => packs.start(packManager, packId));
+  ipcMain.handle(CHANNELS.OCR.PACKS_CANCEL, (event, packId) => packs.cancel(packId));
+  ipcMain.handle(CHANNELS.OCR.PACKS_REMOVE, (event, packId) => packs.remove(packManager, packId));
 
   // ===== PDF layout analysis =====
   // GPU only, like the built-in vision model: with the switch off the PDF
@@ -148,7 +133,7 @@ const MAX_LAYOUT_IMAGE_CHARS = 30 * 1024 * 1024;
 // Windows OCR — Windows.Media.Ocr via electron/ocr/windows-ocr
 async function recognizeWindows(store, imageData, options = {}) {
   const language =
-    options.language || store.get('settings.ocr.recognitionLanguage', 'auto');
+    options.language || settingsBucket(store.get('settings'), 'ocr').recognitionLanguage;
   const result = await windowsOcr.recognize(imageData, { language });
 
   if (!result.success) {
@@ -162,12 +147,9 @@ async function recognizeWindows(store, imageData, options = {}) {
 
 // Local PP-OCR — language picks the model pack (missing pack falls back to base)
 async function recognizePaddle(store, imageData, options = {}) {
-  const language =
-    options.language || store.get('settings.ocr.recognitionLanguage', 'auto');
-  const preprocess = {
-    enabled: store.get('settings.ocr.enablePreprocess', true),
-    scale: store.get('settings.ocr.scaleFactor', 2),
-  };
+  const saved = settingsBucket(store.get('settings'), 'ocr');
+  const language = options.language || saved.recognitionLanguage;
+  const preprocess = { enabled: saved.enablePreprocess, scale: saved.scaleFactor };
   const result = await ocrEngine.recognize(imageData, { ...options, language, preprocess });
 
   if (!result.success && result.errorCode === 'BASE_MODELS_MISSING') {

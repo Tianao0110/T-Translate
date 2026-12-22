@@ -9,6 +9,7 @@ import { Upload, Trash2, Lock } from 'lucide-react';
 import { BUILTIN_AI_ACTIONS, normalizeActionConfig } from '../../../config/ai-actions.js';
 import { resolveActionLabel } from '../../../ai/ai-action-runner.js';
 import AiActionIcon from '../../shared/AiActionIcon.jsx';
+import { DEFAULT_SETTINGS } from '../constants.js';
 
 const SURFACE_KEYS = {
   selection: 'aiActions.surfaceSelection',
@@ -97,10 +98,10 @@ const AiActionsSection = ({ settings, updateSetting, notify, confirm }) => {
                   <input
                     type="number"
                     className="setting-input small"
-                    value={settings.aiActions?.longFormChars ?? 150}
+                    value={settings.aiActions.longFormChars}
                     onChange={(e) => updateSetting(
                       'aiActions', 'longFormChars',
-                      Math.min(2000, Math.max(10, parseInt(e.target.value) || 150))
+                      Math.min(2000, Math.max(10, parseInt(e.target.value) || DEFAULT_SETTINGS.aiActions.longFormChars))
                     )}
                     min="10"
                     max="2000"

@@ -8,9 +8,9 @@ const {
   BASE_PACK_ID,
   LAYOUT_PACK_ID,
   packIdForLanguage,
-  compareVersions,
   computePackList,
 } = await import('../../../electron/shared/ocr-packs.js');
+const { compareVersions } = await import('../../../electron/packs/model-pack-core.js');
 
 describe('packIdForLanguage', () => {
   it('maps built-in languages to the base pack', () => {

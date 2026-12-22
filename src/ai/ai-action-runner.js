@@ -11,13 +11,9 @@ import { LANGUAGES } from '../config/languages.js';
 import { detectLanguage } from '../core/text.js';
 import { classifyContent } from './content-kind.js';
 import createLogger from '../core/logger.js';
-import i18n from '../i18n.js';
+import i18n, { _t } from '../i18n.js';
 
 const logger = createLogger('AIAction');
-
-const _t = (key, fallback) => {
-  try { const r = i18n.t(key); return r === key ? fallback : r; } catch { return fallback; }
-};
 
 const CJK = /[぀-ヿ㐀-䶿一-鿿가-힯豈-﫿]/;
 

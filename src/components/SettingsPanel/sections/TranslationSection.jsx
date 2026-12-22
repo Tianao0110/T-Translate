@@ -28,7 +28,7 @@ const TranslationSection = ({
     notify(t('translationSettings.customLangRemoved', { name: lang.name }), 'success');
   };
 
-  const sameLangBehavior = settings.translation?.sameLanguageBehavior || 'original';
+  const sameLangBehavior = settings.translation.sameLanguageBehavior;
 
   // Applies immediately (silent state update + own persistence).
   const setSameLangBehavior = async (value) => {
@@ -96,7 +96,7 @@ const TranslationSection = ({
 
         <label className="setting-label" style={{ marginTop: '18px' }}>{t('selection.screenshotOutput')}</label>
         <Seg
-          value={settings.screenshot?.outputMode || 'pin'}
+          value={settings.screenshot.outputMode}
           onChange={(v) => updateSetting('screenshot', 'outputMode', v)}
           options={[
             { value: 'pin', label: t('selection.pin') },

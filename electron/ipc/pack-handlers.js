@@ -1,9 +1,9 @@
-// The download and cancel handlers behind the settings pages' pack lists
-// (ipc/ocr.js, ipc/audio-engine.js): one running download per pack, progress
-// pushed to the main window, refusals answered as { success: false, errorCode }.
-// The work itself is packs/model-pack-core.js.
+// The handlers behind the settings pages' pack lists (ipc/ocr.js,
+// ipc/audio-engine.js): list, download, cancel, remove. One running download
+// per pack, progress pushed to the main window, refusals answered as
+// { success: false, errorCode }. The work itself is packs/model-pack-core.js.
 
-function createPackDownloads({ progressChannel, getMainWindow, logger }) {
+function createPackHandlers({ progressChannel, getMainWindow, logger }) {
   const active = new Map(); // packId -> { controller, promise }
 
   function report(packId, progress, phase) {
@@ -26,7 +26,22 @@ function createPackDownloads({ progressChannel, getMainWindow, logger }) {
     }
   }
 
+  // Any refusal or failure as the answer the settings page expects.
+  async function answer(what, fn) {
+    try {
+      return await fn();
+    } catch (error) {
+      logger.error(`${what} failed:`, error);
+      return { success: false, error: error.message, errorCode: error.code };
+    }
+  }
+
   return {
+    list: (packManager, options = {}) =>
+      answer('Pack list', async () => ({ success: true, ...(await packManager.listPacks(options)) })),
+
+    remove: (packManager, packId) => answer(`Pack remove (${packId})`, () => packManager.removePack(packId)),
+
     // A second request for a pack already downloading joins the first.
     start(packManager, packId) {
       const running = active.get(packId);
@@ -46,4 +61,4 @@ function createPackDownloads({ progressChannel, getMainWindow, logger }) {
   };
 }
 
-module.exports = { createPackDownloads };
+module.exports = { createPackHandlers };

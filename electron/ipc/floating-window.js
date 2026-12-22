@@ -5,6 +5,7 @@ const { CHANNELS } = require('../shared/channels');
 const logger = require('../platform/logger')('IPC:FloatingWindow');
 const displayHelper = require('../platform/display-helper');
 const { t } = require('../shared/main-i18n');
+const { settingsBucket } = require('../shared/settings-reader');
 
 // Module scope: window-manager closes the panes with the floating window.
 const childPaneWindows = new Map();
@@ -148,22 +149,20 @@ function register(ctx) {
   // The language pair is the main window's, mirrored into the settings by
   // stores/sync-to-electron.js.
   ipcMain.handle(CHANNELS.FLOATING_WINDOW.GET_SETTINGS, () => {
-    const mainSettings = store.get('settings', {});
-    const fwConfig = mainSettings.floatingWindow || {};
-    const ocrConfig = mainSettings.ocr || {};
+    const settings = store.get('settings', {});
+    const floating = settingsBucket(settings, 'floatingWindow');
+    const translation = settingsBucket(settings, 'translation');
     const localSettings = store.get('floatingWindowLocal', {});
 
-    // Fallbacks mirror DEFAULT_SETTINGS.floatingWindow in
-    // src/components/SettingsPanel/constants.js — keep both in sync.
     const merged = {
-      ocrEngine: ocrConfig.engine ?? 'llm-vision',
-      sameLanguageBehavior: mainSettings.translation?.sameLanguageBehavior ?? 'original',
-      targetLanguage: mainSettings.translation?.targetLanguage || 'zh',
-      sourceLanguage: mainSettings.translation?.sourceLanguage || 'auto',
-      theme: mainSettings.interface?.theme ?? 'light',
+      ocrEngine: settingsBucket(settings, 'ocr').engine,
+      sameLanguageBehavior: translation.sameLanguageBehavior,
+      targetLanguage: translation.targetLanguage,
+      sourceLanguage: translation.sourceLanguage,
+      theme: settingsBucket(settings, 'interface').theme,
       // window-local slider value wins over the settings-page default
-      opacity: localSettings.opacity ?? fwConfig.defaultOpacity ?? 0.85,
-      displayMode: fwConfig.displayMode ?? 'auto',
+      opacity: localSettings.opacity ?? floating.defaultOpacity,
+      displayMode: floating.displayMode,
     };
 
     logger.debug('Get settings:', merged);

@@ -5,17 +5,20 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LayoutPanelTop, RefreshCw, Trash2 } from 'lucide-react';
-import PackProgress from './PackProgress.jsx';
+import usePackDownload from './use-pack-download.jsx';
+import { isPackInstalled } from './pack-status.js';
+import { formatSize } from '../../../core/format-size.js';
 
 // Must match electron/shared/ocr-packs.js LAYOUT_PACK_ID.
 const LAYOUT_PACK_ID = 'layout-v3';
-const INSTALLED_STATES = ['installed', 'update-available', 'orphaned'];
 
 const LayoutModelCard = ({ notify, confirm }) => {
   const { t } = useTranslation();
   const [pack, setPack] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState(null); // { progress, phase }
+  const { busyPackId, download, progressBar } = usePackDownload({
+    bridge: window.electron?.ocr, prefix: 'ocr.packs', notify, owns: (packId) => packId === LAYOUT_PACK_ID,
+  });
+  const busy = busyPackId !== null;
   // The model runs only while GPU acceleration is on.
   const [gpu, setGpu] = useState(null);
 
@@ -34,34 +37,14 @@ const LayoutModelCard = ({ notify, confirm }) => {
     Promise.resolve(window.electron?.ocr?.layoutStatus?.())
       .then((s) => setGpu(s ? !!s.gpu : null))
       .catch(() => setGpu(null));
-    const cleanup = window.electron?.ocr?.onPackProgress?.((data) => {
-      if (data.packId !== LAYOUT_PACK_ID) return;
-      setProgress(data.progress >= 100 || data.progress < 0 ? null : data);
-    });
-    return () => cleanup?.();
   }, [refresh]);
 
-  const handleDownload = async () => {
-    setBusy(true);
-    try {
-      const result = await window.electron?.ocr?.downloadPack?.(LAYOUT_PACK_ID);
-      if (result?.success) {
-        notify(t('documentSettings.layout.downloaded'), 'success');
-        await refresh();
-      } else if (result?.errorCode === 'OFFLINE_BLOCKED') {
-        notify(t('ocr.packs.offlineBlocked'), 'warning');
-      } else if (result?.errorCode === 'DOWNLOAD_STALLED') {
-        notify(t('ocr.packs.stalled'), 'error');
-      } else if (result?.errorCode !== 'DOWNLOAD_CANCELLED') {
-        notify(result?.error || t('ocr.packs.downloadFailed'), 'error');
-      }
-    } catch (e) {
-      notify(t('ocr.packs.downloadFailed') + ': ' + e.message, 'error');
-    } finally {
-      setBusy(false);
-      setProgress(null);
-    }
-  };
+  const handleDownload = () => download(LAYOUT_PACK_ID, {
+    onSuccess: async () => {
+      notify(t('documentSettings.layout.downloaded'), 'success');
+      await refresh();
+    },
+  });
 
   const handleRemove = async () => {
     if (!(await confirm(t('documentSettings.layout.removeConfirm')))) return;
@@ -81,9 +64,8 @@ const LayoutModelCard = ({ notify, confirm }) => {
   // Not in the manifest and not on disk (e.g. offline): nothing to offer.
   if (!pack) return null;
 
-  const installed = INSTALLED_STATES.includes(pack.status);
+  const installed = isPackInstalled(pack);
   const canDownload = !!pack.file && ['not-installed', 'update-available'].includes(pack.status);
-  const sizeMB = pack.size ? (pack.size / 1024 / 1024).toFixed(1) : null;
 
   return (
     <div className="setting-group layout-model">
@@ -97,7 +79,7 @@ const LayoutModelCard = ({ notify, confirm }) => {
           : installed
             ? <span className="engine-badge installed">{t('ocr.installed')}</span>
             : <span className="engine-badge unavailable">{t('ocr.packs.notInstalled')}</span>}
-        {sizeMB && <span className="engine-size">{sizeMB} MB</span>}
+        {pack.size > 0 && <span className="engine-size">{formatSize(pack.size)}</span>}
         <div className="engine-actions">
           {canDownload && (
             <button className="btn download" disabled={busy} onClick={handleDownload}>
@@ -120,13 +102,7 @@ const LayoutModelCard = ({ notify, confirm }) => {
       </div>
       <p className="setting-hint">{t('documentSettings.layout.desc')}</p>
       {installed && gpu === false && <p className="setting-hint">{t('documentSettings.layout.needsGpu')}</p>}
-      {progress && (
-        <PackProgress
-          progress={progress.progress}
-          phaseText={t(`ocr.packs.phase.${progress.phase}`, '')}
-          onCancel={() => window.electron?.ocr?.cancelPack?.(LAYOUT_PACK_ID)}
-        />
-      )}
+      {progressBar(LAYOUT_PACK_ID)}
     </div>
   );
 };

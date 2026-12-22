@@ -5,26 +5,21 @@
 // as an indented block inside the tier group instead of a group of its own.
 
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, ExternalLink, FolderOpen, RefreshCw } from 'lucide-react';
+import { FolderOpen, RefreshCw } from 'lucide-react';
+import { ModelBadge, ModelFileLines, ModelLinks } from './ModelFiles.jsx';
+import { formatSize } from '../../../core/format-size.js';
 
 const SpeechPacks = ({ status, busy, onRescan, nested = false }) => {
   const { t } = useTranslation();
   const packs = (status?.packs?.packs || []).filter((p) => p.role === 'asr');
   const asr = status?.asr || null;
   const next = asr?.selected ? packs.find((p) => p.id === asr.selected) : null;
-  const openLink = (url) => url && window.electron?.shell?.openExternal?.(url);
 
-  const badge = (p) => {
-    if (p.status === 'ready') return <span className="engine-badge installed">{t('listen.hq.badge.ready')}</span>;
-    if (p.status === 'mismatch') {
-      return (
-        <span className="engine-badge error">
-          <AlertTriangle size={11} style={{ marginRight: 3 }} />
-          {t('listen.hq.badge.mismatch')}
-        </span>
-      );
-    }
-    return <span className="engine-badge download">{t(p.status === 'partial' ? 'listen.hq.badge.partial' : 'listen.hq.badge.missing')}</span>;
+  const badgeText = {
+    ready: t('listen.hq.badge.ready'),
+    mismatch: t('listen.hq.badge.mismatch'),
+    partial: t('listen.hq.badge.partial'),
+    missing: t('listen.hq.badge.missing'),
   };
 
   return (
@@ -34,40 +29,17 @@ const SpeechPacks = ({ status, busy, onRescan, nested = false }) => {
       <div className="ocr-engines-list">
         {packs.map((p) => {
           const ready = p.status === 'ready';
-          const sizeMB = Math.round((p.files || []).reduce((n, f) => n + (f.size || 0), 0) / 1048576);
+          const size = (p.files || []).reduce((n, f) => n + (f.size || 0), 0);
           return (
             <div key={p.id} className={`ocr-engine-item ${ready ? 'active' : ''}`.trim()}>
               <div className="engine-info">
                 <div className="engine-header">
                   <span className="engine-name">{p.name}</span>
-                  {badge(p)}
-                  <span className="engine-size">{sizeMB} MB</span>
+                  <ModelBadge status={p.status} text={badgeText} />
+                  <span className="engine-size">{formatSize(size)}</span>
                 </div>
-                {(p.files || []).map((f) => (
-                  <p className="engine-meta" key={f.part}>
-                    {t(`listen.hq.part.${f.part}`)}: {f.file} · {t(`listen.hq.state.${f.status}`)}
-                  </p>
-                ))}
-                {!ready && p.source && (
-                  <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginTop: 6 }}>
-                    <button className="link-button" onClick={() => openLink(p.source.url)}>
-                      <ExternalLink size={14} /> {t('listen.hq.linkModel')}
-                    </button>
-                    <button className="link-button" onClick={() => openLink(p.source.mmproj?.url)}>
-                      <ExternalLink size={14} /> {t('listen.hq.linkEncoder')}
-                    </button>
-                    {p.source.mirror && (
-                      <button className="link-button" onClick={() => openLink(p.source.mirror)}>
-                        <ExternalLink size={14} /> {t('listen.hq.mirrorModel')}
-                      </button>
-                    )}
-                    {p.source.mmproj?.mirror && (
-                      <button className="link-button" onClick={() => openLink(p.source.mmproj.mirror)}>
-                        <ExternalLink size={14} /> {t('listen.hq.mirrorEncoder')}
-                      </button>
-                    )}
-                  </div>
-                )}
+                <ModelFileLines files={p.files} prefix="listen.hq" />
+                {!ready && p.source && <ModelLinks source={p.source} prefix="listen.hq" />}
               </div>
             </div>
           );

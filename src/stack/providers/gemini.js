@@ -1,6 +1,7 @@
 // Google Gemini provider via the Google AI Studio API.
 
-import { BaseProvider, LANGUAGE_CODES, _t, combineSignal } from './base.js';
+import { BaseProvider, _t, combineSignal } from './base.js';
+import { promptLanguageName } from '../../config/templates.js';
 import { PROVIDER_METADATA } from './metadata.js';
 import { rtFetch } from '../runtime.js';
 import createLogger from '../logger.js';
@@ -87,8 +88,8 @@ class GeminiProvider extends BaseProvider {
         // systemPrompt arrives already interpolated; append the source text.
         prompt = `${promptStr}\n\n${text}`;
       } else {
-        const sourceName = this._getLanguageName(sourceLang);
-        const targetName = this._getLanguageName(targetLang);
+        const sourceName = promptLanguageName(sourceLang);
+        const targetName = promptLanguageName(targetLang);
         prompt = sourceLang === 'auto'
           ? `Translate the following text to ${targetName}. Output only the translated text, no explanations.\n\n${text}`
           : `Translate from ${sourceName} to ${targetName}. Output only the translated text, no explanations.\n\n${text}`;
@@ -223,28 +224,6 @@ class GeminiProvider extends BaseProvider {
       logger.error('Chat error:', error);
       return { success: false, error: error.message };
     }
-  }
-
-  _getLanguageName(code) {
-    const names = {
-      'auto': 'auto-detected language',
-      'zh': 'Simplified Chinese',
-      'zh-TW': 'Traditional Chinese',
-      'en': 'English',
-      'ja': 'Japanese',
-      'ko': 'Korean',
-      'es': 'Spanish',
-      'fr': 'French',
-      'de': 'German',
-      'ru': 'Russian',
-      'ar': 'Arabic',
-      'pt': 'Portuguese',
-      'it': 'Italian',
-      'vi': 'Vietnamese',
-      'th': 'Thai',
-      'pa': 'Punjabi',
-    };
-    return names[code] || LANGUAGE_CODES[code]?.name || code;
   }
 }
 

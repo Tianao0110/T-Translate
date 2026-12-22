@@ -5,23 +5,7 @@ import {
   FileText, Sparkles, AudioLines, Cpu, BookOpen
 } from 'lucide-react';
 
-import { DEFAULT_TTS_CONFIG } from '../../tts/index.js';
-
-export const defaultConfig = {
-  llm: { endpoint: 'http://localhost:1234/v1', timeout: 60000 },
-  translation: { sourceLanguage: 'auto', targetLanguage: 'zh', batch: { maxLength: 5000 } },
-  ocr: { defaultEngine: 'llm-vision', windowsLanguage: 'zh-Hans' },
-  ui: { theme: 'light', fontSize: 14 },
-  logging: { level: 'info' },
-  // Only the global (OS-level) shortcuts are configurable.
-  shortcuts: {
-    screenshot: 'Alt+Q',
-    toggleWindow: 'Ctrl+Shift+W',
-    floatingWindow: 'Ctrl+Alt+G',
-    selectionTranslate: 'Ctrl+Shift+T',
-    floatingCapture: 'Ctrl+Alt+Space',
-  },
-};
+import defaults from '../../../electron/shared/settings-defaults.json';
 
 // `basic: true` flags items shown in the simplified settings view.
 // `keywords` powers the in-settings search.
@@ -43,128 +27,15 @@ export const NAV_ITEMS = [
   { id: 'about', icon: Info, group: 'system', basic: true, keywords: ['about', 'version', 'info', '关于', '版本'] },
 ];
 
+// The settings page's shape: the shared defaults, except that it owns neither
+// the language pair (the translation store does) nor the providers
+// (ProviderSettings does). Key meanings: docs/design/main-process.md §8.
 export const DEFAULT_SETTINGS = {
-  // Theme / language; owned here so the shape is always present.
-  interface: {
-    theme: defaultConfig.ui.theme,
-    language: '',
-    // OS notification when a long task (document translation / one-click
-    // summary) finishes while the window is in the background.
-    systemNotifications: true,
-  },
-
-  // Startup toggles (auto-enable selection after launch).
-  startup: {
-    autoEnableSelection: false,
-  },
-
-  // Live language keys are settings.translation.sourceLanguage/targetLanguage,
-  // mirrored from the zustand store by sync-to-electron.js — the settings page
-  // owns neither them nor providers (ProviderSettings does).
+  ...defaults,
   translation: {
     providers: [],
     providerConfigs: {},
-    // 'original' shows source text untranslated when it's already in the
-    // target language; 'swap' flips zh<->en (legacy). Consumed by the
-    // selection window and the floating-window pipeline.
-    sameLanguageBehavior: 'original',
-  },
-
-  // Document translator. Single source of truth: keys here must match what
-  // DocumentTranslator reads at parse / translate time.
-  document: {
-    maxCharsPerSegment: 800,
-    concurrency: 2,
-    displayStyle: 'below',
-    filters: {
-      skipShort: true,
-      minLength: 10,
-      skipNumbers: true,
-      skipCode: true,
-      skipTargetLang: true,
-    },
-  },
-
-  // Floating window. Single source of truth for its defaults —
-  // electron/ipc/floating-window.js GET_SETTINGS fallbacks must stay in sync.
-  floatingWindow: {
-    defaultOpacity: 0.85,
-    // 'auto' | 'scattered' | 'unified' — scattered-vs-unified layout for
-    // capture results ('auto' keeps the geometry heuristic)
-    displayMode: 'auto',
-    // Off = WDA_EXCLUDEFROMCAPTURE (OCR never re-reads our own overlay).
-    // On = the window shows up in screenshots/recordings (user opt-in).
-    captureVisible: false,
-  },
-
-  selection: {
-    enabled: false,
-    triggerTimeout: 4000,
-    showSourceByDefault: false,
-    autoCloseOnCopy: false,
-    // Code, stack traces and formulas are explained instead of translated.
-    autoExplain: true,
-    minChars: 2,
-    maxChars: 2000,
-    windowOpacity: 95,
-    // Rainbow signature skin for the selection window across all themes;
-    // off = theme-matched skins (fresh ships its own aqua one).
-    rainbowWindow: false,
-    // CapsLock-direct mode: bypass trigger UI when CapsLock is on
-    stickyViaCapsLock: false,
-    stickyWarningShown: false,
-  },
-
-  shortcuts: { ...defaultConfig.shortcuts },
-
-  // No history / cache keys here: the history cap lives in
-  // translation-store.historyLimit, the cache cap in the main-process stack.
-  privacy: {
-    autoDeleteDays: 0,
-  },
-
-  // Built-in model (T-Engine). `pack` is the whitelisted pack id the
-  // translation source runs; the developer switches open the model folder
-  // to files outside the whitelist and let their trial log carry text.
-  llm: {
-    pack: 'qwen3-1.7b',
-    allowUnlistedModels: false,
-    trialLogText: false,
-  },
-
-  ocr: {
-    engine: defaultConfig.ocr.defaultEngine,
-    language: defaultConfig.ocr.windowsLanguage,
-    preprocess: true,
-    autoDetect: true,
-    confidence: 0.6,
-    // Local model tier: 'standard' = bundled small models, 'high' = the
-    // downloadable medium variant. Applies immediately (silent update +
-    // dot-path store write), like theme/language.
-    modelTier: 'standard',
-    // OpenAI-compatible endpoint for the LLM-Vision OCR engine.
-    llmEndpoint: defaultConfig.llm.endpoint,
-    // Optional explicit vision model. Blank = server's currently-loaded model.
-    llmModel: '',
-  },
-
-  // User-imported AI action configs (config/ai-actions.js defines the shape).
-  // Data, not code: the app ships a framework plus two neutral built-ins, and
-  // anything beyond that is a file the user chose to import.
-  aiActions: {
-    imported: [],
-    // When "Summarize" is offered. One number: the Latin-word bar derives
-    // from it (config/ai-actions.js).
-    longFormChars: 150,
-  },
-
-  // Single source of truth for TTS defaults is tts/index.js
-  // (electron/state.js keeps a value-identical copy — main process can't
-  // import renderer ESM).
-  tts: { ...DEFAULT_TTS_CONFIG },
-
-  screenshot: {
-    outputMode: 'pin', // 'pin' | 'bubble' | 'main'
+    sameLanguageBehavior: defaults.translation.sameLanguageBehavior,
   },
 };
 
