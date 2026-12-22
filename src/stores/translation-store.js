@@ -36,10 +36,12 @@ function isKnownLanguage(state, code) {
 // Throttled stringify + write; beforeunload covers the tail.
 const PERSIST_WRITE_MS = 1000;
 
-// Exported for tests (vault/localStorage routing + migration).
-export function createThrottledJSONStorage(interval = PERSIST_WRITE_MS) {
+// Exported for tests (vault/localStorage routing + migration). onUnreadable
+// fires when the vault file exists but could not be read.
+export function createThrottledJSONStorage(interval = PERSIST_WRITE_MS, { onUnreadable } = {}) {
   let timer = null;
   let pending = null; // [name, value]
+  let loaded = false; // nothing is written before the stored blob has been read
 
   // Encrypted vault (main process) carries the blob when available;
   // localStorage is the fallback. Resolved in getItem (hydrate runs first).
@@ -70,51 +72,64 @@ export function createThrottledJSONStorage(interval = PERSIST_WRITE_MS) {
     window.addEventListener('beforeunload', write);
   }
 
-  return {
-    getItem: async (name) => {
-      if (vaultApi) {
-        try {
-          const st = await vaultApi.status();
-          if (st?.available) {
-            useVault = true;
-            const fromVault = await vaultApi.load();
-            if (fromVault != null) {
-              try {
-                return JSON.parse(fromVault);
-              } catch {
-                return null; // quarantined upstream; start fresh
-              }
+  const readBlob = async (name) => {
+    if (vaultApi) {
+      try {
+        const st = await vaultApi.status();
+        if (st?.available) {
+          useVault = true;
+          const fromVault = await vaultApi.load();
+          if (fromVault != null) {
+            try {
+              return JSON.parse(fromVault);
+            } catch {
+              return null; // quarantined upstream; start fresh
             }
-            // One-time migration, after the encrypted copy is on disk.
-            const legacy = localStorage.getItem(name);
-            if (legacy) {
-              const saved = await vaultApi.save(legacy);
-              if (saved?.success) {
-                localStorage.removeItem(name);
-                logger.info('History migrated to encrypted vault');
-              }
-              try {
-                return JSON.parse(legacy);
-              } catch {
-                return null;
-              }
-            }
+          }
+          if ((await vaultApi.status())?.unreadable) {
+            onUnreadable?.();
             return null;
           }
-        } catch (e) {
-          logger.error('Vault hydrate failed, using localStorage:', e);
-          useVault = false;
+          // One-time migration, after the encrypted copy is on disk.
+          const legacy = localStorage.getItem(name);
+          if (legacy) {
+            const saved = await vaultApi.save(legacy);
+            if (saved?.success) {
+              localStorage.removeItem(name);
+              logger.info('History migrated to encrypted vault');
+            }
+            try {
+              return JSON.parse(legacy);
+            } catch {
+              return null;
+            }
+          }
+          return null;
         }
+      } catch (e) {
+        logger.error('Vault hydrate failed, using localStorage:', e);
+        useVault = false;
       }
-      const raw = localStorage.getItem(name);
-      if (!raw) return null;
+    }
+    const raw = localStorage.getItem(name);
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  };
+
+  return {
+    getItem: async (name) => {
       try {
-        return JSON.parse(raw);
-      } catch {
-        return null;
+        return await readBlob(name);
+      } finally {
+        loaded = true;
       }
     },
     setItem: (name, value) => {
+      if (!loaded) return;
       // Stringify is deferred to write time.
       pending = [name, value];
       if (timer === null) timer = setTimeout(write, interval);
@@ -194,7 +209,6 @@ function applyTranslationMode(state, mode) {
     state.statistics = {
       totalTranslations: 0,
       totalCharacters: 0,
-      todayTranslations: 0,
     };
   }
 
@@ -242,6 +256,7 @@ const useTranslationStore = create(
 
       history: [],
       historyLimit: 1000,
+      historyUnreadable: false, // saved history exists but could not be read this run
       favorites: [],
       queue: [],
       isProcessingQueue: false,
@@ -265,7 +280,6 @@ const useTranslationStore = create(
       statistics: {
         totalTranslations: 0,
         totalCharacters: 0,
-        todayTranslations: 0,
       },
 
       clipboard: {
@@ -509,7 +523,6 @@ const useTranslationStore = create(
           state.history = [];
           state.statistics.totalTranslations = 0;
           state.statistics.totalCharacters = 0;
-          state.statistics.todayTranslations = 0;
           // The secure-mode stash goes too.
           state._savedHistory = null;
           state._savedStatistics = null;
@@ -605,12 +618,6 @@ const useTranslationStore = create(
               state.statistics.totalTranslations++;
               state.statistics.totalCharacters += (historyItem.sourceText?.length || 0);
             }
-            // Status-bar "today" count, same as the main-panel path.
-            const today = new Date().toDateString();
-            state.statistics.todayTranslations = state.history.filter(
-              (h) => h.kind !== 'understand' &&
-                     new Date(h.timestamp).toDateString() === today
-            ).length;
           }
         }),
 
@@ -789,7 +796,9 @@ const useTranslationStore = create(
       name: "translation-store",
       // In Electron hydration is async (history vault); outside it stays
       // sync localStorage.
-      storage: createThrottledJSONStorage(),
+      storage: createThrottledJSONStorage(PERSIST_WRITE_MS, {
+        onUnreadable: () => useTranslationStore.setState({ historyUnreadable: true }),
+      }),
       merge: (persistedState, currentState) => {
         // Repair rows holding a non-string translation on the way in.
         const cleanHistory = sanitizeTextEntries(persistedState.history, 'drop');

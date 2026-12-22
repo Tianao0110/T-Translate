@@ -545,14 +545,16 @@ const SelectionTranslator = () => {
   }, [mode, translatedText, error, showSource]);
 
   // Unified auto-hide for result cards: every overlay path hides after
-  // triggerTimeout; hovering pauses the countdown; frozen cards exempt.
+  // triggerTimeout; hovering or reading aloud pauses the countdown; frozen
+  // cards exempt.
+  const reading = ttsStatus === TTS_STATUS.SPEAKING;
   useEffect(() => {
-    if (mode !== 'overlay' || isFrozen || cardHovered) return;
+    if (mode !== 'overlay' || isFrozen || cardHovered || reading) return;
     const timeout = settings.triggerTimeout || 4000;
     if (timeout <= 0) return;
     const timer = setTimeout(() => handleAutoHide(), timeout);
     return () => clearTimeout(timer);
-  }, [mode, isFrozen, cardHovered, settings.triggerTimeout]);
+  }, [mode, isFrozen, cardHovered, reading, settings.triggerTimeout]);
 
   const cancellable = async (send) => {
     const requestId = uuidv4();

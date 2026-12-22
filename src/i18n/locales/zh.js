@@ -176,6 +176,7 @@ const zh = {
     sourceFilter: { all: "全部来源", main: "主界面", selection: "划词", screenshot: "截图", floating: "悬浮窗", other: "其他" },
     select: "选择", export: "导出", import: "导入",
     hasAiResult: "附带 AI 结果，双击查看",
+    unreadable: "历史和收藏暂时读不出来，原文件没有动。这次的新记录不会保存，请稍后重启应用",
     understandEntry: "AI 讲解",
     copyExplain: "复制讲解",
     deleteSelected: "删除 ({{count}})",

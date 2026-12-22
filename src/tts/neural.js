@@ -14,12 +14,12 @@
 // Audio is scheduled on one AudioContext as the chunks arrive.
 
 import i18n from 'i18next';
+import { v4 as uuidv4 } from 'uuid';
 import { BaseTTSEngine, TTS_STATUS } from './base.js';
 import { pickVoice, normalizeLang, detectTextLang } from './tts-voice-pick.js';
 import createLogger from '../core/logger.js';
 const logger = createLogger('NeuralTTS');
 
-let _requestSeq = 0;
 // Small lead so the first buffer is not scheduled in the past.
 const SCHEDULE_LEAD_S = 0.03;
 
@@ -119,7 +119,7 @@ export class NeuralTTSEngine extends BaseTTSEngine {
       throw new Error(`NO_VOICE_FOR_LANG:${normalizeLang(options.lang) || detectTextLang(clean) || 'en'}`);
     }
 
-    const requestId = `tts-${++_requestSeq}`;
+    const requestId = `tts-${uuidv4()}`;
     this._activeRequestId = requestId;
     this._setStatus(TTS_STATUS.SPEAKING);
     this._ensureChunkListener();

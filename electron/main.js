@@ -226,11 +226,11 @@ app.whenReady().then(() => {
   }
 });
 
-// Process-level handlers: the native hook must stop so the process can exit.
+// Process-level handlers. The app stays up after an uncaught error, and so does
+// the selection hook; on a signal the hook must stop so the process can exit.
 
 process.on('uncaughtException', (error) => {
   logger.error('Uncaught exception:', error);
-  try { selection.stopSelectionHook(); } catch { /* ignore */ }
 });
 
 process.on('unhandledRejection', (reason) => {

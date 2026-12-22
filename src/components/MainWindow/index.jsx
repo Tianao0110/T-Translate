@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 
 import useTranslationStore from '../../stores/translation-store';
+import useTodayCount from '../../stores/today-count.js';
 import appIcon from '/icon.png';
 // TranslationPanel is the initial view — keep it eagerly imported to avoid first-paint stall
 import TranslationPanel from '../TranslationPanel';
@@ -45,7 +46,9 @@ const MainWindow = () => {
   const translationStatus = useTranslationStore((s) => s.currentTranslation.status);
   const sourceLanguage = useTranslationStore((s) => s.currentTranslation.sourceLanguage);
   const targetLanguage = useTranslationStore((s) => s.currentTranslation.targetLanguage);
-  const todayTranslations = useTranslationStore((s) => s.statistics.todayTranslations);
+  const history = useTranslationStore((s) => s.history);
+  const todayTranslations = useTodayCount(history);
+  const historyUnreadable = useTranslationStore((s) => s.historyUnreadable);
   const ocrEngine = useTranslationStore((s) => s.ocrStatus.engine);
   const recognizeImage = useTranslationStore((s) => s.recognizeImage);
 
@@ -206,6 +209,11 @@ const MainWindow = () => {
     setNotification({ message, type, action });
     notifyTimerRef.current = setTimeout(() => setNotification(null), duration);
   }, []);
+
+  // Saved history could not be read, and nothing is saved over it this run
+  useEffect(() => {
+    if (historyUnreadable) showNotification(t('history.unreadable'), 'warning', 15000);
+  }, [historyUnreadable, t, showNotification]);
 
   // Startup may report shortcuts that another app already grabbed
   useEffect(() => {

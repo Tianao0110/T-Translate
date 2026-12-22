@@ -68,7 +68,7 @@ function makeVault({ available = true, fs = makeFakeFs() } = {}) {
 describe('history-vault', () => {
   it('reports available with no file before first save', () => {
     const { vault } = makeVault();
-    expect(vault.status()).toEqual({ available: true, exists: false, fileSize: 0 });
+    expect(vault.status()).toEqual({ available: true, exists: false, fileSize: 0, unreadable: false });
   });
 
   it('round-trips a JSON string through encrypt/decrypt', () => {
@@ -130,5 +130,75 @@ describe('history-vault', () => {
     expect(vault.clear()).toEqual({ success: true });
     expect(fs.files.size).toBe(0);
     expect(vault.clear()).toEqual({ success: true });
+  });
+
+  describe('file present but unreadable', () => {
+    const FILE = 'data/translation-data.enc';
+
+    // Another program holds the file: the first `times` reads throw.
+    function lockedFs(times = Infinity) {
+      const fs = makeFakeFs();
+      makeVault({ fs }).vault.save('{"history":"old"}');
+      const read = fs.readFileSync;
+      let left = times;
+      fs.readFileSync = (p) => {
+        if (left > 0) {
+          left -= 1;
+          throw Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' });
+        }
+        return read(p);
+      };
+      return fs;
+    }
+
+    it('refuses to save over it', () => {
+      const fs = lockedFs();
+      const before = fs.files.get(FILE);
+      const { vault } = makeVault({ fs });
+
+      expect(vault.load()).toBeNull();
+      expect(vault.status().unreadable).toBe(true);
+      expect(vault.save('{"history":"empty"}')).toEqual({ success: false, reason: 'unreadable' });
+      expect(fs.files.get(FILE)).toBe(before);
+    });
+
+    it('retries until the file is free, then saves normally', async () => {
+      const { vault } = makeVault({ fs: lockedFs(3) });
+
+      expect(await vault.loadWithRetry({ attempts: 5, delayMs: 1 })).toBe('{"history":"old"}');
+      expect(vault.status().unreadable).toBe(false);
+      expect(vault.save('{"history":"new"}')).toEqual({ success: true });
+    });
+
+    it('gives up after the last attempt and still protects the file', async () => {
+      const { vault } = makeVault({ fs: lockedFs() });
+
+      expect(await vault.loadWithRetry({ attempts: 3, delayMs: 1 })).toBeNull();
+      expect(vault.save('{"a":1}').reason).toBe('unreadable');
+    });
+
+    it('saves again once the unreadable file is gone', () => {
+      const fs = lockedFs();
+      const { vault } = makeVault({ fs });
+      vault.load();
+      fs.files.delete(FILE);
+
+      expect(vault.save('{"a":1}')).toEqual({ success: true });
+    });
+
+    it('protects an undecryptable file that could not be quarantined', () => {
+      const fs = makeFakeFs();
+      fs.files.set(FILE, Buffer.from('garbage-not-ciphertext'));
+      const rename = fs.renameSync;
+      fs.renameSync = (from, to) => {
+        if (from === FILE) throw Object.assign(new Error('EPERM'), { code: 'EPERM' });
+        rename(from, to);
+      };
+      const { vault } = makeVault({ fs });
+
+      expect(vault.load()).toBeNull();
+      expect(vault.save('{"a":1}').reason).toBe('unreadable');
+      expect(fs.files.get(FILE).toString()).toBe('garbage-not-ciphertext');
+    });
   });
 });

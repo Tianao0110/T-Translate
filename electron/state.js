@@ -91,6 +91,7 @@ const runtime = {
   screenshotFromHotkey: false,
   lastScreenshotBounds: null,
   screenshotSelectionWindow: null,
+  selectionErrorTimer: null,
   screenshotLoadingTimer: null,
 
   // Selection translate

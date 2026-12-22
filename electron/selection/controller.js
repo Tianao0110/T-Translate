@@ -207,7 +207,7 @@ async function showSelectionTrigger(mouseX, mouseY, prefetchedText = null, optio
   const currentSourceLang = translationSettings.sourceLanguage || 'auto';
   logger.debug(`Language from electron-store: ${currentSourceLang} -> ${currentTargetLang}`);
 
-  const win = windowManager.createSelectionWindow();
+  const win = takeSelectionWindow();
 
   // Square and above Electron's frameless-window minimum (docs/design/selection.md §5).
   const TRIGGER_SIZE = 40;
@@ -288,7 +288,7 @@ async function handleHotkeyDirectPath(x, y) {
   const currentTargetLang = translationSettings.targetLanguage || 'zh';
   const currentSourceLang = translationSettings.sourceLanguage || 'auto';
 
-  const win = windowManager.createSelectionWindow();
+  const win = takeSelectionWindow();
   if (!win || win.isDestroyed()) {
     logger.warn('Hotkey: createSelectionWindow returned null/destroyed, aborting');
     return;
@@ -353,6 +353,15 @@ async function handleHotkeyDirectPath(x, y) {
     logger.debug('Hotkey: no text captured, showing failed trigger');
     showSelectionTrigger(x, y, null, { failed: true });
   }
+}
+
+// The shared selection window for a new card, free of the timers the previous
+// one left behind.
+function takeSelectionWindow() {
+  clearSelectionLoadingWatchdog();
+  clearTimeout(runtime.selectionErrorTimer);
+  runtime.selectionErrorTimer = null;
+  return windowManager.createSelectionWindow();
 }
 
 function hideSelectionWindow() {
@@ -436,8 +445,10 @@ function hideSelectionLoading(errorMsg) {
         theme: (store.get('settings.interface.theme')) || 'light',
         settings: buildSelectionSettingsPayload(),
       });
-      setTimeout(() => {
-        if (win && !win.isDestroyed()) win.close();
+      clearTimeout(runtime.selectionErrorTimer);
+      runtime.selectionErrorTimer = setTimeout(() => {
+        runtime.selectionErrorTimer = null;
+        if (!win.isDestroyed() && !win._isFrozen) win.close();
       }, 4000);
     } else {
       win.close();
@@ -453,11 +464,10 @@ async function showSelectionLoading(bounds) {
   const settings = store.get('settings', {});
   const interfaceSettings = settings.interface || {};
 
-  const win = windowManager.createSelectionWindow();
+  const win = takeSelectionWindow();
   runtime.screenshotSelectionWindow = win;
 
   // Watchdog: a spinner nobody closes times out after 20s.
-  clearSelectionLoadingWatchdog();
   runtime.screenshotLoadingTimer = setTimeout(() => {
     logger.warn('Selection loading timed out with no OCR result');
     hideSelectionLoading(t('selection.loadingTimeout'));
@@ -519,6 +529,18 @@ function toggleSelectionTranslate() {
   return { enabled: runtime.selectionEnabled, error: hookOk ? null : 'hookFailed' };
 }
 
+// A throwing handler drops its gesture; the hook keeps running.
+function guardHookHandler(name, handler) {
+  return (e) => {
+    try {
+      handler(e);
+    } catch (err) {
+      logger.error(`${name} handler error:`, err);
+      selectionStateMachine?.reset();
+    }
+  };
+}
+
 // Wires the global mouse hook into the FSM; false if the native hook failed.
 function startSelectionHook() {
   if (runtime.selectionHook || !runtime.selectionEnabled) return true;
@@ -537,7 +559,7 @@ function startSelectionHook() {
     uIOhook.removeAllListeners('mouseup');
 
     // ----- mousedown -----
-    uIOhook.on('mousedown', (e) => {
+    uIOhook.on('mousedown', guardHookHandler('mousedown', (e) => {
       noteHookEvent();
       if (e.button !== 1) return;
 
@@ -581,10 +603,10 @@ function startSelectionHook() {
       const stickyActive = !!cachedSelectionSettings.stickyViaCapsLock && isCapsLockOn();
 
       selectionStateMachine.onMouseDown(x, y, stickyActive);
-    });
+    }));
 
     // ----- mousemove -----
-    uIOhook.on('mousemove', () => {
+    uIOhook.on('mousemove', guardHookHandler('mousemove', () => {
       noteHookEvent();
       if (runtime.isDraggingOverlay) return;
       if (!selectionStateMachine) return;
@@ -594,7 +616,7 @@ function startSelectionHook() {
 
       const cursorPos = screen.getCursorScreenPoint();
       selectionStateMachine.onMouseMove(cursorPos.x, cursorPos.y);
-    });
+    }));
 
     // ----- mouseup -----
     uIOhook.on('mouseup', async (e) => {

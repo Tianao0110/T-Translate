@@ -132,9 +132,19 @@ function registerAudioEngineIPC(ctx) {
     if (id) engineManager.ttsCancel(id);
   });
 
-  // Each window reports its own playback; the manager ORs them.
+  // Each window reports its own playback; the manager ORs them. A page that
+  // goes away mid-sentence cannot report the end, so its report is dropped here.
+  const watchedSenders = new WeakSet();
   ipcMain.on(AE.TTS_PLAYING, (event, payload) => {
-    engineManager.setTtsPlaying(event.sender.id, !!payload?.on);
+    const { sender } = event;
+    const { id } = sender;
+    engineManager.setTtsPlaying(id, !!payload?.on);
+    if (watchedSenders.has(sender)) return;
+    watchedSenders.add(sender);
+    const release = () => engineManager.setTtsPlaying(id, false);
+    sender.on('render-process-gone', release);
+    sender.on('did-navigate', release);
+    sender.once('destroyed', release);
   });
 
   // Voice packs: same manifest and progress channel as the ASR packs, own

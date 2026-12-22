@@ -11,7 +11,7 @@ beforeEach(() => {
   useTranslationStore.setState({
     history: [],
     translationMode: 'standard',
-    statistics: { totalTranslations: 0, totalCharacters: 0, todayTranslations: 0 },
+    statistics: { totalTranslations: 0, totalCharacters: 0 },
     _savedHistory: null,
     _savedStatistics: null,
   });

@@ -32,7 +32,7 @@ function registerHistoryVaultIPC(ctx) {
 
   ipcMain.handle(HV.LOAD, (event) => {
     if (!fromMainWindow(event)) return null;
-    return vault.load();
+    return vault.loadWithRetry();
   });
 
   ipcMain.handle(HV.SAVE, (event, jsonString) => {

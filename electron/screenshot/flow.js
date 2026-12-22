@@ -16,6 +16,16 @@ const ocrEngine = require('../ocr/ocr-engine');
 const { showSelectionLoading } = require('../selection/controller');
 const logger = require('../platform/logger')('Screenshot');
 
+// Brings the main window back after an abandoned screenshot, then clears both flags.
+function restoreMainWindow(fromHotkey = runtime.screenshotFromHotkey) {
+  if (!fromHotkey && runtime.wasMainWindowVisible && windows.main && !windows.main.isDestroyed()) {
+    windows.main.show();
+    windows.main.focus();
+  }
+  runtime.wasMainWindowVisible = false;
+  runtime.screenshotFromHotkey = false;
+}
+
 async function startScreenshot(fromHotkey = false) {
   if (windows.screenshot) {
     windows.screenshot.close();
@@ -53,13 +63,18 @@ async function startScreenshot(fromHotkey = false) {
   const totalBounds = { minX, minY, maxX, maxY, totalWidth, totalHeight };
 
   let screenshotData = null;
-  if (screenshotModule.isNodeScreenshotsAvailable()) {
-    screenshotData = await screenshotModule.captureWithNodeScreenshots(displays, totalBounds);
-  }
-  if (!screenshotData) {
-    screenshotData = await screenshotModule.captureWithDesktopCapturer(
-      displays, primaryDisplay, totalBounds, maxScaleFactor
-    );
+  try {
+    if (screenshotModule.isNodeScreenshotsAvailable()) {
+      screenshotData = await screenshotModule.captureWithNodeScreenshots(displays, totalBounds);
+    }
+    if (!screenshotData) {
+      screenshotData = await screenshotModule.captureWithDesktopCapturer(
+        displays, primaryDisplay, totalBounds, maxScaleFactor
+      );
+    }
+  } catch (error) {
+    logger.error('Screenshot capture error:', error);
+    screenshotData = null;
   }
 
   if (screenshotData) {
@@ -67,6 +82,7 @@ async function startScreenshot(fromHotkey = false) {
     runtime.screenshotData = screenshotData;
   } else {
     logger.error('Failed to capture screenshot');
+    restoreMainWindow();
     return null;
   }
 
@@ -80,13 +96,7 @@ async function startScreenshot(fromHotkey = false) {
     screenshotModule.clearScreenshotData();
     runtime.screenshotData = null;
 
-    if (!runtime.screenshotFromHotkey && runtime.wasMainWindowVisible && windows.main) {
-      windows.main.show();
-      windows.main.focus();
-    }
-
-    runtime.wasMainWindowVisible = false;
-    runtime.screenshotFromHotkey = false;
+    restoreMainWindow();
     globalShortcut.unregister('Escape');
   });
 
@@ -118,7 +128,9 @@ async function startScreenshot(fromHotkey = false) {
     screenshotWindow.webContents.focus();
   });
 
+  // Escape stays with a newer overlay if one has taken over.
   screenshotWindow.on('closed', () => {
+    if (windows.screenshot && windows.screenshot !== screenshotWindow) return;
     try { globalShortcut.unregister('Escape'); } catch {}
   });
 
@@ -127,6 +139,7 @@ async function startScreenshot(fromHotkey = false) {
 
 async function handleScreenshotSelection(bounds) {
   logger.info('Handling screenshot selection:', bounds);
+  const fromHotkey = runtime.screenshotFromHotkey;
 
   try { globalShortcut.unregister('Escape'); } catch {}
 
@@ -205,13 +218,7 @@ async function handleScreenshotSelection(bounds) {
 
     runtime.screenshotData = null;
     screenshotModule.clearScreenshotData();
-    runtime.wasMainWindowVisible = false;
-    runtime.screenshotFromHotkey = false;
-
-    if (windows.main && runtime.wasMainWindowVisible) {
-      windows.main.show();
-      windows.main.focus();
-    }
+    restoreMainWindow(fromHotkey);
 
     return null;
   }

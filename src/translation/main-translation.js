@@ -360,13 +360,6 @@ class MainTranslationService {
 
       draft.statistics.totalTranslations++;
       draft.statistics.totalCharacters += item.sourceText?.length || 0;
-
-      const today = new Date().toDateString();
-      // kind 'understand' rows stay out of the translation counter.
-      const historyToday = draft.history.filter(
-        (h) => h.kind !== 'understand' && new Date(h.timestamp).toDateString() === today
-      );
-      draft.statistics.todayTranslations = historyToday.length;
     }
   }
 

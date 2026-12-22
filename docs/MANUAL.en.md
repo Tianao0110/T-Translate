@@ -158,7 +158,7 @@ Select text in any program and translate it.
 2. Release the mouse and a small icon appears next to it. It disappears after a few seconds if you do not click it (the time is a setting).
 3. Click the icon and the translation card pops up.
 4. Buttons on the card: show source, copy translation, read aloud, close. Right-clicking the card also closes it. "Summarize" appears when the text is long enough.
-5. The card disappears after a while; keeping the mouse on it keeps it open.
+5. The card disappears after a while; it stays open while the mouse is on it or while it reads aloud.
 
 **Pinning a card**
 

@@ -300,18 +300,17 @@ function register(ctx) {
       return [];
     }
 
+    const count = Math.min(100, Math.max(1, Math.trunc(Number(limit)) || 20));
+
     try {
-      // Reaches into the renderer's Zustand-persisted store.
-      // Persist key 'translation-store' shape: { state: { history: [...] } }
+      // Reads the live store of the main window.
       const history = await mainWindow.webContents.executeJavaScript(`
         (function() {
           try {
-            const stored = localStorage.getItem('translation-store');
-            if (stored) {
-              const parsed = JSON.parse(stored);
-              const state = parsed.state || parsed;
-              const items = state.history || [];
-              return items.slice(0, ${limit}).map(item => ({
+            const store = window.__TRANSLATION_STORE__;
+            if (store) {
+              const items = store.getState().history || [];
+              return items.slice(0, ${count}).map(item => ({
                 id: item.id,
                 source: item.sourceText,
                 translated: item.translatedText,

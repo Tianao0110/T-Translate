@@ -24,8 +24,23 @@ const _t = (key, fallback) => {
 let lastImageHash = '';
 let lastText = '';
 let captureInFlight = false;
+// Refresh ticks try an unchanged frame that failed this many times in all.
+const MAX_FRAME_ATTEMPTS = 3;
+let failedFrame = { key: '', attempts: 0 };
 // Last processed capture, for an immediate re-layout on a display-mode toggle.
 let lastCapture = null;
+
+// After a failed frame, forget the dedupe keys so the next tick tries it again.
+function noteFrameFailure(key) {
+  failedFrame = {
+    key,
+    attempts: failedFrame.key === key ? failedFrame.attempts + 1 : 1,
+  };
+  if (failedFrame.attempts < MAX_FRAME_ATTEMPTS) {
+    lastImageHash = '';
+    lastText = '';
+  }
+}
 
 // Forward a floating-window translation into the main window's history store.
 function addToMainHistory(item) {
@@ -60,6 +75,7 @@ class TranslationPipeline {
         session.clearChildPanes();
         lastImageHash = '';
         lastText = '';
+        failedFrame = { key: '', attempts: 0 };
         session.startCapture();
       }
 
@@ -90,6 +106,7 @@ class TranslationPipeline {
   async runFromImage(imageData, captureOptions = {}) {
     const session = useSessionStore.getState();
     const config = useConfigStore.getState();
+    let frameKey = '';
 
     try {
       lastCapture = { imageData, options: { ...captureOptions } };
@@ -100,6 +117,7 @@ class TranslationPipeline {
       const modePref = config.understandMode ? 'unified' : (config.floatingDisplayMode || 'auto');
       const hash = await calculateHash(imageData);
       const imageKey = `${hash}::${config.targetLanguage}::${modePref}`;
+      frameKey = imageKey;
       if (imageKey === lastImageHash) {
         logger.debug('Image, target language and display mode unchanged, skipping');
         return { success: true, skipped: true };
@@ -156,7 +174,9 @@ class TranslationPipeline {
       }
 
       if (useScattered) {
-        return await this.runScatteredMode(blocks, captureOptions);
+        const result = await this.runScatteredMode(blocks, captureOptions);
+        if (!result.success || result.failedCount > 0) noteFrameFailure(frameKey);
+        return result;
       }
 
       const textKey = `${text}::${config.targetLanguage}::${modePref}`;
@@ -165,12 +185,15 @@ class TranslationPipeline {
         return { success: true, skipped: true };
       }
       lastText = textKey;
+      frameKey = textKey;
 
       session.setSourceText(text);
 
       // Understanding mode replaces the translation step.
       if (config.understandMode) {
-        return await this.runUnderstand(text, imageData);
+        const result = await this.runUnderstand(text, imageData);
+        if (!result.success) noteFrameFailure(frameKey);
+        return result;
       }
 
       // Skip translation entirely for content that's already in target lang or trivial
@@ -179,8 +202,11 @@ class TranslationPipeline {
         return { success: true, text };
       }
 
-      return await this.runFromText(text);
+      const result = await this.runFromText(text);
+      if (!result.success) noteFrameFailure(frameKey);
+      return result;
     } catch (error) {
+      if (frameKey) noteFrameFailure(frameKey);
       logger.error('Image processing error:', error);
       const errorMsg = getShortErrorMessage(error, { context: 'ocr' });
       session.setError(errorMsg);
@@ -366,7 +392,10 @@ class TranslationPipeline {
         });
       }
 
-      return { success: true, mode: 'scattered', blockCount: createdPanes.length };
+      const createdIds = new Set(createdPanes.map(p => p.id));
+      const failedCount = currentState.childPanes
+        .filter(p => createdIds.has(p.id) && p.status === CHILD_PANE_STATUS.ERROR).length;
+      return { success: true, mode: 'scattered', blockCount: createdPanes.length, failedCount };
     } catch (error) {
       logger.error('Scattered mode error:', error);
       const errorMsg = getShortErrorMessage(error);
@@ -457,6 +486,7 @@ class TranslationPipeline {
   resetCache() {
     lastImageHash = '';
     lastText = '';
+    failedFrame = { key: '', attempts: 0 };
     lastCapture = null;
   }
 }

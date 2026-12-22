@@ -2,12 +2,11 @@
 // request runs in the main process through the translation stack; this side
 // only asks for bytes and plays them.
 
+import { v4 as uuidv4 } from 'uuid';
 import stackClient from '../translation/stack-client.js';
 import { BaseTTSEngine, TTS_STATUS } from './base.js';
 import createLogger from '../core/logger.js';
 const logger = createLogger('EndpointTTS');
-
-let _requestSeq = 0;
 
 export class EndpointTTSEngine extends BaseTTSEngine {
   static metadata = {
@@ -48,7 +47,7 @@ export class EndpointTTSEngine extends BaseTTSEngine {
     if (!clean) return;
 
     this._cancelActive();
-    const requestId = `tts-ep-${++_requestSeq}`;
+    const requestId = `tts-ep-${uuidv4()}`;
     this._activeRequestId = requestId;
     this._setStatus(TTS_STATUS.SPEAKING);
 

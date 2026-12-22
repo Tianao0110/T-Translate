@@ -120,4 +120,36 @@ describe('createThrottledJSONStorage routing', () => {
     expect(vault.clear).toHaveBeenCalled();
     expect(localStorage.getItem(KEY)).toBeNull();
   });
+
+  it('writes nothing that changed before the stored history was read', async () => {
+    const vault = makeVaultApi({ stored: JSON.stringify(BLOB) });
+    window.electron = { historyVault: vault };
+    const storage = createThrottledJSONStorage(50);
+
+    const reading = storage.getItem(KEY);
+    storage.setItem(KEY, { state: { history: [] } });
+    await reading;
+    vi.advanceTimersByTime(60);
+    expect(vault.save).not.toHaveBeenCalled();
+    expect(vault.stored).toBe(JSON.stringify(BLOB));
+
+    storage.setItem(KEY, { c: 4 });
+    vi.advanceTimersByTime(60);
+    expect(vault.stored).toBe(JSON.stringify({ c: 4 }));
+  });
+
+  it('reports an unreadable vault file and leaves the old plaintext alone', async () => {
+    const vault = makeVaultApi();
+    vault.status = vi.fn(async () => ({ available: true, exists: true, fileSize: 9, unreadable: true }));
+    window.electron = { historyVault: vault };
+    const legacy = JSON.stringify(BLOB);
+    localStorage.setItem(KEY, legacy);
+    const onUnreadable = vi.fn();
+    const storage = createThrottledJSONStorage(50, { onUnreadable });
+
+    expect(await storage.getItem(KEY)).toBeNull();
+    expect(onUnreadable).toHaveBeenCalledTimes(1);
+    expect(vault.save).not.toHaveBeenCalled();
+    expect(localStorage.getItem(KEY)).toBe(legacy);
+  });
 });

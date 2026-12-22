@@ -176,6 +176,7 @@ const en = {
     sourceFilter: { all: "All Sources", main: "Main Window", selection: "Selection", screenshot: "Screenshot", floating: "Floating Window", other: "Other" },
     select: "Select", export: "Export", import: "Import",
     hasAiResult: "Has an AI result — double-click to view",
+    unreadable: "Your history and favorites could not be read. The file is untouched. New records will not be saved this time, please restart the app later",
     understandEntry: "AI explanation",
     copyExplain: "Copy explanation",
     deleteSelected: "Delete ({{count}})",

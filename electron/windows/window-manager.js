@@ -446,7 +446,7 @@ function createScreenshotWindow(bounds) {
   screenshotWindow.focus();
 
   screenshotWindow.on('closed', () => {
-    windows.screenshot = null;
+    if (windows.screenshot === screenshotWindow) windows.screenshot = null;
   });
 
   hardenWebContents(screenshotWindow, 'Screenshot window');

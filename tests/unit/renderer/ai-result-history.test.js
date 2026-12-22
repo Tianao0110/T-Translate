@@ -4,6 +4,7 @@
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import useTranslationStore, { normalizeHistoryItem } from '../../../src/stores/translation-store.js';
+import { countTranslationsOn } from '../../../src/stores/today-count.js';
 
 const SOURCE = 'A long English paragraph about something.';
 
@@ -137,7 +138,7 @@ describe('understand entries (kind)', () => {
     source: 'floating',
   };
 
-  const freshStats = () => ({ totalTranslations: 0, totalCharacters: 0, todayTranslations: 0 });
+  const freshStats = () => ({ totalTranslations: 0, totalCharacters: 0 });
 
   beforeEach(() => {
     useTranslationStore.setState({ history: [], translationMode: 'standard', statistics: freshStats() });
@@ -190,7 +191,7 @@ describe('understand entries (kind)', () => {
     const stats = useTranslationStore.getState().statistics;
     expect(stats.totalTranslations).toBe(0);
     expect(stats.totalCharacters).toBe(0);
-    expect(stats.todayTranslations).toBe(0);
+    expect(countTranslationsOn(current(), new Date().toDateString())).toBe(0);
   });
 
   it('still counts translations landing after an explanation', () => {
@@ -199,7 +200,7 @@ describe('understand entries (kind)', () => {
 
     const stats = useTranslationStore.getState().statistics;
     expect(stats.totalTranslations).toBe(1);
-    expect(stats.todayTranslations).toBe(1);
+    expect(countTranslationsOn(current(), new Date().toDateString())).toBe(1);
   });
 
   it('writes nothing in secure mode', () => {
