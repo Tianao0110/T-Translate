@@ -36,6 +36,16 @@ const electronAPI = {
       ipcRenderer.on("update:download-progress", handler);
       return () => ipcRenderer.removeListener("update:download-progress", handler);
     },
+    // The app is quitting: `callback` saves, main waits for its promise.
+    onQuitFlush: (callback) => {
+      ipcRenderer.on("app:quit-flush", async () => {
+        try {
+          await callback();
+        } finally {
+          ipcRenderer.send("app:quit-flush-done");
+        }
+      });
+    },
   },
   window: {
     minimize: () => ipcRenderer.send("minimize-window"),

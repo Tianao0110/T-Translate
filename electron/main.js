@@ -7,6 +7,7 @@ const {
   app,
   BrowserWindow,
   dialog,
+  ipcMain,
 } = require('electron');
 
 // Before any window or host process starts: they inherit TZ.
@@ -35,7 +36,9 @@ for (const note of appPaths.notes) logger.info(`[app-paths] ${note}`);
 
 const { createCrashGuard, SAFE_MODE_THRESHOLD } = require('./platform/crash-guard');
 const { extractOpenableFile } = require('./platform/open-with');
+const { createQuitFlush } = require('./platform/quit-flush');
 const crashGuard = createCrashGuard({ store, logger });
+const quitFlush = createQuitFlush({ ipcMain, getWindow: () => windows.main, logger });
 
 const { createMenu } = require('./windows/menu-manager');
 const { createTray, destroyTray } = require('./windows/tray-manager');
@@ -148,6 +151,7 @@ app.whenReady().then(() => {
   });
 
   windowManager.createMainWindow();
+  windows.main.on('query-session-end', () => quitFlush.hurry());
 
   const ctx = {
     getMainWindow: () => windows.main,
@@ -263,9 +267,15 @@ app.on('activate', () => {
   }
 });
 
-// Native hooks stop before windows are destroyed.
-app.on('before-quit', () => {
+// The main window saves first; native hooks stop before windows are destroyed.
+app.on('before-quit', (event) => {
   runtime.isQuitting = true;
+
+  if (!quitFlush.ready()) {
+    event.preventDefault();
+    quitFlush.run(() => app.quit());
+    return;
+  }
 
   // A deliberate quit is a healthy launch, however short.
   crashGuard.markStartupHealthy('clean-quit');

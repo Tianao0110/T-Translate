@@ -9,6 +9,7 @@ import { v4 as uuidv4 } from "uuid";
 
 import { PRIVACY_MODES, TRANSLATION_STATUS, LANGUAGE_CODES, LANGUAGES } from "../config/constants.js";
 import createLogger from '../core/logger.js';
+import { onQuitFlush } from '../core/quit-flush.js';
 import { sanitizeTextEntries, toStoredText } from './history-sanitize.js';
 import { pickTermsForTarget } from '../stack/glossary.js';
 const logger = createLogger('TranslationStore');
@@ -33,7 +34,7 @@ function isKnownLanguage(state, code) {
     (state.customLanguages || []).some((l) => l.code === code);
 }
 
-// Throttled stringify + write; beforeunload covers the tail.
+// Throttled stringify + write; onQuitFlush covers the tail.
 const PERSIST_WRITE_MS = 1000;
 
 // Exported for tests (vault/localStorage routing + migration). onUnreadable
@@ -56,8 +57,8 @@ export function createThrottledJSONStorage(interval = PERSIST_WRITE_MS, { onUnre
     try {
       const raw = JSON.stringify(value);
       if (useVault) {
-        // Fire-and-forget; never falls back to plaintext.
-        vaultApi.save(raw).then((r) => {
+        // Never falls back to plaintext. Only a quit waits for the promise.
+        return vaultApi.save(raw).then((r) => {
           if (r && !r.success) logger.error('Vault write failed:', r.reason);
         }).catch((e) => logger.error('Vault write failed:', e));
       } else {
@@ -68,9 +69,7 @@ export function createThrottledJSONStorage(interval = PERSIST_WRITE_MS, { onUnre
     }
   };
 
-  if (typeof window !== 'undefined') {
-    window.addEventListener('beforeunload', write);
-  }
+  onQuitFlush(write);
 
   const readBlob = async (name) => {
     if (vaultApi) {

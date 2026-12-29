@@ -4,6 +4,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import createLogger from '../../core/logger.js';
+import { onQuitFlush } from '../../core/quit-flush.js';
 import { PROGRESS_VERSION, segmentHash, noteHashes, matchSavedProgress } from '../../document/progress-guard.js';
 import { readProgress, writeProgress, removeProgress, moveLegacyProgress } from '../../document/progress-store.js';
 import { STATUS } from './segment-status.js';
@@ -71,17 +72,16 @@ export default function useDocumentProgress({ content, busy, secure, notify, t }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [segments, sourceLang, targetLang, notes, digest, wholeDoc, worthSaving, busy, secure]);
 
-  // The window closing saves whatever the spacing above still holds back.
+  // Quitting saves whatever the spacing above still holds back.
   const latestRef = useRef(null);
   useEffect(() => { latestRef.current = { content, worthSaving, secure }; });
   useEffect(() => {
     const flush = () => {
       const latest = latestRef.current;
       if (!fingerprintRef.current || !latest.worthSaving || latest.secure || secureTaintRef.current) return;
-      writeProgress(fingerprintRef.current, progressBlob(latest.content));
+      return writeProgress(fingerprintRef.current, progressBlob(latest.content));
     };
-    window.addEventListener('beforeunload', flush);
-    return () => window.removeEventListener('beforeunload', flush);
+    return onQuitFlush(flush);
   }, []);
 
   useEffect(() => { moveLegacyProgress(); }, []);

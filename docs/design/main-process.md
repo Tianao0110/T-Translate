@@ -13,7 +13,7 @@
 - 单实例锁：输掉的实例立即退出，它的 before-quit 不能碰启动探针计数；右键菜单「用 T-Translate 打开」的文件经 argv（冷启动）或 second-instance 转发，只认 installer.nsh 注册的扩展名（.pdf/.docx/.txt），也因此开发态的 electron.exe / main.js / --flags 永远不会被当成文档。
 - 启动探针必须在第一个同步 tick、app-ready 之前跑：只有那时 `disableHardwareAcceleration()` 还有效。
 - Windows 通知按 AppUserModelID 路由（`com.ttranslate.core`，须与 package.json build.appId 一致），否则打包版里渲染端的 HTML5 通知永远到不了通知中心。
-- 退出：before-quit 先停原生钩子再销毁窗口；will-quit 关闭 T-Engine 的 utilityProcess（Electron 不会自动回收）；5 s 后强制 `process.exit`，uiohook 的原生线程可能拖住进程。
+- 退出：before-quit 先请主窗口把没落盘的东西存完（`platform/quit-flush.js`，最多等 1 s），再停原生钩子、销毁窗口；`win.destroy()` 不触发 `beforeunload`，2026-12-29 前退出前约 1 秒的历史会丢（沙盒复现过）。渲染端要赶在退出前存的，一律经 `src/core/quit-flush.js` 的 `onQuitFlush` 登记，别自己挂 `beforeunload`。Windows 关机没有 before-quit，靠 `query-session-end` 催一次；will-quit 关闭 T-Engine 的 utilityProcess（Electron 不会自动回收）；5 s 后强制 `process.exit`，uiohook 的原生线程可能拖住进程。
 - 显示器拔掉时把落在上面的主窗与悬浮窗搬回有效显示器。
 
 ## 2. 崩溃守卫与安全模式（crash-guard.js）

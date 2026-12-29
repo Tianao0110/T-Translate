@@ -34,6 +34,9 @@ const CHANNELS = {
     GET_AUTO_LAUNCH: 'app:get-auto-launch',
     GET_DATA_STATS: 'app:get-data-stats',
     DOWNLOAD_PROGRESS: 'update:download-progress',
+    // Main asks the main window to save before quitting; it answers when done.
+    QUIT_FLUSH: 'app:quit-flush',
+    QUIT_FLUSH_DONE: 'app:quit-flush-done',
   },
   LOGS: {
     OPEN_DIRECTORY: 'logs:open-directory',

@@ -5,6 +5,7 @@
 // App.jsx via initStoreSync().
 
 import createLogger from '../core/logger.js';
+import { onQuitFlush } from '../core/quit-flush.js';
 import { glossaryItemsOf } from './translation-store.js';
 
 const logger = createLogger('StoreSync');
@@ -93,12 +94,8 @@ export function initStoreSync(translationStore) {
     { equalityFn: (a, b) => a.src === b.src && a.tgt === b.tgt }
   );
 
-  // Flush pending debounced writes before the page goes away.
-  if (typeof window !== 'undefined') {
-    window.addEventListener('beforeunload', () => {
-      Object.keys(_pendingWrites).forEach(flushSync);
-    });
-  }
+  // Pending debounced writes go out before the page does.
+  onQuitFlush(() => Promise.all(Object.keys(_pendingWrites).map(flushSync)));
 
   logger.info('Store sync initialized');
 }
