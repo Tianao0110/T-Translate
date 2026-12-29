@@ -34,7 +34,7 @@
 
 - 开机自启（login-item.js）：Electron 把 HKCU Run 值放在 AppUserModelId 名下，只读写那一个名字。v0.3.7 之前没设 AUMID，旧项在 Electron 默认名 `electron.app.T-Translate` 下，`getLoginItemSettings` 看不见；v0.4.7 的补回逻辑又写了一条 → 登录时起两次，第二实例把窗口拉出来。Node 没有注册表 API，用每台 Windows 都有的 reg.exe 查/删旧名，一次性，标记存 `settings.startup.runEntryMigrated`；每次启动只补缺失的项——重写已有项会重置用户在任务管理器里设的「已禁用」。
 - 更新器（auto-updater.js）：electron-updater，blockmap 差分、SHA512、可续传、NSIS 静默安装；下载由关于页触发，但已下载的更新在用户不点安装直接退出时也会应用。`disableWebInstaller` 置 true，否则每次下载都告警。GitHub 的发布说明是 HTML，关于页只画纯文本。`TT_UPDATE_CONFIG` 让未打包的探针指向本地 feed。
-- 更新缓存在 `%LOCALAPPDATA%\t-translate-updater`（装过的安装包 + 下载好的更新，可到 400 MB），真卸载时不管留不留数据都删，更新过程中不删（2026-12-29）。NSIS 的坑：「所有用户」模式下 `$LOCALAPPDATA` / `$APPDATA` 指向 `C:\ProgramData`，动用户目录前要先 `SetShellVarContext current`。
+- 更新缓存在 `%LOCALAPPDATA%\t-translate-updater`（装过的安装包 + 下载好的更新，可到 400 MB），真卸载时不管留不留数据都删，更新过程中不删（2026-12-29）。NSIS 的坑：「所有用户」模式下 `$LOCALAPPDATA` / `$APPDATA` 指向 `C:\ProgramData`，动用户目录前要先 `SetShellVarContext current`，统一走 `removeUserFolder`。卸载选「不保留数据」删 `%APPDATA%\t-translate` 也走它：安装目录不可写时（比如装在 Program Files）数据就在那里；同机的开发版也用这个目录，会一起删掉。
 - 退休设置键（store-cleanup.js）：渲染端迁移只从内存副本里删旧键、回写时只写子桶，死键在 config.json 里躺了几年；一次性删除，幂等。`state.js` 里 glass → floatingWindow 的键改名同理。默认值里不再播种 providers / connection 两个退休桶：播种会在每次全新安装上重建幽灵键，渲染端迁移再永久带着它们。
 
 ## 5. 窗口（window-manager.js、tray-manager.js、menu-manager.js）

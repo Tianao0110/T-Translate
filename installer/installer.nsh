@@ -71,12 +71,12 @@
     Rename "$INSTDIR\data" "$INSTDIR\..\T-Translate-data\data"
 !macroend
 
-; The updater's downloads (electron-updater keeps them per user, whatever the
-; install mode). An all-users uninstall points $LOCALAPPDATA at ProgramData,
-; hence the switch.
-!macro removeUpdaterCache
+; Removes a folder under the user's own $APPDATA / $LOCALAPPDATA, whatever the
+; install mode: an all-users uninstall points both at ProgramData, hence the
+; switch.
+!macro removeUserFolder DIR
   SetShellVarContext current
-  RMDir /r "$LOCALAPPDATA\t-translate-updater"
+  RMDir /r "${DIR}"
   ${if} $installMode == "all"
     SetShellVarContext all
   ${endif}
@@ -108,14 +108,14 @@
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "electron.app.T-Translate"
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "electron.app.T-Translate"
 
-    !insertmacro removeUpdaterCache
+    !insertmacro removeUserFolder "$LOCALAPPDATA\t-translate-updater"
 
     IfSilent keepData
     StrCpy $R8 "Keep your data (settings, history, downloaded models) for a future reinstall?"
     StrCmp $LANGUAGE 2052 0 +2
       StrCpy $R8 "保留数据（设置、历史记录、已下载的模型）以便日后重装？"
     MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON1 "$R8" IDYES keepData
-      RMDir /r "$APPDATA\t-translate"
+      !insertmacro removeUserFolder "$APPDATA\t-translate"
       Goto dataDone
     keepData:
       !insertmacro parkUserFolders
