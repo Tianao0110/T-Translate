@@ -2,6 +2,7 @@
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import fs from 'fs';
+import { cspPlugin } from './scripts/build/csp.js';
 
 const packageJson = JSON.parse(fs.readFileSync('./package.json', 'utf-8'));
 
@@ -24,7 +25,8 @@ export default defineConfig(({ mode }) => {
             // isProd && ['transform-remove-console', { exclude: ['error', 'warn'] }]
           ].filter(Boolean)
         }
-      })
+      }),
+      cspPlugin()
     ],
 
     base: isProd ? './' : '/',

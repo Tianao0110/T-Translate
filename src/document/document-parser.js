@@ -483,6 +483,7 @@ export async function openPdf(file, password) {
   const loadingTask = pdfjsLib.getDocument({
     data: await file.arrayBuffer(),
     password: password || undefined,
+    isEvalSupported: false, // the page's security policy forbids it
   });
   return loadingTask.promise;
 }

@@ -12,16 +12,6 @@
   <title>T-Translate</title>
   <meta name="description" content="专业的离线翻译工具，支持OCR识别和本地LLM翻译">
 
-  <meta http-equiv="Content-Security-Policy" content="
-    default-src 'self';
-    script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://cdn.jsdelivr.net;
-	worker-src 'self' blob: https://cdn.jsdelivr.net;
-    img-src 'self' data: blob: https:;
-    connect-src 'self' http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:* https: data:;
-    style-src 'self' 'unsafe-inline';
-    font-src 'self' data:;
-  ">
-
   <!-- No caching (development) -->
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
@@ -254,7 +244,7 @@
     <div class="error-icon">⚠️</div>
     <div class="error-title">加载失败</div>
     <div class="error-message">应用程序遇到了一些问题，请尝试刷新页面</div>
-    <button class="retry-button" onclick="window.location.reload()">重新加载</button>
+    <button class="retry-button">重新加载</button>
     <div id="error-details" class="error-details"></div>
   </div>
 
@@ -270,6 +260,10 @@
 
   <!-- Load detection -->
   <script>
+    document.querySelector('.retry-button').addEventListener('click', function () {
+      window.location.reload();
+    });
+
     window.addEventListener('error', function (event) {
       console.error('Global error:', event.error);
 
