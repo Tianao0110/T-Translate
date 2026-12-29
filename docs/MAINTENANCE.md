@@ -39,7 +39,7 @@ sherpa 那一项是最可能卡住人的：没有装 VS 2022 的机器编不出�
 
 ## 3. 平台与打包
 
-- **Electron**（现 ^45.8，支持到 2027-04-27，日期查 releases.electronjs.org/schedule）：一年大约跳六个大版本，每个只维护约半年。逐个读 breaking changes，重点回归 `utilityProcess`（三个引擎宿主）、`net.fetch`（全部网络请求的唯一出口）、`safeStorage`（密钥与历史保险库）、截图排除（内容保护）、各窗口的安全旗标。
+- **Electron**（现 ^45.8，支持到 2027-04-27，日期查 releases.electronjs.org/schedule）：一年大约跳六个大版本，每个只维护约半年。逐个读 breaking changes，重点回归 `utilityProcess`（三个引擎宿主）、`net.fetch`（全部网络请求的唯一出口）、`safeStorage`（密钥与历史保险库）、截图排除（内容保护）、各窗口的安全旗标。`vite.config.js` 的编译目标（`target`）跟着 Chromium 版本改。
 - **electron-builder 与 NSIS**：`installer/installer.nsh` 带 UTF-8 BOM，别用会丢 BOM 的编辑器保存；里面有更新护栏（更新时保住模型与数据）和卸载保留逻辑，升级后装一次、更新一次、卸载一次，三样都要试。
 - **electron-updater**：Release 必须带 `latest.yml`；两个模型 tag（`ocr-models`、`audio-models`）必须是 Pre-release；永远别开 `allowPrerelease`。
 - **electron-store 停在 8**：9 起只有 ESM，主进程是 CommonJS，升了直接起不来。除非先把主进程迁到 ESM，否则不动。
@@ -186,6 +186,7 @@ npx electron-builder --dir --publish=never -c.directories.output=release-verify
 
 | 日期 | 动了哪几层 | 换了什么 | 备注 |
 | --- | --- | --- | --- |
+| 2026-12-29 | 依赖 | `npm update` 升到范围内最新（mammoth 1.13、koffi 2.16.4、electron-builder 26.18、electron-updater 6.8.11、vite 7.3.8 等，共 192 个包）；大版本没动 | 剩下三个高危都碰不到：adm-zip（onnxruntime 的安装脚本用，运行时不用）、tar（打包工具用）、nanoid（随 cld3-asm 带进来，只在传入非整数长度时出问题） |
 | 2026-12-28 | 平台 | Electron 42.11.6 → 45.8.2（42 于 10-20 停止支持）。44 起剪贴板换异步接口，划词抓取与贴图复制重写（`platform/clipboard-io.js`）；46 将删掉同步 safeStorage，密钥与历史提前改成异步（`security/os-crypt.js`） | 坑：①首次运行就强制退出时加密钥匙还没写进 `Local State`，跨进程测加密要正常退出；②43 起打开文件对话框默认落在「下载」，不再记上次的文件夹，`ipc/system.js` 自己记 |
 | 2026-09-20 | 依赖、平台 | `npm update` 把全部依赖升到各自范围内的最新：Electron 42.4.0 → 42.11.6、koffi 2.15 → 2.16.3、mammoth、jszip、immer、vite、vitest 等，共 195 个包换版本；`npm audit` 的 high 四个降到一个（adm-zip，经 onnxruntime 的安装脚本，运行时不用） | 大版本一个没动。两个坑：①`npm update` 会把 sherpa 的补丁 DLL 冲回原版，之后必须跑一次 `node scripts/build/overlay-sherpa-runtime.js`（`--check` 会报 stale）；②vitest 换版后改用根目录的 vite 7，JSX 默认变回经典模式，单测报 `React is not defined`，`vitest.config.js` 里已显式写 `esbuild.jsx: automatic`。八个冒烟与门禁全过；划词、截图、悬浮窗要手测。③**打包当场失败**：`uiohook-napi` 1.5.5 把预编译文件从 `node.napi.node` 改名为 `uiohook-napi.node`，electron-builder 的重编工具只认前者，认不出就从源码编译，而本机 node-gyp 找不到 Visual Studio。运行时不受影响（加载器两种名字都认），所以冒烟和手测都没发现。修法是 `package.json` 的 `build.npmRebuild: false`——原生模块全是 N-API 预编译件，重编本来就是空转。教训已写进第 8 节：升依赖后要真打一次包 |
 | 2026-09-18 | 在线接口、文档 | DeepSeek 与 Gemini 的默认型号已被关停，四个在线源换现役型号并加停用名单；全部文档查过时 | 这份清单的第一版随 v0.5.2 写成，底层引擎与本地模型本年未动 |

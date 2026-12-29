@@ -140,8 +140,8 @@ export default defineConfig(({ mode }) => {
       chunkSizeWarningLimit: isProd ? 1000 : 2000,
       assetsInlineLimit: 4096,
       cssCodeSplit: true,
-      // Must track the Chromium shipped by our Electron (42 -> Chromium 148)
-      target: 'chrome148',
+      // Must track the Chromium shipped by our Electron (45 -> Chromium 156)
+      target: 'chrome156',
 
       commonjsOptions: {
         transformMixedEsModules: true,
