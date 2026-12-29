@@ -10,9 +10,7 @@ const en = {
     providers: "Providers", translation: "Translation", selection: "Selection", floatingWindow: "Floating Window", document: "Documents",
     aiActions: "AI Actions",
     llm: "Local model", ocr: "OCR", audio: "Audio", interface: "Appearance", privacy: "Privacy", manual: "User Guide", about: "About",
-    simpleMode: "Simple", fullMode: "Full",
-    modeHint: "Click Full below for all settings",
-    modeHintGotIt: "Got it",
+    showAll: "Show all settings", showCommon: "Common settings only",
     noMatch: "No matching settings found",
     unsavedChanges: "Unsaved changes", saving: "Saving...", saveChanges: "Save Changes"
   },

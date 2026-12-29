@@ -52,6 +52,6 @@ describe('TranslationPanel', () => {
 
   it('no simple/full toggle exists on the main panel (reverted by user verdict)', () => {
     const { container } = renderPanel();
-    expect(container.querySelector('.mode-text-link')).toBeNull();
+    expect(container.querySelector('.mode-toggle')).toBeNull();
   });
 });

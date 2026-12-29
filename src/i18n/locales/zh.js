@@ -10,9 +10,7 @@ const zh = {
     providers: "翻译源", translation: "翻译设置", selection: "划词翻译", floatingWindow: "悬浮窗口", document: "文档翻译",
     aiActions: "AI 动作",
     llm: "本地模型", ocr: "OCR 识别", audio: "音频", interface: "界面外观", privacy: "隐私模式", manual: "使用说明", about: "关于",
-    simpleMode: "简洁", fullMode: "完整",
-    modeHint: "点下方「完整」看全部设置",
-    modeHintGotIt: "知道了",
+    showAll: "显示全部设置", showCommon: "只看常用设置",
     noMatch: "未找到匹配的设置",
     unsavedChanges: "有未保存的更改", saving: "保存中...", saveChanges: "保存更改"
   },

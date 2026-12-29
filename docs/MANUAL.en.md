@@ -11,7 +11,7 @@ This guide ships with the app and can be read offline under Settings → User Gu
 - After installing, right-clicking a .pdf, .docx or .txt file shows "Translate with T-Translate", which opens the file for translation straight away.
 - The first launch shows a one-page tour. Click "Get started" to enter the main window.
 - Google Translate works right away and needs the internet. To translate without the internet, put the built-in model file into the models folder (chapter 5), or run LM Studio or Ollama on this computer. If the translation panel says no translation source is available, click "Set up".
-- The settings page shows only the common items at first; click "Full" at the bottom left to see everything.
+- The settings page shows only the common items at first; click "Show all settings" at the bottom left to see everything.
 - The close button in the main window minimizes the app to the tray. To quit for real, right-click the tray icon and choose "Quit".
 
 ### 0.2 Tray icon
@@ -296,7 +296,7 @@ Using it:
 
 ## 4. Settings
 
-Click "Settings" in the main window, or press Ctrl+4 / Ctrl+,. Pages are on the left; the box at the top searches settings. The catalog starts in simple mode with the common pages only; click "Full" at the bottom left for everything.
+Click "Settings" in the main window, or press Ctrl+4 / Ctrl+,. Pages are on the left; the box at the top searches settings. At first only the common pages are listed; click "Show all settings" at the bottom left for everything, and click again to go back.
 
 Most settings need "Save Changes" at the bottom right; theme, language, shortcuts and opacity apply immediately and need no save.
 

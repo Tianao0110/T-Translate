@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { RefreshCw, Save } from 'lucide-react';
+import { ChevronsDown, ChevronsUp, RefreshCw, Save } from 'lucide-react';
 import stackClient from '../../translation/stack-client.js';
 import { getAllProviderMetadata } from '../../config/provider-icons.js';
 import { persistProviderData } from '../ProviderSettings/persist.js';
@@ -107,15 +107,6 @@ const SettingsPanel = ({ showNotification, initialSection, onSectionConsumed }) 
     const saved = localStorage.getItem('settings-simple-mode');
     return saved === null ? true : saved === 'true';
   });
-  // One-time hint that the simple/full catalog toggle exists
-  const [showModeHint, setShowModeHint] = useState(() =>
-    localStorage.getItem('settings-mode-hint-seen') !== 'true'
-  );
-
-  const dismissModeHint = useCallback(() => {
-    localStorage.setItem('settings-mode-hint-seen', 'true');
-    setShowModeHint(false);
-  }, []);
 
   const hasUnsavedChanges = isDirty;
 
@@ -160,7 +151,6 @@ const SettingsPanel = ({ showNotification, initialSection, onSectionConsumed }) 
   }, []);
 
   const toggleSimpleMode = useCallback(() => {
-    dismissModeHint();
     setSimpleMode(prev => {
       const next = !prev;
       localStorage.setItem('settings-simple-mode', String(next));
@@ -172,7 +162,7 @@ const SettingsPanel = ({ showNotification, initialSection, onSectionConsumed }) 
       }
       return next;
     });
-  }, [activeSection, dismissModeHint]);
+  }, [activeSection]);
 
   const { filteredNavItems, groupedNavItems } = useMemo(() => {
     const items = searchQuery.trim()
@@ -456,7 +446,6 @@ const SettingsPanel = ({ showNotification, initialSection, onSectionConsumed }) 
       localStorage.removeItem('theme');
       localStorage.removeItem('app-language');
       localStorage.removeItem('settings-simple-mode');
-      localStorage.removeItem('settings-mode-hint-seen');
       if (window.electron?.store) {
         window.electron.store.delete('settings');
         // Onboarding flags are side-band state too.
@@ -678,17 +667,11 @@ const SettingsPanel = ({ showNotification, initialSection, onSectionConsumed }) 
           )}
         </div>
         <div className="settings-actions">
-            {showModeHint && simpleMode && (
-              <div className="mode-hint" role="note">
-                {t('settingsNav.modeHint')}
-                <button className="mode-hint-dismiss" onClick={dismissModeHint}>
-                  {t('settingsNav.modeHintGotIt')}
-                </button>
-              </div>
-            )}
-            <span className="mode-text-link" onClick={toggleSimpleMode}>
-              {simpleMode ? t('settingsNav.simpleMode') : t('settingsNav.fullMode')}
-            </span>
+            {/* Says what a click does, not which list is showing. */}
+            <button className="mode-toggle" onClick={toggleSimpleMode}>
+              {simpleMode ? <ChevronsDown size={15} /> : <ChevronsUp size={15} />}
+              {simpleMode ? t('settingsNav.showAll') : t('settingsNav.showCommon')}
+            </button>
         </div>
       </div>
 
