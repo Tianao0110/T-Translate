@@ -1,20 +1,25 @@
-// Secure storage IPC: API keys through Electron safeStorage (DPAPI), with
+// Secure storage IPC: API keys through security/os-crypt.js (DPAPI), with
 // the access audit, anomaly detection and privacy-mode gate of
 // security/secure-vault.js and security/secure-audit.js. No plaintext
 // fallback.
 
-const { ipcMain, safeStorage } = require('electron');
+const { ipcMain } = require('electron');
 const { CHANNELS } = require('../shared/channels');
-const audit = require('../security/secure-audit');
-const { isDecryptAllowed } = require('../security/secure-vault');
+const { isDecryptAllowed, createSecureVault } = require('../security/secure-vault');
+const { osCrypt } = require('../security/os-crypt');
+const { createSerial } = require('../platform/serial');
 const logger = require('../platform/logger')('IPC:SecureStorage');
 
 function register(ctx) {
   const { store } = ctx;
+  const crypt = osCrypt();
+  const vault = createSecureVault({ store, crypt });
+  // Writes and deletes of keys land in the order they were asked for.
+  const serial = createSerial();
 
-  ipcMain.handle(CHANNELS.SECURE_STORAGE.ENCRYPT, async (event, key, value) => {
+  ipcMain.handle(CHANNELS.SECURE_STORAGE.ENCRYPT, (event, key, value) => serial(async () => {
     try {
-      if (!safeStorage.isEncryptionAvailable()) {
+      if (!(await crypt.available())) {
         logger.error('Encryption not available - refusing plaintext storage');
         return {
           success: false,
@@ -23,7 +28,7 @@ function register(ctx) {
         };
       }
 
-      const encrypted = safeStorage.encryptString(value);
+      const encrypted = await crypt.encrypt(value);
       store.set(`__encrypted_${key}`, encrypted.toString('base64'));
       logger.debug('Encrypted and stored:', key);
       return { success: true, encrypted: true };
@@ -31,37 +36,14 @@ function register(ctx) {
       logger.error('Encrypt failed:', error);
       return { success: false, error: error.message };
     }
-  });
+  }));
 
   // options.context: recognized bulk contexts (BULK_CONTEXTS) are logged for
   // the audit trail but never counted toward the burst alarm.
-  ipcMain.handle(CHANNELS.SECURE_STORAGE.DECRYPT, async (event, key, options = {}) => {
-    try {
-      const privacyCheck = isDecryptAllowed(key, store);
-      if (!privacyCheck.allowed) {
-        logger.info(`Decrypt blocked by privacy mode: ${key}`);
-        return null;
-      }
+  ipcMain.handle(CHANNELS.SECURE_STORAGE.DECRYPT, (event, key, options = {}) =>
+    serial(() => vault.decrypt(key, options?.context || 'unknown')));
 
-      audit.auditAccess(key, options?.context || 'unknown');
-
-      const stored = store.get(`__encrypted_${key}`);
-      if (!stored) return null;
-
-      if (!safeStorage.isEncryptionAvailable()) {
-        logger.error('Encryption not available - cannot decrypt');
-        return null;
-      }
-
-      const buffer = Buffer.from(stored, 'base64');
-      return safeStorage.decryptString(buffer);
-    } catch (error) {
-      logger.error('Decrypt failed:', error);
-      return null;
-    }
-  });
-
-  ipcMain.handle(CHANNELS.SECURE_STORAGE.DELETE, async (event, key) => {
+  ipcMain.handle(CHANNELS.SECURE_STORAGE.DELETE, (event, key) => serial(async () => {
     try {
       store.delete(`__encrypted_${key}`);
       logger.debug('Deleted:', key);
@@ -70,11 +52,9 @@ function register(ctx) {
       logger.error('Delete failed:', error);
       return { success: false, error: error.message };
     }
-  });
+  }));
 
-  ipcMain.handle(CHANNELS.SECURE_STORAGE.IS_AVAILABLE, async () => {
-    return safeStorage.isEncryptionAvailable();
-  });
+  ipcMain.handle(CHANNELS.SECURE_STORAGE.IS_AVAILABLE, () => crypt.available());
 
   // No access-log query channel; the audit trail is not for UI consumption.
 

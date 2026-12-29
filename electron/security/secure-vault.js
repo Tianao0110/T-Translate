@@ -1,8 +1,9 @@
-// Main-process decryption facade: safeStorage decrypt + offline gate + access
+// Main-process decryption facade: os-crypt.js decrypt + offline gate + access
 // audit (secure-audit.js) in one place, for the stack and the IPC handlers.
 // Which keys offline mode blocks and why: docs/design/main-process.md §7.
 
 const { auditAccess } = require('./secure-audit');
+const { osCrypt } = require('./os-crypt');
 const logger = require('../platform/logger')('SecureVault');
 
 // Secret fields of settings.ocr; mirror of OCR_SECRET_FIELDS in
@@ -47,11 +48,10 @@ function isDecryptAllowed(key, store) {
   return { allowed: true };
 }
 
-// safeStorage is injectable for tests.
-function createSecureVault({ store, safeStorage } = {}) {
-  const safe = safeStorage || require('electron').safeStorage;
+// crypt is injectable for tests.
+function createSecureVault({ store, crypt = osCrypt() } = {}) {
   // Privacy gate, audit, then decrypt; any miss returns null.
-  function decrypt(key, context = 'unknown') {
+  async function decrypt(key, context = 'unknown') {
     try {
       if (!isDecryptAllowed(key, store).allowed) {
         logger.info(`Decrypt blocked by privacy mode: ${key}`);
@@ -63,12 +63,12 @@ function createSecureVault({ store, safeStorage } = {}) {
       const stored = store.get(`__encrypted_${key}`);
       if (!stored) return null;
 
-      if (!safe.isEncryptionAvailable()) {
+      if (!(await crypt.available())) {
         logger.error('Encryption not available - cannot decrypt');
         return null;
       }
 
-      return safe.decryptString(Buffer.from(stored, 'base64'));
+      return await crypt.decrypt(Buffer.from(stored, 'base64'));
     } catch (error) {
       logger.error('Decrypt failed:', error?.message || error);
       return null;
@@ -77,7 +77,7 @@ function createSecureVault({ store, safeStorage } = {}) {
 
   // The provider list + configs with the vaulted fields decrypted (walks
   // the __encrypted_provider_* store keys).
-  function bulkDecryptProviderConfigs(context = 'stack-reload') {
+  async function bulkDecryptProviderConfigs(context = 'stack-reload') {
     const mainSettings = store.get('settings', {});
     const translation = mainSettings.translation || {};
     const legacy = mainSettings.providers || {};
@@ -88,17 +88,18 @@ function createSecureVault({ store, safeStorage } = {}) {
       (useNew ? translation.providerConfigs : legacy.configs) || {}
     ));
 
-    for (const storeKey of Object.keys(store.store)) {
+    const available = await crypt.available();
+    for (const [storeKey, stored] of Object.entries(store.store)) {
       const m = storeKey.match(/^__encrypted_(provider_([^_]+)_(.+))$/);
       if (!m) continue;
       const [, secureKey, providerId, field] = m;
       if (!isDecryptAllowed(secureKey, store).allowed) continue;
       auditAccess(secureKey, context);
       try {
-        const buffer = Buffer.from(store.store[storeKey], 'base64');
+        const buffer = Buffer.from(stored, 'base64');
         configs[providerId] = configs[providerId] || {};
-        configs[providerId][field] = safe.isEncryptionAvailable()
-          ? safe.decryptString(buffer)
+        configs[providerId][field] = available
+          ? await crypt.decrypt(buffer)
           : buffer.toString('utf-8');
       } catch (e) {
         logger.error(`Failed to decrypt ${storeKey}:`, e?.message || e);
@@ -117,11 +118,11 @@ function createSecureVault({ store, safeStorage } = {}) {
 
   // settings.ocr with the vaulted secrets merged in; an existing bucket
   // value (legacy plaintext) wins.
-  function decryptOcrBucket(context = 'ocr-config') {
+  async function decryptOcrBucket(context = 'ocr-config') {
     const merged = { ...(store.get('settings.ocr') || {}) };
     for (const field of OCR_SECRET_FIELDS) {
       if (merged[field]) continue;
-      const value = decrypt(`ocr_${field}`, context);
+      const value = await decrypt(`ocr_${field}`, context);
       if (value) merged[field] = value;
     }
     return merged;

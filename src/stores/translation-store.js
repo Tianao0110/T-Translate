@@ -76,7 +76,8 @@ export function createThrottledJSONStorage(interval = PERSIST_WRITE_MS, { onUnre
     if (vaultApi) {
       try {
         const st = await vaultApi.status();
-        if (st?.available) {
+        // An encrypted file that cannot be opened now never falls back to plaintext.
+        if (st?.available || st?.exists) {
           useVault = true;
           const fromVault = await vaultApi.load();
           if (fromVault != null) {

@@ -152,4 +152,19 @@ describe('createThrottledJSONStorage routing', () => {
     expect(vault.save).not.toHaveBeenCalled();
     expect(localStorage.getItem(KEY)).toBe(legacy);
   });
+
+  it('never writes plaintext while an encrypted file waits to be opened', async () => {
+    const vault = makeVaultApi({ stored: JSON.stringify(BLOB) });
+    vault.status = vi.fn(async () => ({ available: false, exists: true, fileSize: 9, unreadable: true }));
+    vault.load = vi.fn(async () => null);
+    window.electron = { historyVault: vault };
+    const onUnreadable = vi.fn();
+    const storage = createThrottledJSONStorage(50, { onUnreadable });
+
+    expect(await storage.getItem(KEY)).toBeNull();
+    expect(onUnreadable).toHaveBeenCalledTimes(1);
+    storage.setItem(KEY, { state: { history: [] } });
+    vi.advanceTimersByTime(60);
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
 });

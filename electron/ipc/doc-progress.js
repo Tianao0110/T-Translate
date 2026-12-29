@@ -1,10 +1,11 @@
 // IPC for the document panel's encrypted resume data
 // (security/doc-progress.js). Main window only; incognito mode saves nothing.
 
-const { ipcMain, safeStorage } = require('electron');
+const { ipcMain } = require('electron');
 const path = require('path');
 const { CHANNELS, PRIVACY_MODES } = require('../shared/channels');
 const { createDocProgress } = require('../security/doc-progress');
+const { osCrypt } = require('../security/os-crypt');
 const logger = require('../platform/logger')('DocProgress');
 
 const DP = CHANNELS.DOC_PROGRESS;
@@ -13,7 +14,7 @@ const MAX_KEY_LENGTH = 1024;
 function registerDocProgressIPC(ctx) {
   const progress = createDocProgress({
     dir: path.join(ctx.app.getPath('userData'), 'doc-progress'),
-    safeStorage,
+    crypt: osCrypt(),
     logger,
   });
   progress.sweep();

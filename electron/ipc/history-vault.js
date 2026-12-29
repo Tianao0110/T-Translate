@@ -2,10 +2,11 @@
 // window only: the overlay windows are refused at the handler as well as in
 // their preloads.
 
-const { ipcMain, safeStorage } = require('electron');
+const { ipcMain } = require('electron');
 const path = require('path');
 const { CHANNELS } = require('../shared/channels');
 const { createHistoryVault } = require('../security/history-vault');
+const { osCrypt } = require('../security/os-crypt');
 const logger = require('../platform/logger')('HistoryVault');
 
 const HV = CHANNELS.HISTORY_VAULT;
@@ -14,7 +15,7 @@ const VAULT_FILE = 'translation-data.enc';
 function registerHistoryVaultIPC(ctx) {
   const vault = createHistoryVault({
     filePath: path.join(ctx.app.getPath('userData'), VAULT_FILE),
-    safeStorage,
+    crypt: osCrypt(),
     logger,
   });
 
