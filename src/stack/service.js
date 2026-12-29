@@ -635,6 +635,8 @@ export class TranslationService {
         if (result.success) {
           this._recordSuccess(id);
           const finalized = this._finalize(result.text, id, finalizeCtx);
+          // How many texts this source answers side by side, when it says so.
+          if (result.lanes) finalized.lanes = result.lanes;
           if (onChunk && !canStream(provider)) onChunk(finalized.text);
           return finalized;
         }

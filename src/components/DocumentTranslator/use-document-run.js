@@ -57,11 +57,12 @@ export default function useDocumentRun({
     return prev ? [prev] : [];
   };
 
-  // Resolves to the paragraph's { status, error }, or null once its document
-  // is gone.
+  // Resolves to the paragraph's { status, error, lanes }, or null once its
+  // document is gone.
   const translateSegment = async (segment, docToken) => {
     if (!patchSegment(docToken, segment.id, { status: STATUS.TRANSLATING })) return null;
     let outcome;
+    let lanes = 0;
     try {
       const result = await translationService.translate(segment.original, {
         sourceLang,
@@ -72,27 +73,49 @@ export default function useDocumentRun({
       const translated = result.success ? (result.text || result.translatedText || '') : '';
       if (!translated) throw new Error(result.error || 'Empty translation result');
       outcome = { status: STATUS.COMPLETED, translated };
+      // An answer from the cache says nothing about the source.
+      lanes = result.fromCache ? null : result.lanes || 0;
     } catch (error) {
       outcome = { status: STATUS.ERROR, error: error.message };
     }
     if (!patchSegment(docToken, segment.id, outcome)) return null;
     if (outcome.translated) cacheRef.current.set(cacheKey(segment.original), outcome.translated);
-    return outcome;
+    return { ...outcome, lanes };
   };
 
-  // Each worker takes the next paragraph. Resolves to how many failed.
+  // Each worker takes the next paragraph. A source that says how many it
+  // answers side by side (`lanes`) gets that many workers while it is the one
+  // answering; one worker stays one. Resolves to how many failed.
   const runPool = async (queue, workers, run) => {
+    const asked = Math.max(1, workers);
+    let wanted = asked;
+    let running = 0;
     let cursor = 0;
     let failed = 0;
-    const worker = async () => {
-      for (;;) {
-        while (pauseRef.current && !run.stopped) await new Promise((resolve) => setTimeout(resolve, 100));
-        if (run.stopped || cursor >= queue.length) return;
-        const outcome = await translateSegment(queue[cursor++], run.docToken);
-        if (outcome?.status === STATUS.ERROR) failed += 1;
-      }
-    };
-    await Promise.all(Array.from({ length: Math.max(1, workers) }, worker));
+    await new Promise((resolve) => {
+      const worker = async () => {
+        while (running <= wanted) {
+          while (pauseRef.current && !run.stopped) await new Promise((next) => setTimeout(next, 100));
+          if (run.stopped || cursor >= queue.length) break;
+          const outcome = await translateSegment(queue[cursor++], run.docToken);
+          if (outcome?.status === STATUS.ERROR) failed += 1;
+          if (outcome && outcome.lanes !== null && asked > 1) {
+            wanted = Math.max(asked, outcome.lanes);
+            fill();
+          }
+        }
+        running -= 1;
+        if (running === 0) resolve();
+      };
+      const fill = () => {
+        while (running < wanted && cursor < queue.length && !run.stopped) {
+          running += 1;
+          worker();
+        }
+      };
+      fill();
+      if (running === 0) resolve();
+    });
     return failed;
   };
 

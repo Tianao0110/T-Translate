@@ -47,6 +47,7 @@ electron/tengine/
     llama-abi.js       钉版本的结构体与函数原型——年度换版唯一要核对的文件，配 golden 测试
     llama-binding.js   koffi 装载：DLL 目录、依赖顺序、后端目录、设备枚举
     llama-session.js   模型/上下文生命周期、解码循环、采样链、取消、前缀复用、token 流
+    llama-lanes.js     几段文本共用一个上下文：拼批、让位、单独取消（不碰 FFI）
     mtmd.js            视觉与音频：图片字节 / 16 kHz PCM → mtmd 编码 → 预填进同一个会话 → 会话的采样循环；Spotting 输出解析成行文字 + 像素框，Qwen3-ASR 回复拆成语言 + 正文
     assets/vision-health.png  视觉自检与 golden 用的固定图（「T-Translate OK 确认」）
     assets/asr-health.wav     语音自检用的固定句（「今天天气很好，我们去公园散步吧。」，Kokoro 合成，4.1 s）
@@ -55,7 +56,7 @@ electron/tengine/
   engines/llm.js       LLM 适配器：load / unload / generate（流式，reqId 路由）/ probe / health / metrics / setProvider / status
   metrics-log.js       事件流落盘：data\logs\tengine-<日期>.jsonl，留 3 份，无痕不写，内容键一律剥掉
   trial-log.js         试用日志：data\logs\tengine-trial-<模型>-<月>.jsonl，两个月清理，文本只在开关后写；summarize 出试用报告
-electron/services/llm-host/llm-host.js     LLM utilityProcess：进程内一条 worker_thread 跑 runtime，主线程转发、排队、持取消标志、跑停滞看门狗
+electron/services/llm-host/llm-host.js     LLM utilityProcess：进程内一条 worker_thread 跑 runtime，主线程转发、持取消标志、跑停滞看门狗；排队与分道在同目录 host-queue.js
 electron/llm/llm-manager.js           主进程侧决策：选文件（白名单 / 开发者门）、驻留与 5 分钟闲置卸载（P8）、显卡开关自检、试用日志；视觉槽（recognize / unloadVision / visionSelfTest）与语音槽（transcribe / ensureAsrLoaded / unloadAsr / asrSelfTest）是两个媒体槽，各有自己的驻留、闲置计时与策略实例；视觉只在显卡上接活（`usable`），语音在 CPU 和显卡上都接，这是主程序的决定
 electron/llm/llm-pack-manager.js      模型文件夹扫描：同名同大小才哈希（缓存 size+mtime），哈希对上才 ready，其余列为未列入；双文件包（模型 + mmproj）逐文件核对，全对才 ready，缺一个 partial、错一个 mismatch；语音包按后端挑（resolveAsr 取大或取小；取不取大由 llm-manager 按显卡定，见第六节）
 electron/ipc/llm.js                        llm:* 通道：状态、重扫、开文件夹、卸载、探针、试用报告；不过文本
@@ -285,6 +286,10 @@ Golden 测试至少覆盖：三个 `*_default_params()` 与 `mtmd_context_params
 - PLaMo 翻译模型（2026-11-12 起，需 ≥ b12318：分词器 #30045、YaRN `truncate=false` #30206）不吃聊天格式，吃 PFML：`<|plamo:bos|><|plamo:tag|>dataset<|plamo:msg|>translation<|plamo:tag|>input[<|plamo:key|>lang<|plamo:val|>源]<|plamo:msg|>原文<|plamo:tag|>output<|plamo:key|>lang<|plamo:val|>目标<|plamo:msg|>`。没有指令文字，语言是字段，所以翻译栈把 `translate: {from, to, text}` 一路透传到 `renderPlamo`。我们分词不自动加 BOS，`<|plamo:bos|>` 写在文本里；`<|plamo:tag|>` 是 EOT，`isEog` 自然停。程序语言码映射到它的 53 种（`zh` → `zh-hans`、`zh-TW` → `zh-hant`、`jw` → `jv`，其余同名）；源语言是自动或不认识就不写，由模型自己判断；目标语言不在表里报 `LLM_LANG_UNSUPPORTED`，翻译源回 `skipFailureCount`，栈换下一个源且不记失败。自检与探针没有语言时用它自带的日英互译。与官方 jinja 模板逐字一致：沙盒 26 句手写提示词与经 `renderPlamo` 输出 26/26 相同。术语表字段已接（`translate.glossary`，放在 input 之前；带 `<|plamo:` 的词条丢掉；挑词与缓存规则见 `design/stack.md` §3）。上下文字段已接（`translate.context`，一个字符串，前文用换行连接，放在术语表之前；含 `<|plamo:` 的整段丢掉；来源与缓存规则见 `design/stack.md` §2）。
 - 混元 MT（`renderHunyuan`，Hy-MT2 与 Hy-MT3 同一套聊天格式）：没有 system 角色，指令写在原文前面。Hy-MT3 读术语表和前文（2026-12-02，白名单 `promptFields`）：`translate.context` 写成 `[Background Information]` 块，`translate.glossary` 写成 `Reference the following translations:` 加每行 `X translates to Y`，依次放在指令之前；含 `<｜hy_` 的整段或词条丢掉。Hy-MT2 已归档，没有 `promptFields`，栈不给它这两个字段。实测数与选这种写法的原因见 `design/stack.md` §2、§3。
 - 取消后上下文仍恰好持有已解码的 token（llama 会回滚被中止的 batch），前缀跟踪只在真正的解码错误时作废。
+- **四段一起算**（`llama-lanes.js`，2026-12-30）：文本槽在独立显卡上开 4 条道（llama 的 sequence），每一步把各道的下一个 token 拼成一批解码，新来的提示词分块塞进同一批，谁先写完谁接下一段。空闲的 4090 Laptop 上 12 段英译中：Hy-MT3 187 → 525 tok/s，PLaMo 213 → 535；只有一段时速度和译文与以前一样（12/12 逐字相同），一起算时 12 段里 10–11 段相同，其余只差几个字，是批次不同带来的浮点误差。CPU 上 4 段一起只从 21.7 到 23.3 tok/s，瓶颈是内存带宽，所以 CPU 与核显（同样吃系统内存）都只开一条道；8 段一起总速度几乎不再涨。
+- 四条道共用原来的 4096 格（`kv_unified`），显存只多约 10 MB。放不下时先丢闲着的道留的前缀，再让最晚进来的那段让位，等有空位把「提示词 + 已写的」重读一遍接着写，不丢字。开了多条道，llama 载入时会报两行「Flash Attention over K/V rows … disabled」，实测单段速度不受影响。
+- 补词、图像、音频、载入、自检仍然独占，严格按先后，后来的文本不会插到它们前面。取消标志是一组：第 0 格停掉正在算的一切，第 1 + n 格只停第 n 道。一整批一起停滞只算一次停滞（`engine-policy.js`），否则一次卡顿就到 P6 的三次。几段一起算时单段的 tok/s 报空，不参与 P9。
+- 文档翻译怎么知道能开几段：翻译结果带 `lanes`，只有内置模型在多条道上跑时才有。`use-document-run.js` 收到后把并发提到这个数，换成别的源答就退回设置里的数；用户设成 1 或关掉「并发」时保持逐段。
 - 补词请求（`session.compose`，2026-11-25；规则与实测数在 `design/renderer.md` 第 1 节）：不走采样链，每一步自己读 `llama_get_logits_ith` 取贪心结果和它的把握分（softmax）。带 `fragment` 时先「退回再强制拼出」：只在文本和剩下部分一致的 token 里挑，把握分在这些 token 里重新归一。程序现在只在打完空格后用它猜下一个词（`fragment` 就是那个空格）；补半个词交给了 Windows 打字预测，但引擎照样能拼任意片段。任何一步低于 `minProb` 就停，`stop: 'unsure'`，被拒的那个 token 的文本放在 `stopPiece`，调用方据此判断最后一个词有没有结束。全词表文本第一次补词时建一次（15 万 token 约 75 ms）。logits 要拷一份再读，见第八节。
 - 设备选择：`gpu` 指「一块显卡」——显存最大的独显，没有独显才用核显；从不用 llama 默认的「层摊到所有设备」（双卡笔记本会把一半模型放到核显上）。
 - GPU 自检掐表取第二次生成：第一次要付流水线 / 着色器编译。视觉自检同理，固定图跑两次计第二次。探针里被取消的解码在 llama 眼里是错误，那是机制在工作不是故障。

@@ -1,6 +1,7 @@
 // Model + context lifecycle and the decode loop on top of llama-binding.
-// One session = one model, one context, one sequence. Every call is a
-// synchronous FFI call and belongs on the runtime thread.
+// One session = one model, one context. On a discrete card it can also run
+// several generations side by side (startLane / stepLanes, llama-lanes.js).
+// Every call is a synchronous FFI call and belongs on the runtime thread.
 //
 // What lives here that the C API does not give for free:
 // - prompt templates for the whitelisted families, llama's own template
@@ -18,10 +19,10 @@
 const os = require('os');
 const { StringDecoder } = require('string_decoder');
 const ABI = require('./llama-abi');
+const { createLanes, commonPrefixLength, MIN_REUSE_TOKENS } = require('./llama-lanes');
 
 const { DEV_TYPE, GGUF_TYPE, DECODE, LLAMA_DEFAULT_SEED } = ABI.ENUMS;
 const now = () => Number(process.hrtime.bigint()) / 1e6;
-const MIN_REUSE_TOKENS = 8;
 // Room the prompt must leave in the context for the answer.
 const MIN_GENERATION_ROOM = 16;
 
@@ -161,13 +162,6 @@ function createLoopDetector({ maxPeriod = 32, minSpan = 24, minRepeats = 3 } = {
       return false;
     },
   };
-}
-
-function commonPrefixLength(a, b) {
-  const n = Math.min(a.length, b.length);
-  let i = 0;
-  while (i < n && a[i] === b[i]) i++;
-  return i;
 }
 
 // --- compose ---------------------------------------------------------------
@@ -368,6 +362,7 @@ function openSession(binding, {
   threads = null,
   nCtx = 4096,
   nBatch = 512,
+  parallel = 1,
   template = 'auto',
   abortFlag = null,
   onProgress = null,
@@ -401,8 +396,15 @@ function openSession(binding, {
   }
   const loadMs = now() - t0;
 
+  // Lanes share the one pool of nCtx cells. Only where they pay off
+  // (docs/T-ENGINE.md §10): not on the CPU or on integrated graphics.
+  const laneCount = picked.device?.type === DEV_TYPE.GPU ? Math.max(1, parallel) : 1;
   const cp = f.ctxDefault();
   cp.n_ctx = nCtx;
+  if (laneCount > 1) {
+    cp.n_seq_max = laneCount;
+    cp.kv_unified = true;
+  }
   cp.n_batch = nBatch;
   cp.n_ubatch = Math.min(nBatch, 512);
   cp.n_threads = nThreads;
@@ -440,6 +442,8 @@ function openSession(binding, {
   const family = template === 'auto' ? detectFamily(modelTemplate) : template;
 
   let last = null; // tokens whose KV state the context currently holds
+  // Set while the lanes own the context; `last` means nothing then.
+  let lanesOwn = false;
   let closed = false;
 
   function tokenize(text) {
@@ -509,6 +513,10 @@ function openSession(binding, {
   // Returns the result base, or a finished cancel result in `done`.
   function prefill(promptTokens, reuse) {
     const t0 = now();
+    if (lanesOwn) {
+      last = lanes.release();
+      lanesOwn = false;
+    }
     let start = 0;
     if (reuse && last) {
       const usable = Math.min(commonPrefixLength(last, promptTokens), promptTokens.length - 1);
@@ -646,37 +654,19 @@ function openSession(binding, {
   // position. trackPrefix keeps the decoded tokens for KV reuse; an image
   // prefill is not a token list, so nothing is kept after one.
   function runLoop({ base, decoded, limit, t0, promptMs, sampler, banThink, onToken, trackPrefix }) {
-    const chain = buildChain(sampler, banThink ? think.openers.map((t) => t.id) : []);
-    const decoder = new StringDecoder('utf8');
-    const stripper = createThinkStripper({ openers: think.openers.map((t) => t.text), closers: think.closers.map((t) => t.text) });
-    const loop = createLoopDetector();
-    const piece = Buffer.alloc(256);
-    let text = '';
+    const writer = openWriter({ sampler, banThink, onToken });
     let firstMs = null;
-    let count = 0;
     let stop = 'limit';
-    const emit = (s) => {
-      if (!s) return;
-      text += s;
-      if (onToken) onToken(s);
-    };
     try {
       for (let i = 0; i < limit; i++) {
         if (cancelled()) {
           stop = 'cancel';
           break;
         }
-        const tok = f.sample(chain, ctx, -1);
+        const { tok, stop: ended } = writer.next(-1);
         if (firstMs === null) firstMs = now() - t0;
-        if (f.isEog(vocab, tok)) {
-          stop = 'eog';
-          break;
-        }
-        count++;
-        const len = f.toPiece(vocab, tok, piece, piece.length, 0, true);
-        if (len > 0) emit(stripper.push(decoder.write(piece.subarray(0, len))));
-        if (loop.push(tok)) {
-          stop = 'loop';
+        if (ended) {
+          stop = ended;
           break;
         }
         if (i === limit - 1) break;
@@ -689,23 +679,159 @@ function openSession(binding, {
         decoded.push(tok);
       }
     } finally {
-      f.samplerFree(chain);
+      writer.close();
     }
-    emit(stripper.push(decoder.end()));
-    emit(stripper.flush());
     // Only a real decode error invalidates the tracked prefix.
     last = trackPrefix && stop !== 'error' ? decoded : null;
+    return summary({ base, writer, stop, t0, promptMs, firstMs });
+  }
+
+  function summary({ base, writer, stop, t0, promptMs, firstMs }) {
     const totalMs = now() - t0;
+    const count = writer.count();
     return {
       ...base,
-      text,
+      text: writer.text(),
       stop,
       genTokens: count,
       firstMs: firstMs === null ? null : Math.round(firstMs),
       totalMs: Math.round(totalMs),
       tokPerSec: count > 1 && totalMs > promptMs ? Math.round((count / ((totalMs - promptMs) / 1000)) * 10) / 10 : null,
-      thinkLeak: stripper.leaks(),
+      thinkLeak: writer.leaks(),
     };
+  }
+
+  // One answer being written: picks tokens and turns them into visible text.
+  // next() samples at a batch position; `stop` is set when the answer ends
+  // there. close() sends what was held back.
+  function openWriter({ sampler, banThink, onToken }) {
+    const chain = buildChain(sampler, banThink ? think.openers.map((t) => t.id) : []);
+    const decoder = new StringDecoder('utf8');
+    const stripper = createThinkStripper({ openers: think.openers.map((t) => t.text), closers: think.closers.map((t) => t.text) });
+    const loop = createLoopDetector();
+    const piece = Buffer.alloc(256);
+    let text = '';
+    let count = 0;
+    const emit = (s) => {
+      if (!s) return;
+      text += s;
+      if (onToken) onToken(s);
+    };
+    return {
+      next(index) {
+        const tok = f.sample(chain, ctx, index);
+        if (f.isEog(vocab, tok)) return { tok, stop: 'eog' };
+        count++;
+        const len = f.toPiece(vocab, tok, piece, piece.length, 0, true);
+        if (len > 0) emit(stripper.push(decoder.write(piece.subarray(0, len))));
+        return { tok, stop: loop.push(tok) ? 'loop' : null };
+      },
+      close() {
+        f.samplerFree(chain);
+        emit(stripper.push(decoder.end()));
+        emit(stripper.flush());
+      },
+      text: () => text,
+      count: () => count,
+      leaks: () => stripper.leaks(),
+    };
+  }
+
+  // --- lanes ---
+
+  // One batch as llama.cpp wants it: parallel arrays, reused every step.
+  function createBatch() {
+    const arrays = {
+      token: koffi.alloc('int32', nBatch),
+      pos: koffi.alloc('int32', nBatch),
+      n_seq_id: koffi.alloc('int32', nBatch),
+      seq_id: koffi.alloc('void *', nBatch),
+      logits: koffi.alloc('int8', nBatch),
+    };
+    koffi.encode(arrays.n_seq_id, koffi.array('int32', nBatch), new Array(nBatch).fill(1));
+    const seqIds = Array.from({ length: laneCount }, (_, i) => {
+      const cell = koffi.alloc('int32', 1);
+      koffi.encode(cell, 'int32', i);
+      return cell;
+    });
+    return (items) => {
+      const n = items.length;
+      koffi.encode(arrays.token, koffi.array('int32', n), items.map((x) => x.token));
+      koffi.encode(arrays.pos, koffi.array('int32', n), items.map((x) => x.pos));
+      koffi.encode(arrays.seq_id, koffi.array('void *', n), items.map((x) => seqIds[x.seq]));
+      koffi.encode(arrays.logits, koffi.array('int8', n), items.map((x) => (x.logits ? 1 : 0)));
+      return { n_tokens: n, embd: null, ...arrays };
+    };
+  }
+
+  function openLanes() {
+    const batch = createBatch();
+    return createLanes({
+      count: laneCount,
+      room: nCtx,
+      batchSize: nBatch,
+      engine: {
+        decode(items) {
+          const rc = f.decode(ctx, batch(items));
+          if (rc === DECODE.OK) return 'ok';
+          return cancelled() || rc === DECODE.ABORTED ? 'aborted' : 'error';
+        },
+        drop: (seq, from) => f.memSeqRm(mem, seq, from, -1),
+        aborted: cancelled,
+      },
+    });
+  }
+  const lanes = laneCount > 1 ? openLanes() : null;
+
+  // Queues a generation on a free lane; stepLanes() moves all of them on.
+  // Throws when the prompt cannot fit. onDone(error, result) comes from a
+  // later step; result.tokPerSec is null when others ran next to it.
+  function startLane({ lane, prompt, maxTokens = 256, onToken = null, sampler = {}, isCancelled = () => false, onState = () => {}, onDone }) {
+    if (closed) throw fail('LLM_SESSION_CLOSED', 'session closed');
+    const tokens = tokenize(prompt);
+    checkRoom(tokens);
+    if (!lanesOwn) {
+      lanes.adopt(last);
+      last = null;
+      lanesOwn = true;
+    }
+    const limit = Math.min(maxTokens, nCtx - tokens.length);
+    const writer = openWriter({ sampler, banThink: true, onToken });
+    const base = { promptTokens: tokens.length, reusedTokens: 0, promptMs: 0, genTokens: 0, firstMs: null, text: '', thinkLeak: 0, lanes: laneCount };
+    let t0 = null;
+    let firstMs = null;
+    let shared = false;
+    lanes.start({
+      lane,
+      tokens,
+      limit,
+      cancelled: isCancelled,
+      onState(isWaiting, reused) {
+        if (t0 === null) {
+          t0 = now();
+          base.reusedTokens = reused;
+        }
+        onState(isWaiting);
+      },
+      sample(index) {
+        if (lanes.busy() > 1) shared = true;
+        const { tok, stop } = writer.next(index);
+        if (firstMs === null) {
+          firstMs = now() - t0;
+          base.promptMs = Math.round(firstMs);
+        }
+        return stop || (writer.count() >= limit ? 'limit' : { token: tok });
+      },
+      onDone(stop, error) {
+        writer.close();
+        if (error === 'error' && firstMs === null) {
+          onDone(fail('LLM_DECODE_FAILED', 'llama_decode failed on the prompt'));
+          return;
+        }
+        const result = summary({ base, writer, stop, t0: t0 === null ? now() : t0, promptMs: firstMs || 0, firstMs });
+        onDone(null, shared ? { ...result, tokPerSec: null } : result);
+      },
+    });
   }
 
   return {
@@ -738,16 +864,23 @@ function openSession(binding, {
     generate,
     compose,
     generateContinue,
+    // How many startLane() calls can be on their way at once; 1 = none, use generate().
+    lanes: laneCount,
+    startLane,
+    stepLanes: () => (lanes && !closed ? lanes.step() : false),
     // Raw handles for mtmd.js, which prefills this context with an image.
     handles: () => ({ model, ctx, mem, vocab, nVocab, nCtx, nBatch, threads: nThreads, deviceHandle: picked.device ? picked.device.handle : null }),
     ctxUsed: () => f.memSeqPosMax(mem, 0) + 1,
     clear() {
+      if (lanesOwn) lanes.release();
+      lanesOwn = false;
       f.memClear(mem, true);
       last = null;
     },
     close() {
       if (closed) return;
       closed = true;
+      if (lanes) lanes.close();
       f.ctxFree(ctx);
       f.modelFree(model);
     },

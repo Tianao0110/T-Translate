@@ -1,10 +1,13 @@
 // The runtime thread. Every FFI call happens here, synchronously; the LLM
 // host's main thread (services/llm-host) only relays messages and flips the
-// shared abort flag, which is the one thing that can reach a decode loop
+// shared abort flags, which are the one thing that can reach a decode loop
 // in progress. Messages queue behind a running generation, so a cancel is
-// never a message.
+// never a message. Generations that name a `lane` are the exception: they
+// run side by side, one batch per turn of the event loop, and new ones join
+// in between.
 //
-// workerData: { abortFlag: SharedArrayBuffer(4) }
+// workerData: { abortFlag: SharedArrayBuffer } int32 cells: [0] stops
+// whatever is running, [1 + lane] stops that lane
 //
 // in  {type:'load-runtime', dir}                 -> {type:'runtime', ok, info|error}
 //     {type:'load-model', reqId, file, options}  -> {type:'progress', reqId, value}* then {type:'model', reqId, ok, info|error}
@@ -15,6 +18,8 @@
 //                                                   (translate {from, to, text, glossary?, context?} feeds
 //                                                    templates that take fields: PLaMo's, Hy-MT3's glossary
 //                                                    and context)
+//     {type:'generate', reqId, lane, ...text request}   needs a free lane below the `lanes` of the last reply
+//                                                -> also {type:'lane', reqId, waiting} when it starts or steps back
 //     {type:'generate', reqId, prompt, compose:{fragment, minProb}, maxTokens?}
 //                                                -> {type:'done', reqId, ok, result|error}, no tokens; result.text
 //                                                   starts with the fragment, result.stopPiece names a refused pick
@@ -29,6 +34,8 @@
 //                                                    provider, then times a short fixed generation)
 //     {type:'metrics', reqId}                    -> {type:'metrics', reqId, rss, model, devices}
 //     {type:'shutdown'}                          -> {type:'shutdown-ack'}
+// Every final reply also carries `lanes`: how many generations the loaded
+// model takes side by side (1 = one at a time).
 // out {type:'log', level, message} at any time
 
 const fs = require('fs');
@@ -43,6 +50,7 @@ const abortFlag = workerData && workerData.abortFlag ? new Int32Array(workerData
 const now = () => Number(process.hrtime.bigint()) / 1e6;
 const post = (m) => parentPort.postMessage(m);
 const log = (level, message) => post({ type: 'log', level, message });
+const answer = (m) => post({ ...m, lanes: current ? current.session.lanes : 1 });
 const errInfo = (e) => ({ message: e.message, code: e.code || 'LLM_FAILED' });
 
 let binding = null;
@@ -216,6 +224,35 @@ function health(msg) {
   };
 }
 
+let stepping = false;
+function stepLanes() {
+  if (current && current.session.stepLanes()) setImmediate(stepLanes);
+  else stepping = false;
+}
+
+const promptOf = (msg) => (msg.prompt !== undefined
+  ? msg.prompt
+  : current.session.buildPrompt({ system: msg.system || '', user: msg.user || '', translate: msg.translate || null }));
+
+function startLane(msg) {
+  if (!current) throw Object.assign(new Error('no model loaded'), { code: 'LLM_NO_MODEL' });
+  const { reqId, lane } = msg;
+  current.session.startLane({
+    lane,
+    prompt: promptOf(msg),
+    maxTokens: msg.maxTokens || 256,
+    sampler: msg.sampler || {},
+    isCancelled: () => Atomics.load(abortFlag, 1 + lane) === 1,
+    onToken: (text) => post({ type: 'token', reqId, text }),
+    onState: (waiting) => post({ type: 'lane', reqId, waiting }),
+    onDone: (error, result) => answer(error ? { type: 'done', reqId, ok: false, error: errInfo(error) } : { type: 'done', reqId, ok: true, result }),
+  });
+  if (!stepping) {
+    stepping = true;
+    setImmediate(stepLanes);
+  }
+}
+
 function generate(msg) {
   if (!current) throw Object.assign(new Error('no model loaded'), { code: 'LLM_NO_MODEL' });
   if (abortFlag) Atomics.store(abortFlag, 0, 0);
@@ -241,11 +278,8 @@ function generate(msg) {
       maxTokens: msg.maxTokens || 8,
     });
   }
-  const prompt = msg.prompt !== undefined
-    ? msg.prompt
-    : current.session.buildPrompt({ system: msg.system || '', user: msg.user || '', translate: msg.translate || null });
   return current.session.generate({
-    prompt,
+    prompt: promptOf(msg),
     maxTokens: msg.maxTokens || 256,
     sampler: msg.sampler || {},
     onToken: (text) => post({ type: 'token', reqId: msg.reqId, text }),
@@ -334,34 +368,39 @@ function handle(msg) {
       return;
     case 'load-model':
       try {
-        post({ type: 'model', reqId: msg.reqId, ok: true, info: loadModel(msg) });
+        const info = loadModel(msg);
+        answer({ type: 'model', reqId: msg.reqId, ok: true, info });
       } catch (e) {
-        post({ type: 'model', reqId: msg.reqId, ok: false, error: errInfo(e) });
+        answer({ type: 'model', reqId: msg.reqId, ok: false, error: errInfo(e) });
       }
       return;
     case 'generate':
       try {
-        post({ type: 'done', reqId: msg.reqId, ok: true, result: generate(msg) });
+        if (msg.lane !== undefined) startLane(msg);
+        else answer({ type: 'done', reqId: msg.reqId, ok: true, result: generate(msg) });
       } catch (e) {
-        post({ type: 'done', reqId: msg.reqId, ok: false, error: errInfo(e) });
+        answer({ type: 'done', reqId: msg.reqId, ok: false, error: errInfo(e) });
       }
       return;
     case 'unload-model':
       unloadModel();
-      post({ type: 'unloaded', reqId: msg.reqId });
+      answer({ type: 'unloaded', reqId: msg.reqId });
       return;
-    case 'probe':
-      post({ type: 'probed', reqId: msg.reqId, report: probe(msg) });
+    case 'probe': {
+      const report = probe(msg);
+      answer({ type: 'probed', reqId: msg.reqId, report });
       return;
+    }
     case 'health':
       try {
-        post({ type: 'health', reqId: msg.reqId, ok: true, value: health(msg) });
+        const value = health(msg);
+        answer({ type: 'health', reqId: msg.reqId, ok: true, value });
       } catch (e) {
-        post({ type: 'health', reqId: msg.reqId, ok: false, error: errInfo(e) });
+        answer({ type: 'health', reqId: msg.reqId, ok: false, error: errInfo(e) });
       }
       return;
     case 'metrics':
-      post({ type: 'metrics', reqId: msg.reqId, ...metrics() });
+      answer({ type: 'metrics', reqId: msg.reqId, ...metrics() });
       return;
     case 'shutdown':
       unloadModel();

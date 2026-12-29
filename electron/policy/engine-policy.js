@@ -18,6 +18,8 @@ const DEFAULT_THRESHOLDS = {
 };
 
 const STALL_CODES = new Set(['LLM_TIMEOUT']);
+// Requests that ran side by side stall together: that is one stall.
+const SAME_STALL_MS = 2000;
 
 // engine: which adapter's events this instance watches ('llm' for the text
 // slot, 'llm-vision' for the vision slot); the rest are ignored.
@@ -34,6 +36,16 @@ function createLlmPolicy({ thresholds = {}, engine = 'llm' } = {}) {
     thinkLeaks: 0,
     lastTokPerSec: null,
   };
+  let lastStallAt = null;
+
+  function countStall(evt) {
+    const same = lastStallAt !== null && evt.at !== undefined && evt.at - lastStallAt < SAME_STALL_MS;
+    lastStallAt = evt.at ?? null;
+    if (same) return [];
+    state.stalls++;
+    state.consecutiveStalls++;
+    return [{ rule: 'P5', action: 'count', consecutive: state.consecutiveStalls }];
+  }
 
   function resetStreaks() {
     state.unhealthy = false;
@@ -56,9 +68,7 @@ function createLlmPolicy({ thresholds = {}, engine = 'llm' } = {}) {
         break;
       case 'request': {
         if (evt.stop === 'stall') {
-          state.stalls++;
-          state.consecutiveStalls++;
-          actions.push({ rule: 'P5', action: 'count', consecutive: state.consecutiveStalls });
+          actions.push(...countStall(evt));
         } else if (evt.stop === 'eog' || evt.stop === 'limit' || evt.stop === 'loop') {
           state.consecutiveStalls = 0;
         }
@@ -87,9 +97,7 @@ function createLlmPolicy({ thresholds = {}, engine = 'llm' } = {}) {
       }
       case 'request-failed':
         if (STALL_CODES.has(evt.code)) {
-          state.stalls++;
-          state.consecutiveStalls++;
-          actions.push({ rule: 'P5', action: 'count', consecutive: state.consecutiveStalls });
+          actions.push(...countStall(evt));
           if (state.consecutiveStalls >= T.stallLimit && !state.unhealthy) {
             state.unhealthy = true;
             actions.push({ rule: 'P6', action: 'mark-unhealthy', consecutive: state.consecutiveStalls });

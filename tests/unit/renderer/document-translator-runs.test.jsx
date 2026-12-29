@@ -18,6 +18,8 @@ const requests = [];
 const waiting = [];
 // Texts the translation source refuses.
 let refuses = () => false;
+// How many texts the source says it answers side by side.
+let lanes = 0;
 vi.mock('../../../src/translation/stack-client.js', () => ({
   default: {
     onChanged: () => () => {},
@@ -26,7 +28,7 @@ vi.mock('../../../src/translation/stack-client.js', () => ({
       requests.push(text);
       waiting.push(() => resolve(refuses(text)
         ? { success: false, error: 'refused' }
-        : { success: true, text: `T(${text})` }));
+        : { success: true, text: `T(${text})`, ...(lanes ? { lanes } : {}) }));
     })),
     ocr: { recognize: vi.fn() },
   },
@@ -72,6 +74,7 @@ beforeEach(() => {
   requests.length = 0;
   waiting.length = 0;
   refuses = () => false;
+  lanes = 0;
   notify.mockClear();
 });
 afterEach(cleanup);
@@ -122,6 +125,35 @@ describe('document translation runs', () => {
     await click(container, START);
     await answerAll();
     expect(translations(container).filter((s) => s.includes('T(This is beta'))).toHaveLength(PARAGRAPHS);
+  });
+});
+
+describe('how many paragraphs are out at once', () => {
+  const run = async () => {
+    const { container } = render(view('alpha'));
+    await shows(container, 'alpha paragraph');
+    await click(container, START);
+    const counts = [waiting.length];
+    await answerOne();
+    counts.push(waiting.length);
+    await answerAll();
+    expect(translations(container)).toHaveLength(PARAGRAPHS);
+    return counts;
+  };
+
+  it('stays at the setting for a source that says nothing', async () => {
+    expect(await run()).toEqual([2, 2]);
+  });
+
+  it('goes up to four once the source says it takes four', async () => {
+    lanes = 4;
+    expect(await run()).toEqual([2, 4]);
+  });
+
+  it('one at a time stays one at a time', async () => {
+    lanes = 4;
+    localStorage.setItem('settings', JSON.stringify({ document: { concurrency: 1 } }));
+    expect(await run()).toEqual([1, 1]);
   });
 });
 

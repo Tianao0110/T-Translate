@@ -1,8 +1,9 @@
 // LLM host: the llama.cpp runtime in its own utilityProcess. This process
 // keeps one worker_thread (tengine/runtime/worker.js) where every FFI call
-// runs synchronously; this thread only relays messages, hands the worker
-// one request at a time, owns the shared abort flag, and runs the stall
-// watchdog. A native fault takes this process, not the app; the host
+// runs synchronously; this thread only relays messages, decides what the
+// worker runs next (host-queue.js: one request at a time, or several text
+// generations side by side when the loaded model has lanes), owns the shared
+// abort flags, and runs the stall watchdog. A native fault takes this process, not the app; the host
 // manager rejects in-flight requests and respawns on demand.
 //
 // Protocol (main -> host):
@@ -25,6 +26,7 @@
 
 const path = require('path');
 const { Worker } = require('worker_threads');
+const { createHostQueue, MAX_LANES } = require('./host-queue');
 
 const port = process.parentPort;
 const post = (m) => port.postMessage(m);
@@ -35,16 +37,18 @@ const WORKER_REQUEST_TYPES = new Set(['load-model', 'generate', 'unload-model', 
 const REPLY_OF = { model: 'load-model', done: 'generate', unloaded: 'unload-model', probed: 'probe', health: 'health', metrics: 'metrics' };
 
 let worker = null;
-const abortFlag = new SharedArrayBuffer(4);
+// [0] stops whatever the worker is doing, [1 + lane] only that lane.
+const abortFlag = new SharedArrayBuffer(4 * (1 + MAX_LANES));
 const flag = new Int32Array(abortFlag);
-let firstTokenMs = 60000;
-let stallMs = 15000;
-
-// One request in the worker at a time; the rest wait here so a cancel can
-// still reach them and the watchdog knows what it is watching.
-const queue = [];
-let running = null; // { id, reqId, type, startedAt, lastTokenAt, tokens, stalled }
 let watchdog = null;
+
+const queue = createHostQueue({
+  send: (entry) => {
+    const { id, ...msg } = entry.msg;
+    worker.postMessage({ ...msg, reqId: entry.reqId, ...(entry.lane === null ? {} : { lane: entry.lane }) });
+  },
+  setFlag: (index, value) => Atomics.store(flag, index, value),
+});
 
 function fail(id, code, message) {
   post({ type: 'result', id, ok: false, error: { message, code } });
@@ -65,32 +69,19 @@ function startWorker() {
   });
 }
 
-function pump() {
-  if (running || queue.length === 0) return;
-  const next = queue.shift();
-  running = { ...next, startedAt: Date.now(), lastTokenAt: Date.now(), tokens: 0, stalled: false };
-  Atomics.store(flag, 0, 0);
-  const { id, ...msg } = next.msg;
-  worker.postMessage({ ...msg, reqId: next.reqId });
-}
-
-function finish(reply) {
-  const r = running;
-  running = null;
-  if (r && reply) {
-    if (reply.ok === false || (reply.type === 'probed' && !reply.report)) {
-      fail(r.id, reply.error?.code || 'LLM_FAILED', reply.error?.message || `${r.type} failed`);
-    } else {
-      let value = reply.value !== undefined ? reply.value : reply.result !== undefined ? reply.result : reply.info !== undefined ? reply.info : reply.report !== undefined ? { report: reply.report } : reply;
-      if (reply.type === 'metrics') {
-        const { type, reqId, ...rest } = reply;
-        value = rest;
-      }
-      if (r.type === 'generate' && r.stalled && value && value.stop === 'cancel') value = { ...value, stop: 'stall' };
-      post({ type: 'result', id: r.id, ok: true, value });
-    }
+// Answers the request the reply belongs to.
+function relay(r, reply) {
+  if (reply.ok === false || (reply.type === 'probed' && !reply.report)) {
+    fail(r.id, reply.error?.code || 'LLM_FAILED', reply.error?.message || `${r.type} failed`);
+    return;
   }
-  pump();
+  let value = reply.value !== undefined ? reply.value : reply.result !== undefined ? reply.result : reply.info !== undefined ? reply.info : reply.report !== undefined ? { report: reply.report } : reply;
+  if (reply.type === 'metrics') {
+    const { type, reqId, lanes, ...rest } = reply;
+    value = rest;
+  }
+  if (r.type === 'generate' && r.stalled && value && value.stop === 'cancel') value = { ...value, stop: 'stall' };
+  post({ type: 'result', id: r.id, ok: true, value });
 }
 
 function onWorkerMessage(m) {
@@ -101,18 +92,17 @@ function onWorkerMessage(m) {
   // Answered by the init listener.
   if (m.type === 'runtime') return;
   if (m.type === 'token') {
-    if (running && running.reqId === m.reqId) {
-      running.tokens++;
-      running.lastTokenAt = Date.now();
-      post({ type: 'token', id: running.id, reqId: m.reqId, text: m.text });
-    }
+    const r = queue.touch(m.reqId, { token: true });
+    if (r) post({ type: 'token', id: r.id, reqId: m.reqId, text: m.text });
     return;
   }
   if (m.type === 'progress') {
-    if (running && running.reqId === m.reqId) {
-      running.lastTokenAt = Date.now();
-      post({ type: 'progress', id: running.id, reqId: m.reqId, value: m.value });
-    }
+    const r = queue.touch(m.reqId);
+    if (r) post({ type: 'progress', id: r.id, reqId: m.reqId, value: m.value });
+    return;
+  }
+  if (m.type === 'lane') {
+    queue.touch(m.reqId, { waiting: m.waiting });
     return;
   }
   if (m.type === 'shutdown-ack') {
@@ -124,45 +114,29 @@ function onWorkerMessage(m) {
     log('warn', `unexpected runtime message ${m.type}`);
     return;
   }
-  if (!running || running.type !== answers) {
+  const r = queue.take(m.reqId, answers);
+  if (!r) {
     log('warn', `stray ${m.type} reply`);
     return;
   }
-  finish(m);
+  relay(r, m);
+  queue.next(m.lanes);
 }
 
-// Generation: no first token within firstTokenMs (prompt processing on a
-// slow CPU included), or no token for stallMs after that, aborts the
-// request; the result then says 'stall'. Loads are covered by the ready
-// and request timeouts on the main side.
 function checkStall() {
-  if (!running || running.type !== 'generate' || running.stalled) return;
-  const idle = Date.now() - running.lastTokenAt;
-  const limit = running.tokens === 0 ? firstTokenMs : stallMs;
-  if (idle <= limit) return;
-  running.stalled = true;
-  Atomics.store(flag, 0, 1);
-  post({ type: 'stall', id: running.id, reqId: running.reqId, phase: running.tokens === 0 ? 'first-token' : 'stream' });
+  for (const { entry, phase } of queue.stalled()) post({ type: 'stall', id: entry.id, reqId: entry.reqId, phase });
 }
 
 function cancel(reqId) {
-  if (running && running.reqId === reqId) {
-    Atomics.store(flag, 0, 1);
-    return;
-  }
-  const i = queue.findIndex((q) => q.reqId === reqId);
-  if (i >= 0) {
-    const [q] = queue.splice(i, 1);
-    fail(q.id, 'LLM_CANCELLED', 'cancelled before it started');
-  }
+  const q = queue.cancel(reqId);
+  if (q) fail(q.id, 'LLM_CANCELLED', 'cancelled before it started');
 }
 
 function handle(msg) {
   if (!msg || !msg.type) return;
   switch (msg.type) {
     case 'init': {
-      if (msg.firstTokenMs) firstTokenMs = msg.firstTokenMs;
-      if (msg.stallMs) stallMs = msg.stallMs;
+      queue.setLimits(msg);
       startWorker();
       const onRuntime = (m) => {
         if (m.type !== 'runtime') return;
@@ -201,7 +175,6 @@ function handle(msg) {
         return;
       }
       queue.push({ id: msg.id, reqId: msg.reqId || `r${msg.id}`, type: msg.type, msg });
-      pump();
   }
 }
 

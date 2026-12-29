@@ -130,13 +130,26 @@ describe('llm manager', () => {
     const { adapter } = boot();
     const first = await manager.ensureLoaded();
     expect(first.reloaded).toBe(true);
-    expect(adapter.load).toHaveBeenCalledWith('C:/models/llm-models/Q.gguf', { nCtx: 4096, nBatch: 512, template: 'qwen3' }, { onProgress: null });
+    expect(adapter.load).toHaveBeenCalledWith('C:/models/llm-models/Q.gguf', { nCtx: 4096, nBatch: 512, parallel: 4, template: 'qwen3' }, { onProgress: null });
     const second = await manager.ensureLoaded();
     expect(second.reloaded).toBe(false);
     expect(adapter.load).toHaveBeenCalledTimes(1);
     adapter.setProvider('gpu');
     const third = await manager.ensureLoaded();
     expect(third.reloaded).toBe(true);
+  });
+
+  it('several texts at once on a cold start load the model once', async () => {
+    let open;
+    const adapter = fakeAdapter({ loadGate: new Promise((resolve) => { open = resolve; }) });
+    boot({ adapter });
+    const all = Promise.all([1, 2, 3, 4].map(() => manager.generate({ user: 'x' })));
+    await new Promise((r) => setTimeout(r, 10));
+    open();
+    const handles = await all;
+    await Promise.all(handles.map((h) => h.promise));
+    expect(adapter.load).toHaveBeenCalledTimes(1);
+    expect(adapter.generate).toHaveBeenCalledTimes(4);
   });
 
   it('reports a missing model as LLM_MODEL_MISSING', async () => {
@@ -189,7 +202,7 @@ describe('llm manager', () => {
     const g = await manager.generate({ file: 'S.gguf', user: 'U' });
     await g.promise;
     expect(g.trial).toBe(true);
-    expect(adapter.load).toHaveBeenCalledWith('C:/models/llm-models/S.gguf', { nCtx: 4096, nBatch: 512, template: 'auto' }, { onProgress: null });
+    expect(adapter.load).toHaveBeenCalledWith('C:/models/llm-models/S.gguf', { nCtx: 4096, nBatch: 512, parallel: 4, template: 'auto' }, { onProgress: null });
     const files = fs.readdirSync(logsDir).filter((f) => f.startsWith('tengine-trial-S-'));
     expect(files).toHaveLength(1);
     const rows = fs.readFileSync(path.join(logsDir, files[0]), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
@@ -239,7 +252,7 @@ describe('llm manager', () => {
   it('P6: three stalls make generate step aside until the host restarts', async () => {
     const { bus, adapter } = boot();
     await manager.ensureLoaded();
-    for (let i = 0; i < 3; i++) bus.emit({ engine: 'llm', host: 'llm', kind: 'request', at: i, stop: 'stall', genTokens: 0 });
+    for (let i = 0; i < 3; i++) bus.emit({ engine: 'llm', host: 'llm', kind: 'request', at: i * 20000, stop: 'stall', genTokens: 0 });
     expect(manager.status().policy).toMatchObject({ unhealthy: true, consecutiveStalls: 3 });
     await expect(manager.generate({ user: 'U' })).rejects.toMatchObject({ code: 'LLM_UNHEALTHY' });
     expect(adapter.generate).not.toHaveBeenCalled();
@@ -257,7 +270,7 @@ describe('llm manager', () => {
     const { adapter } = boot();
     adapter.setProvider('gpu');
     const r = await manager.selfTest();
-    expect(adapter.health).toHaveBeenCalledWith({ file: 'C:/models/llm-models/Q.gguf', options: { nCtx: 4096, nBatch: 512, template: 'qwen3' } });
+    expect(adapter.health).toHaveBeenCalledWith({ file: 'C:/models/llm-models/Q.gguf', options: { nCtx: 4096, nBatch: 512, parallel: 4, template: 'qwen3' } });
     expect(r).toEqual({ ok: true, provider: 'webgpu', fallback: null, tokPerSec: 33 });
     const kept = await manager.ensureLoaded();
     expect(kept.reloaded).toBe(false);
@@ -538,7 +551,7 @@ describe('the speech slot', () => {
   it('P6: three stalls make transcribe step aside, the other slots carry on', async () => {
     const asrAdapter = fakeAdapter();
     const { bus } = boot({ packs: fakePacks({ asr: ['small'] }), asrAdapter });
-    for (let i = 0; i < 3; i++) bus.emit({ engine: 'llm-asr', host: 'llm-asr', kind: 'request', at: i, stop: 'stall', genTokens: 0 });
+    for (let i = 0; i < 3; i++) bus.emit({ engine: 'llm-asr', host: 'llm-asr', kind: 'request', at: i * 20000, stop: 'stall', genTokens: 0 });
     await expect(manager.transcribe({ pcm })).rejects.toMatchObject({ code: 'LLM_UNHEALTHY' });
     expect(manager.status().asr.policy.unhealthy).toBe(true);
     expect(manager.status().policy.unhealthy).toBe(false);

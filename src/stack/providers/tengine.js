@@ -159,7 +159,7 @@ class TengineProvider extends BaseProvider {
       if (r.stop === 'error') return { success: false, error: _t('providerError.tengineFailed', '内置模型生成失败') };
       const text = (r.text || '').trim();
       if (!text) return { success: false, error: _t('providerError.noResult', '无翻译结果') };
-      return { success: true, text, model: r.model || null, stop: r.stop, tokPerSec: r.tokPerSec ?? null };
+      return { success: true, text, model: r.model || null, stop: r.stop, tokPerSec: r.tokPerSec ?? null, ...(r.lanes > 1 ? { lanes: r.lanes } : {}) };
     } catch (e) {
       this._lastError = e;
       return this._failure(e);

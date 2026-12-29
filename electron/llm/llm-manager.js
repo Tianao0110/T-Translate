@@ -21,6 +21,8 @@ const { createTrialLog, pruneTrialLogs, summarizeTrialLogs } = require('../tengi
 const { createLlmPolicy } = require('../policy/engine-policy');
 
 const IDLE_UNLOAD_MS = 5 * 60 * 1000;
+// Texts the model answers side by side on a discrete card (docs/T-ENGINE.md §10).
+const TEXT_LANES = 4;
 const KEY_ALLOW_UNLISTED = 'settings.llm.allowUnlistedModels';
 const KEY_TRIAL_TEXT = 'settings.llm.trialLogText';
 // Which pack the built-in provider uses (settings page choice): a whitelist
@@ -31,6 +33,7 @@ const TRIAL_EVENT_KINDS = new Set(['model-loaded', 'model-load-failed', 'request
 let deps = null;
 let resident = null; // { path, provider } as requested at load time
 let trial = null; // trial log of the resident unlisted model
+let loading = null; // { key, promise } while a load is on its way
 let idleTimer = null;
 let inflight = 0;
 let unsubscribe = null;
@@ -390,7 +393,7 @@ async function resolveTarget({ packId = null, file = null } = {}) {
 
 function loadOptions(target) {
   const pack = target.pack;
-  return { nCtx: pack ? pack.ctx : 4096, nBatch: 512, template: pack ? pack.template : 'auto' };
+  return { nCtx: pack ? pack.ctx : 4096, nBatch: 512, parallel: TEXT_LANES, template: pack ? pack.template : 'auto' };
 }
 
 function openTrial(target) {
@@ -409,11 +412,21 @@ async function ensureLoaded(sel = {}, { onProgress = null } = {}) {
   if (loaded && resident && resident.path === target.path && resident.provider === provider) {
     return { info: loaded.info, target, reloaded: false };
   }
+  // Joins a load of the same file on the same provider already on its way.
+  const key = `${provider}|${target.path}`;
+  if (loading && loading.key === key) return { info: await loading.promise, target, reloaded: false };
   openTrial(target);
-  const info = await deps.adapter.load(target.path, loadOptions(target), { onProgress });
-  resident = { path: target.path, provider };
-  armIdle();
-  return { info, target, reloaded: true };
+  const promise = deps.adapter.load(target.path, loadOptions(target), { onProgress }).then((info) => {
+    resident = { path: target.path, provider };
+    armIdle();
+    return info;
+  });
+  loading = { key, promise };
+  try {
+    return { info: await promise, target, reloaded: true };
+  } finally {
+    if (loading && loading.promise === promise) loading = null;
+  }
 }
 
 // --- the vision slot ---
@@ -602,6 +615,7 @@ function reset() {
   unsubscribe = null;
   deps = null;
   resident = null;
+  loading = null;
   trial = null;
   inflight = 0;
   policy = createLlmPolicy();

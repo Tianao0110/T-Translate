@@ -7,7 +7,9 @@ import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 const { createLlmPolicy, DEFAULT_THRESHOLDS } = require('../../../electron/policy/engine-policy.js');
 
-const ev = (kind, extra = {}) => ({ engine: 'llm', host: 'llm', kind, at: 1, ...extra });
+// Events of one request after another: a stall takes 15 s to be called one.
+let clock = 0;
+const ev = (kind, extra = {}) => ({ engine: 'llm', host: 'llm', kind, at: (clock += 20000), ...extra });
 
 describe('llm engine policy', () => {
   it('ignores other engines', () => {
@@ -36,6 +38,13 @@ describe('llm engine policy', () => {
     expect(actions.map((a) => a.rule)).toEqual(['P5', 'P6']);
     expect(p.state()).toMatchObject({ unhealthy: true, consecutiveStalls: 3, stalls: 4 });
     expect(p.state().advice).toContain('unhealthy');
+  });
+
+  it('texts that ran side by side and stalled together count as one stall', () => {
+    const p = createLlmPolicy();
+    const at = 5000000;
+    for (let i = 0; i < 4; i++) p.observe(ev('request', { stop: 'stall', at: at + i * 10 }));
+    expect(p.state()).toMatchObject({ unhealthy: false, consecutiveStalls: 1, stalls: 1 });
   });
 
   it('a host exit or a new model clears the streaks but not the totals', () => {
