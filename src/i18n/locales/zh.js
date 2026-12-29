@@ -86,8 +86,7 @@ const zh = {
   documentSettings: {
     maxCharsPerSegment: "单段最大字符数",
     concurrency: "同时翻译段数",
-    smartFilter: "智能过滤", skipShort: "跳过过短段落", minLength: "最小字符数",
-    skipNumbers: "跳过纯数字段落（如页码）", skipCode: "保留代码块不翻译", skipTargetLang: "跳过已是目标语言的段落",
+    smartFilter: "智能过滤", smartFilterLabel: "跳过很短、纯数字、代码和已是目标语言的段落",
     displayStyle: "默认显示样式",
     styleBelow: "上下对照", styleSideBySide: "左右对照",
     layout: {

@@ -334,7 +334,7 @@ See "Related settings" in chapter 2.
 - Max characters per segment: longer paragraphs are split at this size.
 - Segments at once: how many paragraphs parallel mode translates together. 1 to 2 for local models; online APIs can go higher.
 - Default display style: stacked or side by side.
-- Smart filter: skip short paragraphs (the minimum length sits next to the switch; headings are exempt), skip number-only paragraphs such as page numbers and rows of figures in tables, keep code blocks untranslated, skip paragraphs already in the target language.
+- Smart filter: one switch, on by default. It skips paragraphs under 10 characters (headings are exempt), paragraphs without words (page numbers, rows of figures), code blocks, and paragraphs already in the target language. Turn it off to translate everything.
 - PDF layout analysis: the layout model (PP-DocLayoutV3, about 112 MB to download). Once installed, each PDF page is read for layout before it is split: text inside formulas, figures, headers and footers is not translated as body text, and tables are translated row by row. It takes effect only while GPU acceleration is on; when it is off, a note here points to Local model → Local engines.
 - The supported file formats are listed in the upload area of the Documents page.
 

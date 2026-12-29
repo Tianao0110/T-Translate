@@ -494,20 +494,11 @@
   width: 96px;
 }
 
-/* Skip short paragraphs and its minimum length share a row */
-.doc-filter-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-}
-
-.doc-filter-row .setting-input.small {
-  width: 72px;
-}
-
-.setting-group .doc-filter-row + .setting-switch {
-  margin-top: 10px;
+/* Wide: the fields fill the left side, smart filter and layout model stack on the right */
+@container settings (min-width: 1040px) {
+  .setting-content > .doc-fields-group {
+    grid-row: span 2;
+  }
 }
 
 /* Layout model: name, state, size, button on one row, button right */
@@ -535,13 +526,6 @@
 
 .layout-model .engine-download-progress {
   margin-top: 8px;
-}
-
-/* Wide: smart filter takes two rows on the right, layout model sits under the left fields */
-@container settings (min-width: 1040px) {
-  .setting-content > .doc-filter-group {
-    grid-row: span 2;
-  }
 }
 
 /* Length threshold beside the Summary row */

@@ -2,6 +2,7 @@
 // translate), not subscribed: docs/design/renderer.md §5.
 
 import defaults from '../../../electron/shared/settings-defaults.json';
+import { SMART_FILTERS, smartFilterOn } from '../../document/smart-filter.js';
 
 const { document: DEFAULTS } = defaults;
 
@@ -24,6 +25,6 @@ export async function readDocumentSettings() {
     displayStyle: ['below', 'side-by-side'].includes(saved?.displayStyle)
       ? saved.displayStyle
       : DEFAULTS.displayStyle,
-    filters: { ...DEFAULTS.filters, ...(saved?.filters || {}) },
+    filters: smartFilterOn(saved) ? { ...SMART_FILTERS } : {},
   };
 }

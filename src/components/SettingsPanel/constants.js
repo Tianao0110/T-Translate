@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 
 import defaults from '../../../electron/shared/settings-defaults.json';
+import { smartFilterOn } from '../../document/smart-filter.js';
 
 // `basic: true` flags items shown in the simplified settings view.
 // `keywords` powers the in-settings search.
@@ -39,13 +40,10 @@ export const DEFAULT_SETTINGS = {
   },
 };
 
-// Pre-0.2.9 settings.document keys: batchMaxSegments maps onto concurrency,
-// the rest are dropped.
+// Pre-0.2.9 settings.document keys: batchMaxSegments maps onto concurrency;
+// the per-rule `filters` become the one smartFilter switch; the rest are dropped.
 const migrateDocumentSettings = (saved) => {
-  const migrated = {
-    ...DEFAULT_SETTINGS.document,
-    filters: { ...DEFAULT_SETTINGS.document.filters },
-  };
+  const migrated = { ...DEFAULT_SETTINGS.document, smartFilter: smartFilterOn(saved) };
   if (!saved || typeof saved !== 'object') return migrated;
 
   if (typeof saved.maxCharsPerSegment === 'number') {
@@ -58,13 +56,6 @@ const migrateDocumentSettings = (saved) => {
   }
   if (typeof saved.displayStyle === 'string') {
     migrated.displayStyle = saved.displayStyle;
-  }
-  if (saved.filters && typeof saved.filters === 'object') {
-    for (const key of Object.keys(migrated.filters)) {
-      if (saved.filters[key] !== undefined) {
-        migrated.filters[key] = saved.filters[key];
-      }
-    }
   }
   return migrated;
 };

@@ -82,11 +82,13 @@ describe('migrateOldSettings: document bucket reshape (0.2.9)', () => {
     expect(m.document.concurrency).toBe(3);
   });
 
-  it('partial filters deep-merge with defaults', () => {
-    const m = migrateOldSettings({ document: { filters: { skipShort: false } } });
-    expect(m.document.filters.skipShort).toBe(false);
-    expect(m.document.filters.skipNumbers).toBe(true);
-    expect(m.document.filters.minLength).toBe(10);
+  it('the per-rule filters become one switch; a rule turned off keeps it off', () => {
+    const smart = (document) => migrateOldSettings({ document }).document;
+    expect(smart({}).smartFilter).toBe(true);
+    expect(smart({ filters: { skipShort: true, minLength: 20 } }).smartFilter).toBe(true);
+    expect(smart({ filters: { skipTargetLang: false } }).smartFilter).toBe(false);
+    expect(smart({ smartFilter: true, filters: { skipShort: false } }).smartFilter).toBe(true);
+    expect(smart({ filters: { skipShort: false } }).filters).toBeUndefined();
   });
 });
 

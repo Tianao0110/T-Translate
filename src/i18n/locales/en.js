@@ -86,8 +86,7 @@ const en = {
   documentSettings: {
     maxCharsPerSegment: "Max chars per segment",
     concurrency: "Concurrent segments",
-    smartFilter: "Smart Filter", skipShort: "Skip short paragraphs", minLength: "Min length",
-    skipNumbers: "Skip number-only paragraphs (e.g. page numbers)", skipCode: "Keep code blocks untranslated", skipTargetLang: "Skip paragraphs already in target language",
+    smartFilter: "Smart Filter", smartFilterLabel: "Skip paragraphs that are short, number-only, code or already in the target language",
     displayStyle: "Default Display Style",
     styleBelow: "Top-bottom", styleSideBySide: "Side by side",
     layout: {
