@@ -131,7 +131,7 @@ const MainWindow = () => {
       }
 
       try {
-        const engineToUse = ocrEngine || 'llm-vision';
+        const engineToUse = ocrEngine || 'rapid-ocr';
         logger.debug('[Silent] OCR with engine:', engineToUse);
 
         const ocrResult = await recognizeImage(dataURL, {
@@ -155,7 +155,7 @@ const MainWindow = () => {
         const notice = ocrResult.fallbackFrom === 'llm-vision'
           ? (ocrResult.visionLocked
             ? t('ocr.visionLocked', 'LLM Vision 已因连续失败停用，本次已用本地 OCR。可在设置 > OCR 重新启用。')
-            : t('ocr.visionFallback', '当前模型不支持视觉，本次已用本地 OCR 识别。'))
+            : t(ocrResult.visionUnreachable ? 'ocr.visionUnreachable' : 'ocr.visionFallback'))
           : ocrResult.fallbackFrom === 'tengine-vision'
             ? t('ocr.tengineVision.fallbackNotice')
             : null;

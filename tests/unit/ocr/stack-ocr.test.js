@@ -4,7 +4,8 @@
 // priority (a shared instance must not inherit one window's ordering).
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { OCREngineManager } from '../../../src/stack/ocr/manager.js';
+import { OCREngineManager, DEFAULT_OCR_PRIORITY } from '../../../src/stack/ocr/manager.js';
+import defaults from '../../../electron/shared/settings-defaults.json';
 import { configureRuntime } from '../../../src/stack/runtime.js';
 import { getPrivacyModeConfig } from '../../../src/stack/privacy-modes.js';
 
@@ -78,6 +79,23 @@ describe('stack OCREngineManager', () => {
 
     manager.resetVisionFallback();
     expect(manager.isVisionLocked()).toBe(false);
+  });
+
+  it('nobody at the vision endpoint: reads locally, says so, and never locks', async () => {
+    const fetchMock = vi.fn(async () => { throw new Error('net::ERR_CONNECTION_REFUSED'); });
+    configureRuntime({ fetch: fetchMock });
+    const manager = await makeManager();
+
+    for (let i = 0; i < 3; i++) {
+      const result = await manager.recognize(IMG, { engine: 'llm-vision' });
+      expect(result).toMatchObject({ success: true, engine: 'rapid-ocr', fallbackFrom: 'llm-vision', visionUnreachable: true });
+    }
+    expect(manager.isVisionLocked()).toBe(false);
+  });
+
+  it('the engine a new install starts with needs nothing else installed', () => {
+    expect(defaults.ocr.engine).toBe('rapid-ocr');
+    expect(DEFAULT_OCR_PRIORITY[0]).toBe(defaults.ocr.engine);
   });
 
   it('vision 200 "fake success" with a stripped image (low prompt_tokens) degrades', async () => {

@@ -201,7 +201,7 @@ const TranslationPanel = ({ showNotification, screenshotData, onScreenshotProces
       setIsOcrProcessing(true);
 
       try {
-        const engineToUse = ocrStatus?.engine || 'llm-vision';
+        const engineToUse = ocrStatus?.engine || 'rapid-ocr';
         const result = await recognizeImage(screenshotData.dataURL, {
           engine: engineToUse,
           autoSetSource: true,

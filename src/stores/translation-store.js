@@ -265,7 +265,7 @@ const useTranslationStore = create(
 
       ocrStatus: {
         isProcessing: false,
-        engine: "llm-vision",
+        engine: "rapid-ocr",
         lastResult: null,
         error: null,
         // Set when LLM-Vision auto-fell-back to a local OCR engine
@@ -499,7 +499,7 @@ const useTranslationStore = create(
           state.autoTranslate = false;
           state.autoTranslateDelay = 500;
           state.inputCompletion = true;
-          state.ocrStatus.engine = 'llm-vision';
+          state.ocrStatus.engine = 'rapid-ocr';
         }),
 
       // ===== Privacy mode helpers =====

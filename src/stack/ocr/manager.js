@@ -5,7 +5,7 @@
 
 import { RapidOCREngine, WindowsOCREngine } from './local-bridge.js';
 import { isLoopbackUrl } from '../loopback.js';
-import LLMVisionEngine from './llm-vision.js';
+import LLMVisionEngine, { VISION_UNREACHABLE } from './llm-vision.js';
 import TengineVisionEngine from './tengine-vision.js';
 import { decideEscalation, describeCapture, imageSize } from './vision-routing.js';
 import OCRSpaceEngine from './ocrspace.js';
@@ -181,6 +181,9 @@ export class OCREngineManager {
 
       if (!result.success && preferredEngine === 'llm-vision') {
         if (result.errorCode === 'LMSTUDIO_NONE_LOADED') return result;
+        if (result.errorCode === VISION_UNREACHABLE) {
+          return this._handleVisionUnreachable(input, options, result);
+        }
         if (this._isVisionUnsupportedError(result.error)) {
           return this._handleVisionFallback(input, options, result.error);
         }
@@ -346,6 +349,15 @@ export class OCREngineManager {
     }
 
     return fallbackResult;
+  }
+
+  // Nobody answered at the vision endpoint. Never counts toward the lock: the
+  // server may be started any time.
+  async _handleVisionUnreachable(input, options, failure) {
+    logger.info('LLM Vision endpoint unreachable, using local OCR');
+    const local = await this._recognizeWithLocalChain(input, options);
+    if (!local.success) return failure;
+    return { ...local, fallbackFrom: 'llm-vision', fallbackReason: failure.error, visionUnreachable: true };
   }
 
   // The built-in vision model as the selected engine means smart routing

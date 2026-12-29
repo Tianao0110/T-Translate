@@ -16,6 +16,10 @@ const VISION_PROMPT_TOKEN_FLOOR = 150;
 // both the 400-body sniff and the token floor produce it.
 const VISION_UNSUPPORTED = 'Model does not support vision / 当前模型不支持图片识别，请加载视觉模型 (Qwen-VL, LLaVA)';
 
+// errorCode when nothing answered at the endpoint (LM Studio not running);
+// ocr/manager.js reads the capture locally then.
+export const VISION_UNREACHABLE = 'VISION_UNREACHABLE';
+
 // A whole reply that only says the image holds no text.
 const NOTHING_FOUND_REPLY = /^[\s\p{P}\p{S}]*(?:no text(?: (?:was |is )?(?:detected|found))?|(?:i )?(?:cannot|can['’]t) detect any text)(?: in (?:the|this) image)?[\s\p{P}\p{S}]*$/iu;
 
@@ -111,6 +115,9 @@ class LLMVisionEngine extends BaseOCREngine {
           temperature: 0.1, // OCR wants near-deterministic output, not creative
         }),
         signal: AbortSignal.timeout(30000),
+      }).catch((error) => {
+        const timedOut = error.name === 'AbortError' || error.name === 'TimeoutError';
+        throw timedOut ? error : Object.assign(error, { errorCode: VISION_UNREACHABLE });
       });
 
       if (!response.ok) {
@@ -148,7 +155,7 @@ class LLMVisionEngine extends BaseOCREngine {
       if (error.name === 'AbortError' || error.name === 'TimeoutError') {
         return { success: false, error: 'OCR timeout - check if model supports vision / OCR 超时，请检查模型是否支持视觉' };
       }
-      return { success: false, error: error.message };
+      return { success: false, error: error.message, errorCode: error.errorCode };
     }
   }
 

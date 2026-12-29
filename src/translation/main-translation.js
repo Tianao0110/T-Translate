@@ -163,7 +163,9 @@ class MainTranslationService {
           if (result.fallbackFrom === 'llm-vision') {
             draft.ocrStatus.fallbackNotice = result.visionLocked
               ? _t('ocr.visionLocked', 'LLM Vision has been disabled due to repeated failures. Switched to local OCR. Re-enable in Settings > OCR.')
-              : _t('ocr.visionFallback', 'Current model does not support vision. Using local OCR instead.');
+              : result.visionUnreachable
+                ? _t('ocr.visionUnreachable', 'The vision model service did not answer; Local OCR was used')
+                : _t('ocr.visionFallback', 'Current model does not support vision. Using local OCR instead.');
           } else if (result.fallbackFrom === 'tengine-vision') {
             draft.ocrStatus.fallbackNotice = _t('ocr.tengineVision.fallbackNotice', 'The built-in vision model passed on this capture; Local OCR handled it');
           }
@@ -175,6 +177,7 @@ class MainTranslationService {
           engine: result.engine,
           fallbackFrom: result.fallbackFrom,
           visionLocked: result.visionLocked,
+          visionUnreachable: result.visionUnreachable,
         };
       } else {
         throw new Error(result.error);

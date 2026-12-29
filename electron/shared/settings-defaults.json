@@ -32,7 +32,7 @@
   "privacy": { "autoDeleteDays": 0 },
   "llm": { "pack": "qwen3-1.7b", "allowUnlistedModels": false, "trialLogText": false },
   "ocr": {
-    "engine": "llm-vision",
+    "engine": "rapid-ocr",
     "recognitionLanguage": "auto",
     "enablePreprocess": true,
     "scaleFactor": 2,

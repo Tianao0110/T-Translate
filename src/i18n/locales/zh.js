@@ -706,6 +706,7 @@ const zh = {
     downloadFailed: "下载失败",
     configKeyFirst: "请先配置 API Key", configKeyEndpoint: "请先配置 API Key 和 Endpoint", configKeySecret: "请先配置 API Key 和 Secret Key",
     visionFallback: "当前模型不支持视觉识别，已自动切换到本地 OCR",
+    visionUnreachable: "连不上视觉模型服务，这次用了本地 OCR",
     visionLocked: "LLM 视觉识别已因多次失败被禁用，已切换到本地 OCR。如需重新启用请前往 设置 > OCR",
     lmstudioNoneLoaded: "LM Studio 里还没有加载能看图的模型：先在 LM Studio 里加载一个，或者在 OCR 识别里写明要用的模型名",
     visionBlockedByPrivacy: "当前隐私模式已禁用视觉模型",
