@@ -12,6 +12,8 @@ import useTodayCount from '../../stores/today-count.js';
 import appIcon from '/icon.png';
 // TranslationPanel is the initial view — keep it eagerly imported to avoid first-paint stall
 import TranslationPanel from '../TranslationPanel';
+import TabIndicator from './TabIndicator.jsx';
+import Leaving from '../shared/Leaving.jsx';
 import SetupNotice from '../shared/SetupNotice.jsx';
 import WelcomeDialog from '../shared/WelcomeDialog.jsx';
 import useOnboarding from '../../core/use-onboarding.js';
@@ -27,7 +29,6 @@ import { TRANSLATION_STATUS } from '../../config/constants.js';
 const LazyLoadingFallback = () => (
   <div className="lazy-loading-fallback">
     <Loader2 className="spinning" size={24} />
-    <span>Loading...</span>
   </div>
 );
 
@@ -355,6 +356,7 @@ const MainWindow = () => {
         </div>
 
         <div className="toolbar-tabs">
+          <TabIndicator activeTab={activeTab} />
           {tabs.map((tab) => (
             <button
               key={tab.id}
@@ -462,11 +464,11 @@ const MainWindow = () => {
         </div>
       </div>
 
-      {renderNotification()}
+      <Leaving>{renderNotification()}</Leaving>
 
-      {onboarding.showWelcome && (
-        <WelcomeDialog onClose={onboarding.markWelcomeSeen} />
-      )}
+      <Leaving>
+        {onboarding.showWelcome && <WelcomeDialog onClose={onboarding.markWelcomeSeen} />}
+      </Leaving>
     </div>
   );
 };

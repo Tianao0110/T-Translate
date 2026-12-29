@@ -85,18 +85,12 @@ function App() {
     };
     window.addEventListener('storage', handleStorageChange);
 
-    // index.html shows a loading splash until __APP_LOADED__ flips
-    const timer = setTimeout(() => {
-      if (window) {
-        window.__APP_LOADED__ = true;
-        window.dispatchEvent(new Event('app-ready'));
-      }
-    }, 500);
+    // The splash in index.html leaves once the interface is on the page.
+    window.dispatchEvent(new Event('app-ready'));
 
     return () => {
       window.removeEventListener('storage', handleStorageChange);
       if (unsubscribeTheme) unsubscribeTheme();
-      clearTimeout(timer);
     };
   }, []);
 

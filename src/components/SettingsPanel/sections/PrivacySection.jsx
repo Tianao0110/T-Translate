@@ -11,6 +11,7 @@ import { buildMigrationPack, parseMigrationPack, stripSecrets, MAX_PACK_BYTES } 
 import { validateImportedActions, refreshImportedActions } from '../../../ai/ai-action-store.js';
 import { getAllProviderMetadata } from '../../../config/provider-icons.js';
 import StorageLocations from './StorageLocations.jsx';
+import Leaving from '../../shared/Leaving.jsx';
 import { formatSize } from '../../../core/format-size.js';
 
 // An empty store still shows a size.
@@ -408,62 +409,64 @@ const PrivacySection = ({
         </div>
       </div>
 
-      {importState && (
-        <div className="migration-modal-overlay" onClick={() => setImportState(null)}>
-          <div className="migration-modal" onClick={(e) => e.stopPropagation()}>
-            <h4><ArrowRightLeft size={15} /> {t('privacy.migration.importTitle')}</h4>
-            <div className="migration-meta">
-              {t('privacy.migration.packMeta', {
-                version: importState.meta.appVersion || '?',
-                date: importState.meta.exportedAt ? importState.meta.exportedAt.slice(0, 10) : '?',
-              })}
-            </div>
-            <div className="migration-rows">
-              {importState.summary.settingsBuckets > 0 && (
-                <label className="setting-toggle">
-                  <input type="checkbox" checked={importState.checks.settings} onChange={() => toggleImportCheck('settings')} />
-                  <span>
-                    {t('privacy.migration.blockSettings', { count: importState.summary.settingsBuckets })}
-                    {importState.summary.importedActions > 0
-                      ? t('privacy.migration.blockSettingsActions', { count: importState.summary.importedActions })
-                      : ''}
-                  </span>
-                </label>
-              )}
-              {importState.summary.glossary > 0 && (
-                <label className="setting-toggle">
-                  <input type="checkbox" checked={importState.checks.glossary} onChange={() => toggleImportCheck('glossary')} />
-                  <span>{t('privacy.migration.blockGlossary', { count: importState.summary.glossary })}</span>
-                </label>
-              )}
-              {importState.summary.favorites > 0 && (
-                <label className="setting-toggle">
-                  <input type="checkbox" checked={importState.checks.favorites} onChange={() => toggleImportCheck('favorites')} />
-                  <span>{t('privacy.migration.blockFavorites', { count: importState.summary.favorites })}</span>
-                </label>
-              )}
-              {importState.summary.customLanguages > 0 && (
-                <label className="setting-toggle">
-                  <input type="checkbox" checked={importState.checks.customLanguages} onChange={() => toggleImportCheck('customLanguages')} />
-                  <span>{t('privacy.migration.blockLanguages', { count: importState.summary.customLanguages })}</span>
-                </label>
-              )}
-            </div>
-            <div className="migration-actions">
-              <button className="neutral-button" onClick={() => setImportState(null)}>
-                <X size={16} /> {t('common.cancel')}
-              </button>
-              <button
-                className="neutral-button"
-                disabled={!Object.values(importState.checks).some(Boolean)}
-                onClick={applyImport}
-              >
-                <Check size={16} /> {t('privacy.migration.applyImport')}
-              </button>
+      <Leaving>
+        {importState && (
+          <div className="migration-modal-overlay" onClick={() => setImportState(null)}>
+            <div className="migration-modal" onClick={(e) => e.stopPropagation()}>
+              <h4><ArrowRightLeft size={15} /> {t('privacy.migration.importTitle')}</h4>
+              <div className="migration-meta">
+                {t('privacy.migration.packMeta', {
+                  version: importState.meta.appVersion || '?',
+                  date: importState.meta.exportedAt ? importState.meta.exportedAt.slice(0, 10) : '?',
+                })}
+              </div>
+              <div className="migration-rows">
+                {importState.summary.settingsBuckets > 0 && (
+                  <label className="setting-toggle">
+                    <input type="checkbox" checked={importState.checks.settings} onChange={() => toggleImportCheck('settings')} />
+                    <span>
+                      {t('privacy.migration.blockSettings', { count: importState.summary.settingsBuckets })}
+                      {importState.summary.importedActions > 0
+                        ? t('privacy.migration.blockSettingsActions', { count: importState.summary.importedActions })
+                        : ''}
+                    </span>
+                  </label>
+                )}
+                {importState.summary.glossary > 0 && (
+                  <label className="setting-toggle">
+                    <input type="checkbox" checked={importState.checks.glossary} onChange={() => toggleImportCheck('glossary')} />
+                    <span>{t('privacy.migration.blockGlossary', { count: importState.summary.glossary })}</span>
+                  </label>
+                )}
+                {importState.summary.favorites > 0 && (
+                  <label className="setting-toggle">
+                    <input type="checkbox" checked={importState.checks.favorites} onChange={() => toggleImportCheck('favorites')} />
+                    <span>{t('privacy.migration.blockFavorites', { count: importState.summary.favorites })}</span>
+                  </label>
+                )}
+                {importState.summary.customLanguages > 0 && (
+                  <label className="setting-toggle">
+                    <input type="checkbox" checked={importState.checks.customLanguages} onChange={() => toggleImportCheck('customLanguages')} />
+                    <span>{t('privacy.migration.blockLanguages', { count: importState.summary.customLanguages })}</span>
+                  </label>
+                )}
+              </div>
+              <div className="migration-actions">
+                <button className="neutral-button" onClick={() => setImportState(null)}>
+                  <X size={16} /> {t('common.cancel')}
+                </button>
+                <button
+                  className="neutral-button"
+                  disabled={!Object.values(importState.checks).some(Boolean)}
+                  onClick={applyImport}
+                >
+                  <Check size={16} /> {t('privacy.migration.applyImport')}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Leaving>
     </div>
   );
 };

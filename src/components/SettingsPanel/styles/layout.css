@@ -319,23 +319,12 @@
 
 /* ===== Page transition ===== */
 .setting-content-animated {
-  animation: settingFadeIn 0.2s ease-out;
+  animation: motion-rise var(--motion-in) var(--motion-ease);
   flex: 1;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   min-height: 0; /* Lets the flex child scroll */
-}
-
-@keyframes settingFadeIn {
-  from {
-    opacity: 0;
-    transform: translateX(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
 }
 
 .animate-fade-in {

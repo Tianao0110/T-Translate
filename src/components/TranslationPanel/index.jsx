@@ -28,6 +28,7 @@ import OneTimeHint from '../shared/OneTimeHint.jsx';
 import useOnboarding from '../../core/use-onboarding.js';
 
 import { StyleModal, SaveModal } from './modals.jsx';
+import Leaving from '../shared/Leaving.jsx';
 import LanguagePicker from '../shared/LanguagePicker.jsx';
 import { mergeLanguages, customCodesOf } from '../../config/custom-languages.js';
 
@@ -721,33 +722,39 @@ const TranslationPanel = ({ showNotification, screenshotData, onScreenshotProces
         style={{ display: 'none' }}
       />
 
-      <StyleModal
-        show={styleRewrite.showStyleModal}
-        favorites={favorites}
-        selectedStyle={styleRewrite.selectedStyle}
-        styleStrength={styleRewrite.styleStrength}
-        onSelectStyle={styleRewrite.setSelectedStyle}
-        onStrengthChange={styleRewrite.setStyleStrength}
-        onConfirm={styleRewrite.executeStyleRewrite}
-        onClose={() => styleRewrite.setShowStyleModal(false)}
-      />
+      <Leaving>
+        {styleRewrite.showStyleModal && (
+          <StyleModal
+            favorites={favorites}
+            selectedStyle={styleRewrite.selectedStyle}
+            styleStrength={styleRewrite.styleStrength}
+            onSelectStyle={styleRewrite.setSelectedStyle}
+            onStrengthChange={styleRewrite.setStyleStrength}
+            onConfirm={styleRewrite.executeStyleRewrite}
+            onClose={() => styleRewrite.setShowStyleModal(false)}
+          />
+        )}
+      </Leaving>
 
-      <SaveModal
-        show={saveModal.showSaveModal}
-        sourceText={currentTranslation.sourceText}
-        translatedText={currentTranslation.translatedText}
-        isAnalyzing={saveModal.isAnalyzing}
-        aiSuggestions={saveModal.aiSuggestions}
-        editableTags={saveModal.editableTags}
-        editableSummary={saveModal.editableSummary}
-        saveAsStyleRef={saveModal.saveAsStyleRef}
-        onTagsChange={saveModal.setEditableTags}
-        onSummaryChange={saveModal.setEditableSummary}
-        onStyleRefChange={saveModal.setSaveAsStyleRef}
-        onAnalyze={saveModal.analyzeContent}
-        onSave={saveModal.executeSave}
-        onClose={saveModal.closeSaveModal}
-      />
+      <Leaving>
+        {saveModal.showSaveModal && (
+          <SaveModal
+            sourceText={currentTranslation.sourceText}
+            translatedText={currentTranslation.translatedText}
+            isAnalyzing={saveModal.isAnalyzing}
+            aiSuggestions={saveModal.aiSuggestions}
+            editableTags={saveModal.editableTags}
+            editableSummary={saveModal.editableSummary}
+            saveAsStyleRef={saveModal.saveAsStyleRef}
+            onTagsChange={saveModal.setEditableTags}
+            onSummaryChange={saveModal.setEditableSummary}
+            onStyleRefChange={saveModal.setSaveAsStyleRef}
+            onAnalyze={saveModal.analyzeContent}
+            onSave={saveModal.executeSave}
+            onClose={saveModal.closeSaveModal}
+          />
+        )}
+      </Leaving>
     </div>
   );
 };

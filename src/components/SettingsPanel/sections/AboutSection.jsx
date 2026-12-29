@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { GitBranch, RefreshCw, FolderOpen, Download, X, Loader2, CheckCircle, AlertCircle, ExternalLink, Rocket, Heart, PartyPopper, Package } from 'lucide-react';
 import appIcon from '/icon.png';
 import { formatSize } from '../../../core/format-size.js';
+import Leaving from '../../shared/Leaving.jsx';
 
 const FEATURE_KEYS = ['feature1', 'feature2', 'feature3', 'feature4', 'feature5', 'feature6'];
 
@@ -394,38 +395,40 @@ const AboutSection = ({ notify, resetSettings }) => {
         )}
       </div>
 
-      {showUpdateModal && updateInfo && (
-        <div className="update-modal-overlay" onClick={closeModal}>
-          <div className="update-modal" onClick={e => e.stopPropagation()}>
-            <div className="update-modal-header">
-              <h3 style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                {updateStage === UPDATE_STAGE.READY ? <CheckCircle size={18} /> :
-                 updateStage === UPDATE_STAGE.ERROR ? <AlertCircle size={18} /> :
-                 updateStage === UPDATE_STAGE.DOWNLOADING ? <Download size={18} /> : <PartyPopper size={18} />}
-                {updateStage === UPDATE_STAGE.READY
-                  ? t('about.downloadComplete')
-                  : updateStage === UPDATE_STAGE.ERROR
-                    ? t('about.updateFailed')
-                    : t('settings.about.newVersion')
-                }
-              </h3>
-              {updateStage !== UPDATE_STAGE.DOWNLOADING && updateStage !== UPDATE_STAGE.INSTALLING && (
-                <button className="close-btn" onClick={closeModal}>
-                  <X size={18} />
-                </button>
-              )}
-            </div>
+      <Leaving>
+        {showUpdateModal && updateInfo && (
+          <div className="update-modal-overlay" onClick={closeModal}>
+            <div className="update-modal" onClick={e => e.stopPropagation()}>
+              <div className="update-modal-header">
+                <h3 style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  {updateStage === UPDATE_STAGE.READY ? <CheckCircle size={18} /> :
+                   updateStage === UPDATE_STAGE.ERROR ? <AlertCircle size={18} /> :
+                   updateStage === UPDATE_STAGE.DOWNLOADING ? <Download size={18} /> : <PartyPopper size={18} />}
+                  {updateStage === UPDATE_STAGE.READY
+                    ? t('about.downloadComplete')
+                    : updateStage === UPDATE_STAGE.ERROR
+                      ? t('about.updateFailed')
+                      : t('settings.about.newVersion')
+                  }
+                </h3>
+                {updateStage !== UPDATE_STAGE.DOWNLOADING && updateStage !== UPDATE_STAGE.INSTALLING && (
+                  <button className="close-btn" onClick={closeModal}>
+                    <X size={18} />
+                  </button>
+                )}
+              </div>
 
-            <div className="update-modal-body">
-              {renderModalBody()}
-            </div>
+              <div className="update-modal-body">
+                {renderModalBody()}
+              </div>
 
-            <div className="update-modal-footer">
-              {renderModalFooter()}
+              <div className="update-modal-footer">
+                {renderModalFooter()}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Leaving>
     </div>
   );
 };

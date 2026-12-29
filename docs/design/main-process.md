@@ -39,6 +39,7 @@
 ## 5. 窗口（window-manager.js、tray-manager.js、menu-manager.js）
 
 - 每扇窗都 `hardenWebContents`：preload 跨导航仍挂着并暴露 `secureStorage.decrypt`，被导航到攻击页面就等于把密钥桥交出去，只允许自己的页面（file:// 或开发服务器）；`window.open` 只放行 http/https 到 `shell.openExternal`，否则注入的 `window.open` 就是「让系统运行这个」（file:// 指向 exe、UNC 路径、ms-msdt: 之类）。与 open-external IPC 处理器同一份白名单（`security/url-policy.js`）。
+- 悬浮窗关闭先淡出再关（`platform/window-fade.js`，约 0.13 s，2026-12-29）：Windows 不给透明无边框窗做开关动画。淡出期间重复调用不理会，窗口中途被销毁就停。
 - 主窗：关闭即隐藏，托盘的退出才真退（`runtime.isQuitting`）；位置用 `displayHelper.ensureBoundsOnDisplay` 防止显示器拔掉后落在屏外。v0.3.3 之前存的是 `getPosition()` 原样的 `[x, y]` 数组，读侧取 `.x/.y` 得到 undefined，每次启动都居中——两种形态都接受。拖动和缩放每帧都来事件，位置去抖 300 ms 再写，关窗时立刻写。
 - 悬浮窗：`backgroundThrottling: false`（失焦时刷新循环必须继续）；`WDA_EXCLUDEFROMCAPTURE` 让 OCR 不把自己的覆盖层读回来，用户可选允许被截取；`getNativeWindowHandle()` 返回的是**装着 HWND 的 Buffer**，直接交给 koffi 的 `void*` 传的是 Buffer 的地址，Win32 拿到假窗口每次都返回 false（实测 IsWindow(buffer) false、IsWindow(decoded) true），必须 `koffi.decode` 出句柄。不再有 `setDisplayMediaRequestHandler`：v0.4.1 前听译经 getDisplayMedia 抓系统音，要申请屏幕源再立刻停掉视频轨；现在原生 WASAPI，程序不再为音频申请屏幕捕获。边界持久化去抖 300 ms：手动标题栏拖动每帧 setBounds，同步写盘 60 次/秒会卡。Windows 上失焦可能丢置顶 z 序，blur 时重设，保持默认 `floating` 级、不升到 `screen-saver`（会压住用户其它钉住的工具）。ESC / Space 在渲染端处理（知道 UI 优先级：历史面板 > 散落面板 > 关闭，并做子窗清理），主进程故意不加 before-input-event 快捷键。关闭时收割所有子面板窗口（它们是没有父窗的置顶孤儿）。
 - 截图窗：跨所有显示器的并集矩形，`enableLargerThanScreen`，`screen-saver` 级置顶（临时覆盖层，允许）。

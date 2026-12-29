@@ -37,6 +37,15 @@
   margin-right: 40px;
 }
 
+/* The splash hands its logo over to this one (public/index.html). */
+.app-entering .brand-logo-img {
+  visibility: hidden;
+}
+
+.app-entering .main-content {
+  animation: motion-rise 0.32s var(--motion-ease) 0.1s backwards;
+}
+
 /* Image logo */
 .brand-logo-img {
   width: 32px;
@@ -51,6 +60,19 @@
   display: flex;
   gap: 4px;
   flex: 1;
+  position: relative;
+}
+
+/* The active tab's pill (TabIndicator.jsx); the buttons lie on top of it. */
+.tab-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 8px;
+  background: var(--accent-primary);
+  transition:
+    transform var(--motion-in) cubic-bezier(0.3, 0, 0.2, 1),
+    width var(--motion-in) cubic-bezier(0.3, 0, 0.2, 1);
 }
 
 .tab-button {
@@ -75,14 +97,14 @@
   transform: translateY(-1px);
 }
 
-.tab-button.active {
-  background: rgba(255, 255, 255, 0.95);
-  color: var(--accent-primary);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+.tab-button.active:hover {
+  transform: none;
 }
 
+/* Light text only once the pill has slid under it. */
+.tab-button.active,
 .tab-button.active svg {
-  color: var(--accent-primary);
+  transition: color 0.08s linear 0.07s;
 }
 
 .tab-badge {
@@ -148,6 +170,8 @@
   width: 100%;
   flex-direction: column;
   overflow: hidden;
+  /* Plays each time the panel goes from display: none to shown. */
+  animation: motion-rise var(--motion-in) var(--motion-ease);
 }
 
 .tab-panel > * {
@@ -281,11 +305,11 @@
   border-radius: 8px;
   box-shadow: var(--shadow-lg);
   z-index: 2000;
-  animation: slideIn 0.3s ease;
+  animation: notice-in 0.25s var(--motion-ease);
   max-width: 320px;
 }
 
-@keyframes slideIn {
+@keyframes notice-in {
   from {
     transform: translateX(100%);
     opacity: 0;
@@ -499,7 +523,7 @@
 }
 
 [data-theme="dark"] .tab-button.active {
-  background: var(--accent-primary);
+  background: transparent;
   color: var(--text-on-accent);
   box-shadow: none;
 }
@@ -546,7 +570,7 @@
 
 [data-theme="light"] .tab-button.active,
 [data-theme="fresh"] .tab-button.active {
-  background: var(--accent-primary);
+  background: transparent;
   color: var(--text-on-accent);
   box-shadow: none;
 }
@@ -630,7 +654,7 @@
    accent pill) — the glass is the RESTING look. Placed after the dark
    overrides so source order settles the tie. */
 .doc-translate-btn.active {
-  background: var(--accent-primary) !important;
+  background: none !important;
   color: var(--text-on-accent) !important;
   backdrop-filter: none;
   box-shadow: none;
@@ -648,8 +672,13 @@
   color: var(--text-secondary, #6b7280);
 }
 
+/* Most panels load faster than this shows. */
 .lazy-loading-fallback .spinning {
-  animation: spin 1s linear infinite;
+  animation: spin 1s linear infinite, lazy-late 0.2s ease 0.3s backwards;
+}
+
+@keyframes lazy-late {
+  from { opacity: 0; }
 }
 
 @keyframes spin {

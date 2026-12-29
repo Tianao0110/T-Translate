@@ -8,7 +8,6 @@ import {
 } from 'lucide-react';
 
 export const StyleModal = memo(({
-  show,
   favorites,
   selectedStyle,
   styleStrength,
@@ -18,7 +17,6 @@ export const StyleModal = memo(({
   onClose
 }) => {
   const { t } = useTranslation();
-  if (!show) return null;
 
   // Style library = favorites flagged as style references with a usable translation
   // (>= 5 chars filters out trivial one-word entries that yield poor rewrites)
@@ -121,7 +119,6 @@ export const StyleModal = memo(({
 StyleModal.displayName = 'StyleModal';
 
 export const SaveModal = memo(({
-  show,
   sourceText,
   translatedText,
   isAnalyzing,
@@ -137,7 +134,6 @@ export const SaveModal = memo(({
   onClose
 }) => {
   const { t } = useTranslation();
-  if (!show) return null;
 
   return (
     <div className="save-modal-overlay" onClick={onClose}>

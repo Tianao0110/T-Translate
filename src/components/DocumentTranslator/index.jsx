@@ -26,6 +26,7 @@ import ExportMenu from './ExportMenu.jsx';
 import Outline from './Outline.jsx';
 import PagePreview from './PagePreview.jsx';
 import PasswordModal from './PasswordModal.jsx';
+import Leaving from '../shared/Leaving.jsx';
 import RunControls from './RunControls.jsx';
 import SearchBar from './SearchBar.jsx';
 import SegmentItem from './SegmentItem.jsx';
@@ -634,16 +635,20 @@ const DocumentTranslator = ({
 
       {doc && <RunControls run={run} stats={stats} />}
 
-      {lockedFile && (
-        <PasswordModal
-          filename={lockedFile.name}
-          onSubmit={(password) => loadFile(lockedFile, password)}
-          onCancel={() => setLockedFile(null)}
-        />
-      )}
-      {terms.report && (
-        <TermReport fixable={terms.report.fixable} onApply={terms.apply} onClose={terms.closeReport} />
-      )}
+      <Leaving>
+        {lockedFile && (
+          <PasswordModal
+            filename={lockedFile.name}
+            onSubmit={(password) => loadFile(lockedFile, password)}
+            onCancel={() => setLockedFile(null)}
+          />
+        )}
+      </Leaving>
+      <Leaving>
+        {terms.report && (
+          <TermReport fixable={terms.report.fixable} onApply={terms.apply} onClose={terms.closeReport} />
+        )}
+      </Leaving>
       {terms.popover && (
         <TermPopover at={terms.popover} onUndo={terms.undo} onClose={terms.closePopover} />
       )}

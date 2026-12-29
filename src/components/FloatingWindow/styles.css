@@ -40,6 +40,8 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  /* Closing fades in the main process (electron/platform/window-fade.js). */
+  animation: floating-open 0.16s ease-out;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   color: var(--floating-text);
   /* Text selection is granted specifically where there is text (result/message/
@@ -47,6 +49,10 @@
   user-select: none;
   /* No -webkit-app-region here: it is dead on this transparent frameless window
      (E42) — title-bar dragging is implemented manually (handleTitleBarMouseDown). */
+}
+
+@keyframes floating-open {
+  from { opacity: 0; transform: scale(0.98); }
 }
 
 /* ===== Top bar ===== */

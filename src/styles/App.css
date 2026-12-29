@@ -47,6 +47,30 @@
   --radius-lg: 8px;
   
   --transition: all 0.2s ease;
+
+  /* Pages and dialogs: how long they take to come and go. Leaving.jsx waits
+     for --motion-out. */
+  --motion-in: 0.18s;
+  --motion-out: 0.14s;
+  --motion-ease: cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+@keyframes motion-rise {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+@keyframes motion-fade-out {
+  to { opacity: 0; }
+}
+
+/* ===== Leaving content (components/shared/Leaving.jsx) ===== */
+.presence {
+  display: contents;
+}
+
+.presence.leaving > * {
+  animation: motion-fade-out var(--motion-out) ease-in forwards;
+  pointer-events: none;
 }
 
 /* Base font size */

@@ -5,6 +5,8 @@
 const { BrowserWindow, shell } = require('electron');
 const PATHS = require('../shared/paths');
 const displayHelper = require('../platform/display-helper');
+const { fadeOutAndClose } = require('../platform/window-fade');
+const { settingsBucket } = require('../shared/settings-reader');
 const { isInternalUrl, mayOpenExternally } = require('../security/url-policy');
 
 let store = null;
@@ -15,6 +17,9 @@ let logger = null;
 let makeWindowInvisibleToCapture = null;
 let crashGuard = null;
 let onMainRendererGiveUp = null;
+
+// Shows for a moment before the page paints; --bg-primary of each theme.
+const WINDOW_BACKGROUND = { light: '#fbfcfd', dark: '#191817', fresh: '#ecf6f4' };
 
 const frozenSelectionWindows = new Map();
 let selectionWindowIdCounter = 0;
@@ -97,7 +102,7 @@ function createMainWindow() {
     frame: false,
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     show: false,
-    backgroundColor: '#ffffff',
+    backgroundColor: WINDOW_BACKGROUND[settingsBucket(store.get('settings'), 'interface').theme] || WINDOW_BACKGROUND.light,
     alwaysOnTop: store.get('alwaysOnTop', false),
   });
 
@@ -294,7 +299,7 @@ function createFloatingWindow() {
 function toggleFloatingWindow() {
   if (windows.floatingWindow) {
     if (windows.floatingWindow.isVisible()) {
-      windows.floatingWindow.close();
+      fadeOutAndClose(windows.floatingWindow);
     } else {
       windows.floatingWindow.show();
       windows.floatingWindow.focus();

@@ -4,6 +4,7 @@ const { ipcMain, BrowserWindow } = require('electron');
 const { CHANNELS } = require('../shared/channels');
 const logger = require('../platform/logger')('IPC:FloatingWindow');
 const displayHelper = require('../platform/display-helper');
+const { fadeOutAndClose } = require('../platform/window-fade');
 const { t } = require('../shared/main-i18n');
 const { settingsBucket } = require('../shared/settings-reader');
 
@@ -92,7 +93,7 @@ function register(ctx) {
   ipcMain.handle(CHANNELS.FLOATING_WINDOW.CLOSE, () => {
     const floatingWindow = getFloatingWindow();
     if (floatingWindow) {
-      floatingWindow.close();
+      fadeOutAndClose(floatingWindow);
       return true;
     }
     return false;

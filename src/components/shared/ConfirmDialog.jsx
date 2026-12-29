@@ -11,6 +11,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle } from 'lucide-react';
+import Leaving from './Leaving.jsx';
 import './confirm-dialog.css';
 
 function ConfirmDialog({ message, danger, onConfirm, onCancel }) {
@@ -71,7 +72,7 @@ export function useConfirm() {
     />
   ) : null;
 
-  return [confirm, dialog];
+  return [confirm, <Leaving key="confirm">{dialog}</Leaving>];
 }
 
 export default ConfirmDialog;

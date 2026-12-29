@@ -21,6 +21,7 @@ import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
 import 'dayjs/locale/zh-cn';
+import Leaving from '../shared/Leaving.jsx';
 import './styles.css';
 
 import { PRIVACY_MODES } from '../../config/constants.js';
@@ -834,77 +835,79 @@ const HistoryPanel = ({ showNotification }) => {
         </div>
       )}
 
-      {detailItem && (
-        <div className="detail-modal-overlay" onClick={() => setDetailItem(null)}>
-          <div className="detail-modal" onClick={e => e.stopPropagation()}>
-            <div className="detail-modal-header">
-              <span className="detail-lang">{detailItem.sourceLanguage || 'auto'} → {detailItem.targetLanguage || 'zh'}</span>
-              <span className="detail-time">{dayjs(detailItem.timestamp).format('YYYY-MM-DD HH:mm:ss')}</span>
-              <button className="detail-close" onClick={() => setDetailItem(null)}>
-                <X size={18} />
-              </button>
-            </div>
+      <Leaving>
+        {detailItem && (
+          <div className="detail-modal-overlay" onClick={() => setDetailItem(null)}>
+            <div className="detail-modal" onClick={e => e.stopPropagation()}>
+              <div className="detail-modal-header">
+                <span className="detail-lang">{detailItem.sourceLanguage || 'auto'} → {detailItem.targetLanguage || 'zh'}</span>
+                <span className="detail-time">{dayjs(detailItem.timestamp).format('YYYY-MM-DD HH:mm:ss')}</span>
+                <button className="detail-close" onClick={() => setDetailItem(null)}>
+                  <X size={18} />
+                </button>
+              </div>
 
-            <div className="detail-modal-body">
-              <div className="detail-section">
-                <div className="detail-label">{t('translation.source')}</div>
-                <div className="detail-text source">{detailItem.sourceText}</div>
-              </div>
-              <div className="detail-section">
-                {detailItem.kind === 'understand' ? (
-                  <div className="detail-label ai">
-                    <AiBadge size={12} />
-                    {resolveActionLabel(getAiAction(detailItem.actionId), i18n.language)
-                      || t('history.card.explain', '讲解')}
-                  </div>
-                ) : (
-                  <div className="detail-label">{t('translation.target')}</div>
-                )}
-                <div className="detail-text translated">{detailItem.translatedText}</div>
-              </div>
-              {/* Attached AI results, deletable on their own. */}
-              {detailItem.ai?.map((result) => (
-                <div className="detail-section" key={result.id}>
-                  <div className="detail-label ai">
-                    <Sparkles size={12} />
-                    {resolveActionLabel(getAiAction(result.actionId), i18n.language) || t('aiActions.resultTitle')}
-                    {result.path === 'vision' && (
-                      <ImageIcon size={11} className="detail-ai-path" title={t('aiActions.readFromCapture', '视觉模型读取截图生成')} />
-                    )}
-                    <button
-                      className="detail-ai-delete"
-                      onClick={() => handleRemoveAiResult(detailItem, result.id)}
-                      title={t('history.delete')}
-                    >
-                      <Trash2 size={12} />
-                    </button>
-                  </div>
-                  <div className="detail-text ai">{result.content}</div>
+              <div className="detail-modal-body">
+                <div className="detail-section">
+                  <div className="detail-label">{t('translation.source')}</div>
+                  <div className="detail-text source">{detailItem.sourceText}</div>
                 </div>
-              ))}
-            </div>
+                <div className="detail-section">
+                  {detailItem.kind === 'understand' ? (
+                    <div className="detail-label ai">
+                      <AiBadge size={12} />
+                      {resolveActionLabel(getAiAction(detailItem.actionId), i18n.language)
+                        || t('history.card.explain', '讲解')}
+                    </div>
+                  ) : (
+                    <div className="detail-label">{t('translation.target')}</div>
+                  )}
+                  <div className="detail-text translated">{detailItem.translatedText}</div>
+                </div>
+                {/* Attached AI results, deletable on their own. */}
+                {detailItem.ai?.map((result) => (
+                  <div className="detail-section" key={result.id}>
+                    <div className="detail-label ai">
+                      <Sparkles size={12} />
+                      {resolveActionLabel(getAiAction(result.actionId), i18n.language) || t('aiActions.resultTitle')}
+                      {result.path === 'vision' && (
+                        <ImageIcon size={11} className="detail-ai-path" title={t('aiActions.readFromCapture', '视觉模型读取截图生成')} />
+                      )}
+                      <button
+                        className="detail-ai-delete"
+                        onClick={() => handleRemoveAiResult(detailItem, result.id)}
+                        title={t('history.delete')}
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                    <div className="detail-text ai">{result.content}</div>
+                  </div>
+                ))}
+              </div>
 
-            <div className="detail-modal-footer">
-              <button className="detail-btn" onClick={() => { handleCopy(detailItem.sourceText); }}>
-                <Copy size={14} /> {t('history.copySource')}
-              </button>
-              <button className="detail-btn" onClick={() => { handleCopy(detailItem.translatedText); }}>
-                <Copy size={14} /> {detailItem.kind === 'understand' ? t('history.copyExplain', '复制讲解') : t('history.copyTarget')}
-              </button>
-              <button className="detail-btn primary" onClick={() => { handleRestore(detailItem.id); setDetailItem(null); }}>
-                <Edit3 size={14} /> {t('history.restore')}
-              </button>
-              <button
-                className={`detail-btn ${favoriteIds.has(detailItem.id) ? 'active' : ''}`}
-                onClick={() => handleFavorite(detailItem)}
-              >
-                <Star size={14} fill={favoriteIds.has(detailItem.id) ? 'currentColor' : 'none'} />
-                {favoriteIds.has(detailItem.id) ? t('history.unfavorite') : t('history.favorite')}
-              </button>
+              <div className="detail-modal-footer">
+                <button className="detail-btn" onClick={() => { handleCopy(detailItem.sourceText); }}>
+                  <Copy size={14} /> {t('history.copySource')}
+                </button>
+                <button className="detail-btn" onClick={() => { handleCopy(detailItem.translatedText); }}>
+                  <Copy size={14} /> {detailItem.kind === 'understand' ? t('history.copyExplain', '复制讲解') : t('history.copyTarget')}
+                </button>
+                <button className="detail-btn primary" onClick={() => { handleRestore(detailItem.id); setDetailItem(null); }}>
+                  <Edit3 size={14} /> {t('history.restore')}
+                </button>
+                <button
+                  className={`detail-btn ${favoriteIds.has(detailItem.id) ? 'active' : ''}`}
+                  onClick={() => handleFavorite(detailItem)}
+                >
+                  <Star size={14} fill={favoriteIds.has(detailItem.id) ? 'currentColor' : 'none'} />
+                  {favoriteIds.has(detailItem.id) ? t('history.unfavorite') : t('history.favorite')}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Leaving>
 
       {confirmDialog}
     </div>
