@@ -830,7 +830,7 @@ const en = {
       search: "Search voices…", all: "All", female: "Female", male: "Male", featured: "Featured", other: "Other",
       preview: "Preview this voice", foot: "Applies on click · ▶ previews a voice", noMatch: "No matching voice"
     },
-    sliders: { label: "Rate · Pitch · Volume", labelNoRate: "Pitch · Volume", pitchUnsupported: "n/a" }
+    sliders: { label: "Rate · Volume" }
   },
   tts: {
     enableTTS: "Enable Text-to-Speech",
@@ -856,7 +856,6 @@ const en = {
     },
     refreshVoices: "Refresh Voices",
     rate: "Rate",
-    pitch: "Pitch",
     volume: "Volume",
     play: "Play Preview", stop: "Stop",
     testTextMixed: "This is a TTS test. 这是语音朗读测试。",

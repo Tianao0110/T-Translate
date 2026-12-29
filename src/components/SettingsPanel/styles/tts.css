@@ -54,7 +54,7 @@
   transform: rotate(180deg);
 }
 
-/* Rate, pitch and volume sliders */
+/* Rate and volume sliders */
 
 .tts-slider-value {
   font-size: 12px;

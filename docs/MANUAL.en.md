@@ -377,7 +377,7 @@ The model that ships with the app; you download the files yourself and put them 
 - Now speaking: what is actually in use, with a preview. If the chosen engine cannot speak, system voices take over automatically.
 - Voices: neural voices are chosen per language (Chinese, English) through a picker with search and preview; system voices can be fixed to one, or chosen automatically by text language.
 - External speech service: address, key, model and voice, then "Test and listen". Not available in offline mode.
-- Rate, pitch and volume sliders. Pitch only affects system voices. When the chosen voices cannot change speed (such as Gove), the rate slider is hidden.
+- Rate and volume sliders. When the chosen voices cannot change speed (such as Gove), the rate slider is hidden.
 - Voice packs: listed at the bottom of the read-aloud settings, where you download and uninstall them. GPT-SoVITS voices such as Gove need a shared base: the first download asks once and installs the base with the voice, and uninstalling the last voice that uses it removes the base too. Installs and removals take effect right away, no restart.
 
 ### 4.11 Appearance

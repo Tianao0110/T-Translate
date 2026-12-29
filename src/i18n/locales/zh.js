@@ -830,7 +830,7 @@ const zh = {
       search: "搜索音色…", all: "全部", female: "女声", male: "男声", featured: "常用", other: "其他",
       preview: "试听这一枚", foot: "选中即生效 · ▶ 试听这一枚", noMatch: "没有匹配的音色"
     },
-    sliders: { label: "语速 · 音调 · 音量", labelNoRate: "音调 · 音量", pitchUnsupported: "不支持" }
+    sliders: { label: "语速 · 音量" }
   },
   tts: {
     enableTTS: "启用文本朗读",
@@ -856,7 +856,6 @@ const zh = {
     },
     refreshVoices: "刷新语音列表",
     rate: "语速",
-    pitch: "音调",
     volume: "音量",
     play: "播放试听", stop: "停止播放",
     testTextMixed: "这是语音朗读测试。This is a TTS test.",

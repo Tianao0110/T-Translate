@@ -93,7 +93,6 @@ class TTSManager {
 
     const engine = new EngineClass({
       defaultRate: this._config.rate,
-      defaultPitch: this._config.pitch,
       defaultVolume: this._config.volume,
     });
 
@@ -238,7 +237,6 @@ class TTSManager {
       if (this._currentEngine) {
         this._currentEngine.updateConfig({
           defaultRate: this._config.rate,
-          defaultPitch: this._config.pitch,
           defaultVolume: this._config.volume,
         });
       }
@@ -266,7 +264,6 @@ class TTSManager {
 
     const mergedOptions = {
       rate: this._config.rate,
-      pitch: this._config.pitch,
       volume: this._config.volume,
       voiceId: this._config.voiceId,
       voiceByLang: this._config.voiceByLang,
@@ -315,7 +312,6 @@ class TTSManager {
     if (this._currentEngine) {
       this._currentEngine.updateConfig({
         defaultRate: this._config.rate,
-        defaultPitch: this._config.pitch,
         defaultVolume: this._config.volume,
       });
     }

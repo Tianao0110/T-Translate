@@ -130,7 +130,7 @@ export class NeuralTTSEngine extends BaseTTSEngine {
     });
 
     try {
-      // rate maps to sherpa's generation-time speed; pitch is not supported.
+      // rate maps to sherpa's generation-time speed.
       const res = await bridge.ttsGenerate({
         id: requestId,
         text: clean,

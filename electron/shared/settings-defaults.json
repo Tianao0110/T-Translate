@@ -45,7 +45,6 @@
     "enabled": true,
     "engine": "web-speech",
     "rate": 1.0,
-    "pitch": 1.0,
     "volume": 0.8,
     "voiceId": "",
     "voiceByLang": {},

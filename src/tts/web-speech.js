@@ -18,7 +18,6 @@ export class WebSpeechEngine extends BaseTTSEngine {
   constructor(config = {}) {
     super({
       defaultRate: 1,
-      defaultPitch: 1,
       defaultVolume: 1,
       ...config,
     });
@@ -225,7 +224,6 @@ export class WebSpeechEngine extends BaseTTSEngine {
       lang,
       voiceId,
       rate = this.config.defaultRate,
-      pitch = this.config.defaultPitch,
       volume = this.config.defaultVolume,
     } = options;
 
@@ -248,7 +246,6 @@ export class WebSpeechEngine extends BaseTTSEngine {
 
       // Clamp to spec ranges.
       utterance.rate = Math.max(0.1, Math.min(10, rate));
-      utterance.pitch = Math.max(0, Math.min(2, pitch));
       utterance.volume = Math.max(0, Math.min(1, volume));
 
       utterance.onstart = () => {

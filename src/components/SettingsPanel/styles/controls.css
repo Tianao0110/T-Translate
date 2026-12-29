@@ -680,7 +680,7 @@ input:checked + .switch-slider::before {
 }
 
 /* ===== Side-by-side sliders ===== */
-/* One slider fills its card; three share the row. */
+/* One slider fills its card; several share the row. */
 .sliders {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -704,15 +704,6 @@ input:checked + .switch-slider::before {
 
 .sliders .sl-head .tts-slider-value {
   font-size: 11px;
-}
-
-.sliders .sl.off {
-  opacity: 0.5;
-}
-
-.sliders .sl.off .tts-slider-value {
-  background: transparent;
-  color: var(--text-tertiary);
 }
 
 /* Stacked switches inside one card */

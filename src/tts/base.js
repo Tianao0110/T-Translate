@@ -39,7 +39,7 @@ export class BaseTTSEngine {
     this._onProgress = callback;
   }
 
-  // TTSManager pushes rate / pitch / volume changes here; engines read them
+  // TTSManager pushes rate / volume changes here; engines read them
   // on the next speak.
   updateConfig(config = {}) {
     this.config = { ...this.config, ...config };
