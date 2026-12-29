@@ -6,7 +6,7 @@ const path = require('path');
 
 // The shader compiler for WebGPU in web pages. The engines that compute on
 // the GPU load the copy next to their own onnxruntime.dll.
-const UNUSED = ['dxcompiler.dll', 'dxil.dll'];
+const UNUSED = ['dxcompiler.dll'];
 
 module.exports = async function afterPack({ appOutDir }) {
   for (const name of UNUSED) {
