@@ -19,25 +19,26 @@ export default function useOnboarding() {
     return () => { cancelled = true; };
   }, []);
 
-  const persist = useCallback((next) => {
-    setState(next);
-    window.electron?.store?.set?.(STORE_KEY, next);
+  // Several components hold this hook, each with its own copy: a change is
+  // applied to what is stored now, not to the copy read at mount.
+  const change = useCallback(async (apply) => {
+    setState((s) => apply(s || { welcomeSeen: true, hints: {} }));
+    const store = window.electron?.store;
+    const saved = await store?.get?.(STORE_KEY).catch(() => null);
+    store?.set?.(STORE_KEY, apply(saved || { welcomeSeen: false, hints: {} }));
   }, []);
 
-  const markWelcomeSeen = useCallback(() => {
-    persist({ ...(state || {}), welcomeSeen: true, hints: state?.hints || {} });
-  }, [state, persist]);
+  const markWelcomeSeen = useCallback(
+    () => change((s) => ({ ...s, welcomeSeen: true, hints: s.hints || {} })),
+    [change]
+  );
 
-  const dismissHint = useCallback((id) => {
-    persist({
-      welcomeSeen: state?.welcomeSeen ?? true,
-      hints: { ...(state?.hints || {}), [id]: true },
-    });
-  }, [state, persist]);
+  const dismissHint = useCallback(
+    (id) => change((s) => ({ ...s, hints: { ...(s.hints || {}), [id]: true } })),
+    [change]
+  );
 
-  const reset = useCallback(() => {
-    persist({ welcomeSeen: false, hints: {} });
-  }, [persist]);
+  const reset = useCallback(() => change(() => ({ welcomeSeen: false, hints: {} })), [change]);
 
   return {
     // null until the store answers — callers show nothing while it is null.

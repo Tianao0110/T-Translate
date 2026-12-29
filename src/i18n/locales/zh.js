@@ -473,6 +473,14 @@ const zh = {
   notify: {
     networkError: "网络错误"
   },
+  gpuOffer: {
+    title: "翻译可以更快",
+    body: "这台电脑有独立显卡（{{card}}），内置模型还在用 CPU。",
+    yes: "打开加速", no: "不用了", close: "关闭",
+    testing: "正在打开显卡加速", wait: "每个引擎都要试跑一次，可能要一分钟",
+    done: "显卡加速已打开", speed: "内置模型现在每秒约 {{n}} 个字",
+    failed: "没能用上显卡，继续用 CPU",
+  },
   setupNotice: {
     noProvider: "还没有可用的翻译源，现在还翻译不了",
     localUnreachable: "本地模型没有响应，检查一下 LM Studio 或 Ollama 是否在运行",

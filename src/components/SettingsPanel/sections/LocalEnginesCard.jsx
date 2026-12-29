@@ -36,6 +36,9 @@ const LocalEnginesCard = ({ notify, confirm }) => {
   }, []);
   useEffect(() => {
     loadGpu();
+    // Switched on from the corner card (MainWindow/GpuOffer.jsx).
+    window.addEventListener('gpu-switched', loadGpu);
+    return () => window.removeEventListener('gpu-switched', loadGpu);
   }, [loadGpu]);
 
   // Host snapshot, refreshed on engine events.

@@ -61,7 +61,7 @@ describe('useOnboarding', () => {
 
   it('persists the welcome flag', async () => {
     const { result } = await mounted();
-    act(() => result.current.markWelcomeSeen());
+    await act(async () => { result.current.markWelcomeSeen(); });
 
     expect(result.current.showWelcome).toBe(false);
     expect(store.onboarding).toMatchObject({ welcomeSeen: true });
@@ -69,7 +69,7 @@ describe('useOnboarding', () => {
 
   it('dismisses one hint without touching the other', async () => {
     const { result } = await mounted();
-    act(() => result.current.dismissHint('styleRewrite'));
+    await act(async () => { result.current.dismissHint('styleRewrite'); });
 
     expect(result.current.hintSeen('styleRewrite')).toBe(true);
     expect(result.current.hintSeen('favorite')).toBe(false);
@@ -78,7 +78,7 @@ describe('useOnboarding', () => {
   it('dismissing a hint does not un-see the welcome dialog', async () => {
     store.onboarding = { welcomeSeen: true, hints: {} };
     const { result } = await mounted();
-    act(() => result.current.dismissHint('favorite'));
+    await act(async () => { result.current.dismissHint('favorite'); });
 
     expect(result.current.showWelcome).toBe(false);
     expect(store.onboarding.welcomeSeen).toBe(true);
@@ -87,10 +87,21 @@ describe('useOnboarding', () => {
   it('reset brings back the dialog and both hints', async () => {
     store.onboarding = { welcomeSeen: true, hints: { styleRewrite: true, favorite: true } };
     const { result } = await mounted();
-    act(() => result.current.reset());
+    await act(async () => { result.current.reset(); });
 
     expect(result.current.showWelcome).toBe(true);
     expect(result.current.hintSeen('styleRewrite')).toBe(false);
     expect(store.onboarding).toEqual({ welcomeSeen: false, hints: {} });
+  });
+
+  it('two holders never wipe what the other one stored', async () => {
+    store.onboarding = { welcomeSeen: false, hints: {} };
+    const shell = await mounted();
+    const panel = await mounted();
+    await act(async () => { shell.result.current.markWelcomeSeen(); });
+    await act(async () => { shell.result.current.dismissHint('gpuOffer'); });
+    await act(async () => { panel.result.current.dismissHint('favorite'); });
+
+    expect(store.onboarding).toEqual({ welcomeSeen: true, hints: { gpuOffer: true, favorite: true } });
   });
 });

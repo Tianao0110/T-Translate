@@ -13,6 +13,7 @@ import appIcon from '/icon.png';
 // TranslationPanel is the initial view — keep it eagerly imported to avoid first-paint stall
 import TranslationPanel from '../TranslationPanel';
 import TabIndicator from './TabIndicator.jsx';
+import GpuOffer from './GpuOffer.jsx';
 import Leaving from '../shared/Leaving.jsx';
 import SetupNotice from '../shared/SetupNotice.jsx';
 import WelcomeDialog from '../shared/WelcomeDialog.jsx';
@@ -464,6 +465,7 @@ const MainWindow = () => {
         </div>
       </div>
 
+      <GpuOffer onboarding={onboarding} />
       <Leaving>{renderNotification()}</Leaving>
 
       <Leaving>

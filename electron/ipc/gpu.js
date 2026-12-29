@@ -11,6 +11,7 @@ const logger = require('../platform/logger')('IPC:GPU');
 const ocrEngine = require('../ocr/ocr-engine');
 const audioEngine = require('../listen/audio-engine-manager');
 const llmManager = require('../llm/llm-manager');
+const { gpuOffer } = require('../policy/gpu-offer');
 
 const { PROVIDER: GPU_PROVIDER, ENGINES: GPU_ENGINES } = tengine;
 const KEY = 'settings.gpu.enabled';
@@ -102,7 +103,11 @@ function register(ctx) {
     };
   }
 
-  ipcMain.handle(CHANNELS.GPU.STATUS, async () => snapshot());
+  // Any value under the key is the user's own answer, a failed try included.
+  ipcMain.handle(CHANNELS.GPU.STATUS, async () => ({
+    ...snapshot(),
+    offer: gpuOffer({ decided: store.get(KEY) !== undefined, llm: llmManager.status() }),
+  }));
 
   ipcMain.handle(CHANNELS.GPU.SET_ENABLED, async (_event, on) => {
     if (!on) {

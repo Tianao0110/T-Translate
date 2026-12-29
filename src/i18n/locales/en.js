@@ -473,6 +473,14 @@ const en = {
   notify: {
     networkError: "Network error"
   },
+  gpuOffer: {
+    title: "Translation can be faster",
+    body: "This computer has a graphics card ({{card}}), but the built-in model still runs on the CPU.",
+    yes: "Turn it on", no: "No thanks", close: "Close",
+    testing: "Turning on GPU acceleration", wait: "Each engine does a test run; this can take a minute",
+    done: "GPU acceleration is on", speed: "The built-in model now writes about {{n}} tokens per second",
+    failed: "The graphics card did not work; staying on the CPU",
+  },
   setupNotice: {
     noProvider: "No translation source is set up yet, so nothing can be translated",
     localUnreachable: "The local model is not responding — check that LM Studio or Ollama is running",

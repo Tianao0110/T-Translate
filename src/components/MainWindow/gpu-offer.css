@@ -1,0 +1,99 @@
+.gpu-offer {
+  position: fixed;
+  right: 20px;
+  bottom: 46px;
+  z-index: 1500;
+  width: 310px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-primary);
+  border-radius: 10px;
+  background: var(--bg-primary);
+  box-shadow: var(--shadow-lg);
+  color: var(--text-primary);
+  font-size: 13px;
+  animation: motion-rise var(--motion-in) var(--motion-ease);
+}
+
+/* Passing notices go above the card, not over it. */
+.main-window:has(.gpu-offer) .notification {
+  bottom: 190px;
+}
+
+.gpu-offer-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.gpu-offer-head > span {
+  flex: 1;
+}
+
+.gpu-offer-head > svg {
+  flex-shrink: 0;
+  color: var(--accent-primary);
+}
+
+.gpu-offer.done .gpu-offer-head > svg {
+  color: var(--success);
+}
+
+.gpu-offer.failed .gpu-offer-head > svg {
+  color: var(--warning);
+}
+
+.gpu-offer .spinning {
+  animation: spin 1s linear infinite;
+}
+
+.gpu-offer p {
+  margin: 6px 0 0;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.gpu-offer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.gpu-offer-actions button {
+  padding: 6px 14px;
+  border: none;
+  border-radius: var(--radius-md);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.gpu-offer-yes {
+  background: var(--accent-primary);
+  color: var(--text-on-accent);
+  font-weight: 600;
+}
+
+.gpu-offer-yes:hover {
+  background: var(--accent-hover);
+}
+
+.gpu-offer-no {
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.gpu-offer-no:hover {
+  background: var(--bg-hover);
+}
+
+.gpu-offer-close {
+  display: flex;
+  padding: 2px;
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+}
