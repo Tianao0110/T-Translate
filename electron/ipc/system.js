@@ -198,10 +198,13 @@ function register(ctx) {
     }
   });
 
+  // Electron opens this in Downloads unless told where: keep the last folder.
+  let lastOpenDir;
   ipcMain.handle(CHANNELS.DIALOG.OPEN, async (event, options) => {
     const mainWindow = getMainWindow();
     try {
-      const result = await dialog.showOpenDialog(mainWindow, options);
+      const result = await dialog.showOpenDialog(mainWindow, { defaultPath: lastOpenDir, ...options });
+      if (!result.canceled && result.filePaths.length > 0) lastOpenDir = path.dirname(result.filePaths[0]);
       logger.debug(
         "Open dialog result:",
         result.canceled ? "canceled" : `${result.filePaths.length} files`

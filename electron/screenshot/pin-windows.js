@@ -5,10 +5,11 @@
 // While the capture overlay is up, one hidden window loads ahead (prewarm)
 // and the next pin takes it.
 
-const { BrowserWindow, clipboard, nativeImage, screen } = require('electron');
+const { BrowserWindow, nativeImage, screen } = require('electron');
 const PATHS = require('../shared/paths');
 const { store, isDev } = require('../state');
 const { hardenWebContents } = require('../windows/window-manager');
+const { clipboardIO } = require('../platform/clipboard-io');
 const logger = require('../platform/logger')('Pin');
 const { dockSide, stackSlots, peekBounds } = require('./dock-layout');
 const { CHANNELS } = require('../shared/channels');
@@ -251,9 +252,9 @@ async function closePin(sender, { copy = null, rect = null } = {}) {
   if (!pin) return;
   try {
     if (copy === 'image') {
-      clipboard.writeImage(nativeImage.createFromDataURL(pin.image));
+      await clipboardIO().writeImage(nativeImage.createFromDataURL(pin.image));
     } else if (copy === 'view' && isRect(rect) && !pin.window.isDestroyed()) {
-      clipboard.writeImage(await pin.window.webContents.capturePage(rect));
+      await clipboardIO().writeImage(await pin.window.webContents.capturePage(rect));
     }
   } catch (e) {
     logger.warn('Copying the pin failed:', e.message);

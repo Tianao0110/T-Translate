@@ -65,7 +65,7 @@
     "concurrently": "^8.2.2",
     "dayjs": "^1.11.19",
     "eld": "^2.1.0",
-    "electron": "^42.4.0",
+    "electron": "^45.8.2",
     "electron-builder": "^26.15.2",
     "esbuild": "0.28.1",
     "eslint": "^9.39.4",

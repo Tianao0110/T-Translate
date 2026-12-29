@@ -5,9 +5,9 @@ const { CHANNELS } = require('../shared/channels');
 const logger = require('../platform/logger')('IPC:Clipboard');
 
 function register() {
-  ipcMain.handle(CHANNELS.CLIPBOARD.WRITE_TEXT, (event, text) => {
+  ipcMain.handle(CHANNELS.CLIPBOARD.WRITE_TEXT, async (event, text) => {
     try {
-      clipboard.writeText(text);
+      await clipboard.writeText(text);
       logger.debug('Write text, length:', text?.length || 0);
       return true;
     } catch (error) {
@@ -16,9 +16,9 @@ function register() {
     }
   });
 
-  ipcMain.handle(CHANNELS.CLIPBOARD.READ_TEXT, () => {
+  ipcMain.handle(CHANNELS.CLIPBOARD.READ_TEXT, async () => {
     try {
-      const text = clipboard.readText();
+      const text = await clipboard.readText();
       logger.debug('Read text, length:', text?.length || 0);
       return text;
     } catch (error) {

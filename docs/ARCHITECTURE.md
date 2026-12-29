@@ -2,11 +2,11 @@
 
 ## 项目概述
 
-T-Translate 是一个 Windows 桌面翻译工具（Electron 42 + React 18 + Vite 7），面向用户的功能说明在 [MANUAL.zh.md](MANUAL.zh.md)。本文写给改代码的人：目录在哪、层怎么分、隐私怎么保证、各功能的设计说明在哪。
+T-Translate 是一个 Windows 桌面翻译工具（Electron 45 + React 18 + Vite 7），面向用户的功能说明在 [MANUAL.zh.md](MANUAL.zh.md)。本文写给改代码的人：目录在哪、层怎么分、隐私怎么保证、各功能的设计说明在哪。
 
 | 类别 | 技术 |
 | --- | --- |
-| 框架 | Electron 42 + React 18，Vite 7 构建渲染端，esbuild 打包主进程翻译栈 |
+| 框架 | Electron 45 + React 18，Vite 7 构建渲染端，esbuild 打包主进程翻译栈 |
 | 状态 | Zustand + Immer；主窗口状态经 DPAPI 加密的历史保险库持久化 |
 | 引擎宿主 | T-Engine（`electron/tengine/`）：每个原生运行时一个 utilityProcess——onnxruntime-node（OCR；GPT-SoVITS 音色另一个宿主）、sherpa-onnx（听译 / 朗读）、llama.cpp（内置模型与听译高精度档，koffi FFI） |
 | 翻译源 | 内置模型、LM Studio / Ollama、OpenAI / Claude / Gemini / DeepSeek / DeepL / Google / Microsoft / 百度 |
