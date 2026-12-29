@@ -17,7 +17,6 @@
 //   localLlm            { generate, status, selected } — the built-in model
 //                       (electron/llm/llm-manager). Optional — omitted =
 //                       the built-in provider reports itself as not ready.
-//   getCustomFilters    () => persisted custom filter defs (electron-store).
 //   cacheFilePath       L2 cache JSON location (userData/Caches/...). Optional —
 //                       omitted = memory-only cache (tests).
 //   loadTtsEndpointConfig async () => { baseUrl, model, voice, apiKey } for the
@@ -49,7 +48,6 @@ export function createTranslationStack(ctx = {}) {
   const cache = new StackTranslationCache({ filePath: ctx.cacheFilePath || null });
   const service = new TranslationService({
     loadProviderConfigs: ctx.loadProviderConfigs,
-    getCustomFilters: ctx.getCustomFilters,
     cache,
   });
   const ocr = new OCREngineManager({ loadConfigs: ctx.loadOcrConfigs });

@@ -3,7 +3,6 @@ import TitleBar from './components/TitleBar';
 import MainWindow from './components/MainWindow';
 import useTranslationStore from './stores/translation-store';
 import { initStoreSync } from './stores/sync-to-electron.js';
-import { USER_FILTERS_KEY } from './config/filters.js';
 import createLogger from './core/logger.js';
 import './styles/App.css';
 
@@ -16,18 +15,9 @@ initStoreSync(useTranslationStore);
 
 // Retire localStorage keys orphaned by the stack migration (all windows
 // share one origin).
-(async function retireLegacyLocalStorage() {
+(function retireLegacyLocalStorage() {
   try {
-    const rawFilters = localStorage.getItem(USER_FILTERS_KEY);
-    if (rawFilters) {
-      const defs = JSON.parse(rawFilters);
-      const existing = await window.electron?.store?.get?.('settings.translation.customFilters');
-      if (Array.isArray(defs) && defs.length > 0 && !(Array.isArray(existing) && existing.length > 0)) {
-        await window.electron?.store?.set?.('settings.translation.customFilters', defs);
-        logger.info(`Migrated ${defs.length} custom filters to electron-store`);
-      }
-      localStorage.removeItem(USER_FILTERS_KEY);
-    }
+    localStorage.removeItem('translation.customFilters');
     localStorage.removeItem('translation-cache');
   } catch (e) {
     logger.warn('Legacy localStorage retirement failed:', e.message);

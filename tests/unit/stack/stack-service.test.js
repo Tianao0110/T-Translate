@@ -63,7 +63,6 @@ function makeFakeL2() {
 
 function makeService(l2) {
   return new TranslationService({
-    getCustomFilters: () => [],
     cache: l2,
   });
 }

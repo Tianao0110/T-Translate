@@ -76,22 +76,11 @@ const DEFAULT_FILTERS = [
   },
 ];
 
-export const USER_FILTERS_KEY = 'translation.customFilters';
-
-export function getEnabledFilters(userFilters = []) {
-  const defaultEnabled = DEFAULT_FILTERS.filter(f => f.enabled);
-  const userEnabled = userFilters.filter(f => f.enabled);
-
-  // User filters with the same name override defaults.
-  const filterMap = new Map();
-  defaultEnabled.forEach(f => filterMap.set(f.name, f));
-  userEnabled.forEach(f => filterMap.set(f.name, f));
-
-  return Array.from(filterMap.values());
+export function getEnabledFilters() {
+  return DEFAULT_FILTERS.filter(f => f.enabled);
 }
 
 export default {
   DEFAULT_FILTERS,
-  USER_FILTERS_KEY,
   getEnabledFilters,
 };

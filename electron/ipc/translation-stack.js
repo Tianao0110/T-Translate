@@ -51,7 +51,6 @@ function register(ctx) {
         layout: (imageData) => localOcr.analyzeLayoutCapture(store, imageData),
         isWindows: process.platform === 'win32',
       },
-      getCustomFilters: () => store.get('settings.translation.customFilters', []),
       // The built-in model: the stack's 'tengine' provider reaches the LLM
       // host through llm/llm-manager.js.
       localLlm: {

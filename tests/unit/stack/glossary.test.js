@@ -172,7 +172,7 @@ describe('the service applies the glossary for every caller', () => {
   async function makeService(answer) {
     const fetch = vi.fn(async () => reply(answer));
     configureRuntime({ fetch, getLanguage: () => 'zh' });
-    const svc = new TranslationService({ getCustomFilters: () => [], cache: fakeL2() });
+    const svc = new TranslationService({ cache: fakeL2() });
     await svc.init(SETTINGS);
     return { svc, fetch };
   }
@@ -226,7 +226,7 @@ describe('the service applies the glossary for every caller', () => {
       }),
     };
     configureRuntime({ localLlm, getLanguage: () => 'zh' });
-    const svc = new TranslationService({ getCustomFilters: () => [], cache: fakeL2() });
+    const svc = new TranslationService({ cache: fakeL2() });
     await svc.init({ providers: { list: [{ id: 'tengine', enabled: true, priority: 1 }], configs: { tengine: {} } } });
 
     await svc.translate('Enable rate limiting.', { targetLang: 'zh' });

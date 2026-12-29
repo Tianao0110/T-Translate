@@ -19,6 +19,7 @@ const RETIRED_SETTINGS_KEYS = [
   'settings.theme',
   'settings.fontSize',
   'settings.debugMode',
+  'settings.translation.customFilters',
 ];
 
 function pruneRetiredSettings(store, keys = RETIRED_SETTINGS_KEYS) {

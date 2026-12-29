@@ -134,7 +134,7 @@ describe('the service reorders the real chain', () => {
       },
     };
 
-    const service = new TranslationService({ getCustomFilters: () => [] });
+    const service = new TranslationService({});
     await service.init(settings);
 
     // German IS in Llama's documented set — local goes first, as configured.

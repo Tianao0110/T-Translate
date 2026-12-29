@@ -127,8 +127,6 @@ export class TranslationService {
    * @param {() => Promise<{list?: Array, configs?: object}>} [deps.loadProviderConfigs]
    *   Returns the provider list + already-decrypted configs (main process owns
    *   decryption; see ctx.secureVault).
-   * @param {() => Array} [deps.getCustomFilters] Persisted custom filter defs
-   *   ({ name, patternStr, description, enabled }).
    * @param {object} [deps.cache] StackTranslationCache instance (L2). Optional —
    *   without it only L1 applies.
    */
@@ -203,21 +201,7 @@ export class TranslationService {
   _initFilters() {
     if (this._filtersInitialized) return;
 
-    let userFilters = [];
-    try {
-      const saved = this._deps.getCustomFilters?.();
-      if (Array.isArray(saved)) {
-        // Persisted regex source -> rehydrated RegExp with /g
-        userFilters = saved.map(f => ({
-          ...f,
-          pattern: new RegExp(f.patternStr || f.pattern?.source || f.pattern, 'g'),
-        }));
-      }
-    } catch (e) {
-      logger.warn('Failed to load custom filters:', e);
-    }
-
-    this._filters = getEnabledFilters(userFilters);
+    this._filters = getEnabledFilters();
     this._filtersInitialized = true;
 
     logger.debug('Filters initialized:', this._filters.map(f => f.name));

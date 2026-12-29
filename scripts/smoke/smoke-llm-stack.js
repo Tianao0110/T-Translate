@@ -55,7 +55,6 @@ async function main() {
     loadProviderConfigs: async () => ({ list: [{ id: 'tengine', enabled: true, priority: 0 }], configs: { tengine: {} } }),
     loadOcrConfigs: async () => ({}),
     localOcr: { paddle: async () => ({}), windows: async () => ({}), isWindows: true },
-    getCustomFilters: () => [],
     localLlm: {
       generate: (request, onToken) => llmManager.generate(request, onToken),
       status: () => llmManager.status(),

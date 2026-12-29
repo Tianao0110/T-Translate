@@ -110,7 +110,6 @@ async function main() {
     loadProviderConfigs: async () => ({ list: [], configs: {} }),
     loadOcrConfigs: async () => ({}),
     localOcr: { paddle: paddleStub, windows: async () => ({ success: false, error: 'no windows ocr in this smoke' }), isWindows: true },
-    getCustomFilters: () => [],
     localLlm: {
       generate: (request, onToken) => llmManager.generate(request, onToken),
       status: () => llmManager.status(),

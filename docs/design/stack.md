@@ -11,7 +11,7 @@
 
 ## 2. 服务层（service.js）
 
-- 从渲染端 `services/translation.js` 机械移植：配置加载注入（secure-storage 瀑布在渲染端时代的东西没了）、自定义过滤器来自 electron-store、L2 缓存注入、死接口（setMode / setPriority / registerFilter / resetFailureCount 全仓零调用者）删除。`privacyMode / useCache` 保留为 options：IPC 门面是执行点并注入它们，服务本身保持参数化可测。
+- 从渲染端 `services/translation.js` 机械移植：配置加载注入（secure-storage 瀑布在渲染端时代的东西没了）、L2 缓存注入、死接口（setMode / setPriority / registerFilter / resetFailureCount 全仓零调用者）删除。`privacyMode / useCache` 保留为 options：IPC 门面是执行点并注入它们，服务本身保持参数化可测。
 - 本地端点判定：空端点 = 预设默认，每个本地预设默认 localhost，所以只有显式写的地址可能在别的机器上。
 - MT（仅翻译小模型）检测按模型名缓存：只在活动源的 `config.model` 变化时重跑，效果是「启动检测一次、换模型再检测」。仅翻译小模型用短提示：它们的聊天模板不认 system 角色，长指令会被当成正文翻译；语气提示保留。
 - 内置模型由**包**决定提示形状：仅翻译包走短的 user-only 提示；通用 1.7B 模型用共享模板再加一句「Output language: X」收尾——它遇到两步模板（OCR：先修正再翻译）只做第一步就停，云端源永远看不到这句。

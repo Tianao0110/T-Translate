@@ -80,7 +80,7 @@ beforeEach(() => {
 describe('empty translation never reaches the cache', () => {
   it('a model that answers with nothing is a failure, not an empty success', async () => {
     configureRuntime({ fetch: vi.fn(async () => chatResponse('   ')) });
-    const svc = new TranslationService({ getCustomFilters: () => [], cache: makeL2() });
+    const svc = new TranslationService({ cache: makeL2() });
     await svc.init(SETTINGS);
 
     const result = await svc.translate('hello world', { targetLang: 'zh' });
@@ -91,7 +91,7 @@ describe('empty translation never reaches the cache', () => {
   it('leaves no cache entry behind when there is nothing to cache', async () => {
     const l2 = makeL2();
     configureRuntime({ fetch: vi.fn(async () => chatResponse('')) });
-    const svc = new TranslationService({ getCustomFilters: () => [], cache: l2 });
+    const svc = new TranslationService({ cache: l2 });
     await svc.init(SETTINGS);
 
     await svc.translate('hello world', { targetLang: 'zh' });
@@ -102,7 +102,7 @@ describe('empty translation never reaches the cache', () => {
   it('caches a real translation as a plain string, not as the wrapper object', async () => {
     const l2 = makeL2();
     configureRuntime({ fetch: vi.fn(async () => chatResponse('你好世界')) });
-    const svc = new TranslationService({ getCustomFilters: () => [], cache: l2 });
+    const svc = new TranslationService({ cache: l2 });
     await svc.init(SETTINGS);
 
     await svc.translate('hello world', { targetLang: 'zh' });
@@ -122,7 +122,7 @@ describe('a poisoned cache entry can never become the translation', () => {
     const l2 = makeL2();
     const fetchMock = vi.fn(async () => chatResponse('fresh translation'));
     configureRuntime({ fetch: fetchMock });
-    const svc = new TranslationService({ getCustomFilters: () => [], cache: l2 });
+    const svc = new TranslationService({ cache: l2 });
     await svc.init(SETTINGS);
 
     // Pre-poison exactly the key this request will compute.
@@ -138,7 +138,7 @@ describe('a poisoned cache entry can never become the translation', () => {
   it('does the same on the streaming path, and never emits an object chunk', async () => {
     const l2 = makeL2();
     configureRuntime({ fetch: vi.fn(async () => streamResponse('fresh translation')) });
-    const svc = new TranslationService({ getCustomFilters: () => [], cache: l2 });
+    const svc = new TranslationService({ cache: l2 });
     await svc.init(SETTINGS);
 
     l2.set(keyFor(svc, 'hello world', 'en'), poisoned);
@@ -153,7 +153,7 @@ describe('a poisoned cache entry can never become the translation', () => {
   it('heals the poisoned entry instead of leaving it to bite again', async () => {
     const l2 = makeL2();
     configureRuntime({ fetch: vi.fn(async () => chatResponse('fresh translation')) });
-    const svc = new TranslationService({ getCustomFilters: () => [], cache: l2 });
+    const svc = new TranslationService({ cache: l2 });
     await svc.init(SETTINGS);
 
     const key = keyFor(svc, 'hello world', 'en');
