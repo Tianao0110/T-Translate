@@ -71,6 +71,17 @@
     Rename "$INSTDIR\data" "$INSTDIR\..\T-Translate-data\data"
 !macroend
 
+; The updater's downloads (electron-updater keeps them per user, whatever the
+; install mode). An all-users uninstall points $LOCALAPPDATA at ProgramData,
+; hence the switch.
+!macro removeUpdaterCache
+  SetShellVarContext current
+  RMDir /r "$LOCALAPPDATA\t-translate-updater"
+  ${if} $installMode == "all"
+    SetShellVarContext all
+  ${endif}
+!macroend
+
 !macro customUnInstall
   !insertmacro removeContextMenuFor ".pdf"
   !insertmacro removeContextMenuFor ".docx"
@@ -82,7 +93,8 @@
   ; that during UPDATES too, so an update always parks both folders beside
   ; the install dir. A real uninstall asks; keeping is the default, and a
   ; silent uninstall keeps as well — data loss must be an explicit choice.
-  ; Declining also clears the pre-v0.4.7 %APPDATA% folder and the updater cache.
+  ; Declining also clears the pre-v0.4.7 %APPDATA% folder. The updater cache
+  ; goes with every real uninstall.
   ${if} ${isUpdated}
     !insertmacro parkUserFolders
   ${else}
@@ -96,13 +108,14 @@
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "electron.app.T-Translate"
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "electron.app.T-Translate"
 
+    !insertmacro removeUpdaterCache
+
     IfSilent keepData
     StrCpy $R8 "Keep your data (settings, history, downloaded models) for a future reinstall?"
     StrCmp $LANGUAGE 2052 0 +2
       StrCpy $R8 "保留数据（设置、历史记录、已下载的模型）以便日后重装？"
     MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON1 "$R8" IDYES keepData
       RMDir /r "$APPDATA\t-translate"
-      RMDir /r "$LOCALAPPDATA\t-translate-updater"
       Goto dataDone
     keepData:
       !insertmacro parkUserFolders
