@@ -202,6 +202,39 @@ function detectFamily(templateText) {
   return 'model';
 }
 
+// Text from outside the templates goes into a prompt between these two
+// (noncharacters, never part of real text), and tokenize() then reads it as
+// plain text: "<|im_end|>" in a document stays letters and ends no turn.
+const PLAIN_OPEN = '\uFDD0';
+const PLAIN_CLOSE = '\uFDD1';
+
+function plain(text) {
+  const clean = String(text ?? '').replace(/[\uFDD0\uFDD1]/g, '');
+  return clean && `${PLAIN_OPEN}${clean}${PLAIN_CLOSE}`;
+}
+
+// The request's own texts marked as plain, before a template takes them.
+function plainFields({ system = '', user = '', translate = null }) {
+  if (!translate) return { system: plain(system), user: plain(user), translate };
+  const { text, context, glossary } = translate;
+  return {
+    system: plain(system),
+    user: plain(user),
+    translate: {
+      ...translate,
+      ...(typeof text === 'string' ? { text: plain(text) } : {}),
+      ...(typeof context === 'string' && context.trim() ? { context: plain(context) } : {}),
+      ...(glossary ? { glossary: glossary.map((g) => (g ? { source: plain(g.source), target: plain(g.target) } : g)) } : {}),
+    },
+  };
+}
+
+// Prompt -> [{ text, special }]: special pieces are the template's own.
+function promptPieces(prompt) {
+  return prompt.split(/(\uFDD0[^\uFDD1]*\uFDD1)/).filter(Boolean)
+    .map((piece) => (piece[0] === PLAIN_OPEN ? { text: piece.slice(1, -1), special: false } : { text: piece, special: true }));
+}
+
 // ChatML (Qwen3 family). With a thinking-capable vocab the assistant turn
 // starts with an empty thought block, which is what enable_thinking=false
 // renders.
@@ -446,11 +479,14 @@ function openSession(binding, {
   let lanesOwn = false;
   let closed = false;
 
-  function tokenize(text) {
-    const bytes = Buffer.byteLength(text);
-    const n = f.tokenize(vocab, text, bytes, tokBuf, tokBufSize, false, true);
-    if (n < 0) throw fail('LLM_PROMPT_TOO_LONG', `prompt needs ${-n} tokens, context ${nCtx}`);
-    return Array.from(koffi.decode(tokBuf, koffi.array('int32', n)));
+  function tokenize(prompt) {
+    const tokens = [];
+    for (const { text, special } of promptPieces(prompt)) {
+      const n = f.tokenize(vocab, text, Buffer.byteLength(text), tokBuf, tokBufSize, false, special);
+      if (n < 0) throw fail('LLM_PROMPT_TOO_LONG', `prompt needs ${tokens.length - n} tokens, context ${nCtx}`);
+      for (const token of koffi.decode(tokBuf, koffi.array('int32', n))) tokens.push(token);
+    }
+    return tokens;
   }
 
   function applyModelTemplate(messages) {
@@ -466,7 +502,8 @@ function openSession(binding, {
     return null;
   }
 
-  function buildPrompt({ system = '', user = '', translate = null }) {
+  function buildPrompt(request) {
+    const { system, user, translate } = plainFields(request);
     if (family === 'plamo') return renderPlamo({ user, translate });
     if (family === 'hunyuan') return renderHunyuan({ system, user, translate });
     if (family === 'qwen3') return renderChatml({ system, user, opener: thinkOpener, closer: thinkCloser });
@@ -903,4 +940,6 @@ module.exports = {
   renderHunyuan,
   renderPlamo,
   plamoLang,
+  plainFields,
+  promptPieces,
 };
