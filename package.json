@@ -43,6 +43,7 @@
     "smoke:llm-asr": "node scripts/smoke/smoke-llm-asr.js",
     "smoke:llm-asr-host": "electron scripts/smoke/smoke-llm-asr-host.js",
     "bench:listen": "electron scripts/bench/bench-listen.js",
+    "bench:guard": "electron scripts/bench/bench-guard.js",
     "postinstall": "node scripts/build/overlay-sherpa-runtime.js",
     "runtime:overlay": "node scripts/build/overlay-sherpa-runtime.js"
   },

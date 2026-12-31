@@ -330,6 +330,7 @@ export default MyOCREngine;
 | `npm run smoke:ocr [-- --gpu]` | OCR 宿主：CPU（与 WebGPU）识别、杀进程重生、深度健康检查 |
 | `npm run smoke:listen` | 听译 + 朗读整链（先 `npm run audio:release`）；`models/asr-gguf` 里有语音包（或 `--asr-dir`）时连高精度档一起跑，`--gpu` 上显卡 |
 | `npm run smoke:offline` | 离线模式：所有下载入口与更新检查必须 `OFFLINE_BLOCKED` |
+| `npm run bench:guard` | 藏字与写给 AI 的命令：抓到多少、误伤多少；加 `--model <gguf>` 测总结和翻译，加 `--dir <文件夹>` 扫自己的文件找误伤 |
 | `npm run bench:listen -- --lang zh\|en [--tier high [--gpu]]` | 听译准确率基准（FLEURS） |
 
 `npm run smoke:xxx -- --flag` 会吞掉参数的情况下，直接 `npx electron scripts/smoke/<file>.js --flag` 跑。沙盒建在系统临时目录，模型以硬链接放进去；临时目录和模型不在同一个盘时会整份复制（1.7B 语音包约 2.5 GB），这时把 `TEMP` 指到同盘、仓库之外的目录再跑。
