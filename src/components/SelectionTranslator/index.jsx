@@ -10,6 +10,7 @@ import { resolveActionLabel, runAiAction } from '../../ai/ai-action-runner.js';
 import { classifyContent } from '../../ai/content-kind.js';
 import { getUnderstandAction } from '../../config/ai-actions.js';
 import createLogger from '../../core/logger.js';
+import useEvent from '../../core/use-event.js';
 import { detectErrorType, ERROR_TYPES, getShortErrorMessage } from '../../core/error-handler.js';
 import { resolveSameLanguageTarget, detectLanguage } from '../../core/text.js';
 import './styles.css';
@@ -110,6 +111,12 @@ const SelectionTranslator = () => {
     if (i18n?.language) document.documentElement.lang = i18n.language;
   }, [i18n?.language]);
 
+  // For the listeners registered once below.
+  const translateLabel = useEvent((...args) => t(...args));
+  const applyLanguage = useEvent((lng) => {
+    if (lng && i18n?.language !== lng) i18n.changeLanguage(lng);
+  });
+
   useEffect(() => {
     ttsManager.init().catch(e => {
       logger.debug('TTS init failed:', e.message);
@@ -175,7 +182,7 @@ const SelectionTranslator = () => {
       screenBoundsRef.current = data.screenBounds || null;
 
       if (data.theme) setTheme(data.theme);
-      if (data.settings?.language && i18n?.language !== data.settings.language) i18n.changeLanguage(data.settings.language);
+      applyLanguage(data.settings?.language);
 
       const newSettings = { ...DEFAULT_SETTINGS, ...data.settings };
       setSettings(newSettings);
@@ -224,7 +231,7 @@ const SelectionTranslator = () => {
       if (data.screenBounds) screenBoundsRef.current = data.screenBounds;
 
       if (data.theme) setTheme(data.theme);
-      if (data.settings?.language && i18n?.language !== data.settings.language) i18n.changeLanguage(data.settings.language);
+      applyLanguage(data.settings?.language);
 
       const newSettings = { ...DEFAULT_SETTINGS, ...data.settings };
       setSettings(newSettings);
@@ -274,7 +281,7 @@ const SelectionTranslator = () => {
           recordHistory(data.text, translationResult, 'screenshot');
         } catch (err) {
           if (gen !== generationRef.current) return;
-          setError(err.message || t('selection.translateFailed', '翻译失败'));
+          setError(err.message || translateLabel('selection.translateFailed', '翻译失败'));
           setTranslatedText('');
           setMode('overlay');
         }
@@ -315,7 +322,7 @@ const SelectionTranslator = () => {
       screenBoundsRef.current = data.screenBounds || null;
 
       if (data.theme) setTheme(data.theme);
-      if (data.settings?.language && i18n?.language !== data.settings.language) i18n.changeLanguage(data.settings.language);
+      applyLanguage(data.settings?.language);
       const newSettings = { ...DEFAULT_SETTINGS, ...data.settings };
       setSettings(newSettings);
       const newTranslation = { ...DEFAULT_TRANSLATION, ...data.translation };
@@ -334,7 +341,7 @@ const SelectionTranslator = () => {
       const gen = generationRef.current;
       try {
         const text = (data.text || '').trim();
-        validateSelectionText(text, newSettings, t);
+        validateSelectionText(text, newSettings, translateLabel);
 
         setSourceText(text);
 
@@ -351,7 +358,7 @@ const SelectionTranslator = () => {
       } catch (err) {
         if (gen !== generationRef.current) return;
         logger.error('SHOW_DIRECT failed:', err);
-        setError(err.message || t('selection.translateFailed', '翻译失败'));
+        setError(err.message || translateLabel('selection.translateFailed', '翻译失败'));
         setTranslatedText('');
         setMode('overlay');
       }
@@ -380,7 +387,7 @@ const SelectionTranslator = () => {
       if (autoHideTimerRef.current) clearTimeout(autoHideTimerRef.current);
       if (triggerReadyTimerRef.current) clearTimeout(triggerReadyTimerRef.current);
     };
-  }, []);
+  }, [translateLabel, applyLanguage]);
 
   const handleTriggerClick = async () => {
     if (!triggerReady) {
@@ -521,14 +528,16 @@ const SelectionTranslator = () => {
     }, 150);
   };
 
+  const fitWindow = useEvent(adjustWindowToContent);
+
   useEffect(() => {
     // Fit the window to the card whenever we're in overlay mode, even on an
     // empty translation. Frozen cards resize in place. isFrozen is read via
     // ref, not a dependency (docs/design/renderer.md §3).
     if (mode === 'overlay') {
-      adjustWindowToContent(frozenRef.current);
+      fitWindow(frozenRef.current);
     }
-  }, [mode, translatedText, error, showSource]);
+  }, [mode, translatedText, error, showSource, fitWindow]);
 
   // Unified auto-hide for result cards: every overlay path hides after
   // triggerTimeout; hovering or reading aloud pauses the countdown; frozen

@@ -10,6 +10,7 @@ import { useShallow } from 'zustand/react/shallow';
 import useTranslationStore from '../../stores/translation-store';
 import i18n from '../../i18n.js';
 import createLogger from '../../core/logger.js';
+import useEvent from '../../core/use-event.js';
 import { PRIVACY_MODES } from '../../config/constants.js';
 import './styles.css';
 
@@ -44,7 +45,7 @@ const SettingsPanel = ({ showNotification, initialSection, onSectionConsumed }) 
   // One dialog instance at panel level, handed down to sections.
   const [confirm, confirmDialog] = useConfirm();
 
-  const navLabels = {
+  const navLabels = useMemo(() => ({
     providers: t('settingsNav.providers'),
     translation: t('settingsNav.translation'),
     selection: t('settingsNav.selection'),
@@ -58,7 +59,7 @@ const SettingsPanel = ({ showNotification, initialSection, onSectionConsumed }) 
     privacy: t('settingsNav.privacy'),
     manual: t('settingsNav.manual'),
     about: t('settingsNav.about'),
-  };
+  }), [t]);
 
   const groupLabels = {
     'translation': t('settingsNav.groupTranslation'),
@@ -133,15 +134,16 @@ const SettingsPanel = ({ showNotification, initialSection, onSectionConsumed }) 
   }, [activeSection, searchQuery]);
 
   // External section jump (e.g. floating window "Go to OCR Settings" button)
-  useEffect(() => {
-    if (initialSection && initialSection !== activeSection) {
-      setActiveSection(initialSection);
+  const jumpTo = useEvent((section) => {
+    if (section !== activeSection) {
+      setActiveSection(section);
       setSearchQuery('');
     }
-    if (initialSection) {
-      onSectionConsumed?.();
-    }
-  }, [initialSection]);
+    onSectionConsumed?.();
+  });
+  useEffect(() => {
+    if (initialSection) jumpTo(initialSection);
+  }, [initialSection, jumpTo]);
 
   const toggleGroup = useCallback((groupId) => {
     setCollapsedGroups(prev => ({
@@ -185,9 +187,10 @@ const SettingsPanel = ({ showNotification, initialSection, onSectionConsumed }) 
     return { filteredNavItems: items, groupedNavItems: grouped };
   }, [searchQuery, simpleMode, navLabels]);
 
+  const loadOnMount = useEvent(() => loadSettings());
   useEffect(() => {
-    loadSettings();
-  }, []);
+    loadOnMount();
+  }, [loadOnMount]);
 
   useEffect(() => {
     const handleSelectionStateChange = (enabled) => {

@@ -49,7 +49,7 @@ const TTSSection = ({ settings, updateSetting, notify, packsVersion = 0 }) => {
 
   const ttsConfig = { ...DEFAULT_TTS_CONFIG, ...(settings?.tts || {}) };
   const voiceByLang = ttsConfig.voiceByLang || {};
-  const endpointCfg = { ...DEFAULT_TTS_CONFIG.endpoint, ...(ttsConfig.endpoint || {}) };
+  const endpointCfg = useMemo(() => ({ ...DEFAULT_TTS_CONFIG.endpoint, ...(ttsConfig.endpoint || {}) }), [ttsConfig.endpoint]);
   const hasEndpointBridge = !!window.electron?.stack?.ttsSpeak;
   const chosen = ttsConfig.engine || 'web-speech';
   // What actually speaks: the choice when its engine is usable, else system voices.

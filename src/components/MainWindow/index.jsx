@@ -18,6 +18,7 @@ import Leaving from '../shared/Leaving.jsx';
 import SetupNotice from '../shared/SetupNotice.jsx';
 import WelcomeDialog from '../shared/WelcomeDialog.jsx';
 import useOnboarding from '../../core/use-onboarding.js';
+import useEvent from '../../core/use-event.js';
 import useTranslationReadiness from '../../translation/use-translation-readiness.js';
 const HistoryPanel = lazy(() => import('../HistoryPanel'));
 const SettingsPanel = lazy(() => import('../SettingsPanel'));
@@ -82,6 +83,22 @@ const MainWindow = () => {
     fetchVersion();
   }, []);
 
+  const handleCaptured = useEvent((dataURL) => {
+    logger.debug('Screenshot captured, dataURL length:', dataURL?.length || 0);
+
+    setActiveTab('translate');
+
+    if (!dataURL) {
+      showNotification(t('screenshot.failed'), 'error');
+      return;
+    }
+
+    setScreenshotData({
+      dataURL,
+      timestamp: Date.now()
+    });
+  });
+
   // Global screenshot listener: stays mounted regardless of active tab so a
   // screenshot triggered from outside the app doesn't get lost
   useEffect(() => {
@@ -92,27 +109,13 @@ const MainWindow = () => {
 
     logger.debug('Setting up global screenshot listener');
 
-    const unsubscribe = window.electron.screenshot.onCaptured(async (dataURL) => {
-      logger.debug('Screenshot captured, dataURL length:', dataURL?.length || 0);
-
-      setActiveTab('translate');
-
-      if (!dataURL) {
-        showNotification(t('screenshot.failed'), 'error');
-        return;
-      }
-
-      setScreenshotData({
-        dataURL,
-        timestamp: Date.now()
-      });
-    });
+    const unsubscribe = window.electron.screenshot.onCaptured(handleCaptured);
 
     return () => {
       logger.debug('Cleaning up global screenshot listener');
       if (unsubscribe) unsubscribe();
     };
-  }, []);
+  }, [handleCaptured]);
 
   // Silent-mode screenshot: OCR + push result to selection overlay,
   // without showing the main window. Used by Alt+Q hotkey path.

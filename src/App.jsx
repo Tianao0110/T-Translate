@@ -92,7 +92,7 @@ function App() {
       window.removeEventListener('storage', handleStorageChange);
       if (unsubscribeTheme) unsubscribeTheme();
     };
-  }, []);
+  }, [setOcrEngine]);
 
   // Screenshot capture is handled by MainWindow's own onCaptured listener
   // (screenshotData prop -> TranslationPanel) — no second subscription here.

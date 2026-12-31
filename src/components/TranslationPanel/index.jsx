@@ -26,6 +26,7 @@ import { resolveActionLabel } from '../../ai/ai-action-runner.js';
 import AiActionIcon from '../shared/AiActionIcon.jsx';
 import OneTimeHint from '../shared/OneTimeHint.jsx';
 import useOnboarding from '../../core/use-onboarding.js';
+import useEvent from '../../core/use-event.js';
 
 import { StyleModal, SaveModal } from './modals.jsx';
 import Leaving from '../shared/Leaving.jsx';
@@ -36,7 +37,10 @@ const logger = createLogger('TranslationPanel');
 
 const TranslationPanel = ({ showNotification, screenshotData, onScreenshotProcessed }) => {
   const { t, i18n } = useTranslation();
-  const notify = showNotification || ((msg, type) => logger.debug(`[Notify] ${type}: ${msg}`));
+  const notify = useCallback((...args) => {
+    if (showNotification) showNotification(...args);
+    else logger.debug(`[Notify] ${args[1]}: ${args[0]}`);
+  }, [showNotification]);
 
   const [dragOver, setDragOver] = useState(false);
   const [isConnected, setIsConnected] = useState(
@@ -191,73 +195,75 @@ const TranslationPanel = ({ showNotification, screenshotData, onScreenshotProces
     { id: 'formal', name: t('templates.formal'), desc: t('templates.formalDesc') },
   ];
 
+  const processScreenshot = useEvent(async (dataURL) => {
+    notify(t('translation.ocrRecognizing'), 'info');
+    setIsOcrProcessing(true);
+
+    try {
+      const engineToUse = ocrStatus?.engine || 'rapid-ocr';
+      const result = await recognizeImage(dataURL, {
+        engine: engineToUse,
+        autoSetSource: true,
+      });
+
+      if (result.success && result.text) {
+        setIsOcrSource(true);
+        // Kept past the OCR run so an AI action can read the capture itself,
+        // paired with the text it produced.
+        lastCaptureRef.current = { dataURL, sourceText: result.text };
+
+        // LLM Vision -> local OCR fallback gets surfaced; ocrStatus.fallbackNotice
+        // is set by recognizeImage in main-translation.js
+        if (result.fallbackFrom === 'llm-vision' || result.fallbackFrom === 'tengine-vision') {
+          const store = useTranslationStore.getState();
+          const notice = store.ocrStatus?.fallbackNotice;
+          notify(notice || t(result.fallbackFrom === 'tengine-vision' ? 'ocr.tengineVision.fallbackNotice' : 'ocr.visionFallback'), 'warning');
+        } else {
+          notify(t('translation.ocrSuccess', { engine: result.engine || engineToUse }), 'success');
+        }
+
+        // No explicit auto-translate here: the OCR write to sourceText
+        // re-triggers the debounced auto-translate effect.
+      } else {
+        notify(result.error || t('translation.ocrFailed'), 'warning');
+      }
+    } catch (error) {
+      logger.error('[OCR] Error:', error);
+      notify(getShortErrorMessage(error, { context: 'ocr' }), 'error');
+    } finally {
+      setIsOcrProcessing(false);
+      onScreenshotProcessed?.();
+    }
+  });
+
   // Triggered when MainWindow passes screenshot data in via props (capture flow)
   useEffect(() => {
     if (!screenshotData?.dataURL) return;
 
     logger.debug('Received screenshot data via props, processing OCR...');
+    processScreenshot(screenshotData.dataURL);
+  }, [screenshotData, processScreenshot]);
 
-    const processScreenshot = async () => {
-      notify(t('translation.ocrRecognizing'), 'info');
-      setIsOcrProcessing(true);
+  const translateNow = useEvent(() => handleTranslate());
 
-      try {
-        const engineToUse = ocrStatus?.engine || 'rapid-ocr';
-        const result = await recognizeImage(screenshotData.dataURL, {
-          engine: engineToUse,
-          autoSetSource: true,
-        });
-
-        if (result.success && result.text) {
-          setIsOcrSource(true);
-          // Kept past the OCR run so an AI action can read the capture itself,
-          // paired with the text it produced.
-          lastCaptureRef.current = { dataURL: screenshotData.dataURL, sourceText: result.text };
-
-          // LLM Vision -> local OCR fallback gets surfaced; ocrStatus.fallbackNotice
-          // is set by recognizeImage in main-translation.js
-          if (result.fallbackFrom === 'llm-vision' || result.fallbackFrom === 'tengine-vision') {
-            const store = useTranslationStore.getState();
-            const notice = store.ocrStatus?.fallbackNotice;
-            notify(notice || t(result.fallbackFrom === 'tengine-vision' ? 'ocr.tengineVision.fallbackNotice' : 'ocr.visionFallback'), 'warning');
-          } else {
-            notify(t('translation.ocrSuccess', { engine: result.engine || engineToUse }), 'success');
-          }
-
-          // No explicit auto-translate here: the OCR write to sourceText
-          // re-triggers the debounced auto-translate effect.
-        } else {
-          notify(result.error || t('translation.ocrFailed'), 'warning');
-        }
-      } catch (error) {
-        logger.error('[OCR] Error:', error);
-        notify(getShortErrorMessage(error, { context: 'ocr' }), 'error');
-      } finally {
-        setIsOcrProcessing(false);
-        onScreenshotProcessed?.();
-      }
-    };
-
-    processScreenshot();
-  }, [screenshotData]);
-
-  // Debounced auto-translate; re-checks state inside the timer.
+  // Debounced auto-translate; re-checks state inside the timer. The status is
+  // read live: as a dependency it would start the next run itself.
   useEffect(() => {
     if (!autoTranslate) return;
     if (!currentTranslation.sourceText.trim()) return;
-    if (currentTranslation.status === TRANSLATION_STATUS.TRANSLATING) return;
+    if (useTranslationStore.getState().currentTranslation.status === TRANSLATION_STATUS.TRANSLATING) return;
 
     const timer = setTimeout(() => {
       const state = useTranslationStore.getState();
       if (state.autoTranslate &&
           state.currentTranslation.sourceText.trim() &&
           state.currentTranslation.status !== TRANSLATION_STATUS.TRANSLATING) {
-        handleTranslate();
+        translateNow();
       }
     }, autoTranslateDelay);
 
     return () => clearTimeout(timer);
-  }, [currentTranslation.sourceText, autoTranslate, autoTranslateDelay]);
+  }, [currentTranslation.sourceText, autoTranslate, autoTranslateDelay, translateNow]);
 
   const handleTranslate = async (overrideTemplate = null) => {
     // Closure-safe re-entrancy guard.

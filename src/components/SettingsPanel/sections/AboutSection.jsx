@@ -151,7 +151,7 @@ const AboutSection = ({ notify, resetSettings }) => {
       setUpdateStage(UPDATE_STAGE.ERROR);
       setErrorMsg(e.message || t('about.installFailed'));
     }
-  }, [downloadedPath]);
+  }, [downloadedPath, t]);
 
   const openDownloadPage = () => {
     if (updateInfo?.releaseUrl) {

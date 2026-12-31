@@ -13,6 +13,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loader2, AlertCircle } from 'lucide-react';
+import useEvent from '../../core/use-event.js';
 import { recognizeAndTranslate } from './pipeline.js';
 import { patchColors, meanLuminance } from './patch-colors.js';
 import { edgeAt as edgeIn, zoomFromEdge, placeAround } from './zoom.js';
@@ -404,11 +405,12 @@ const PinWindow = () => {
   const boundsAt = (b, zoom) => ({ bounds: b, zoom });
 
   // A restack elsewhere on the edge moves this thumbnail to a new slot.
-  useEffect(() => window.electron?.pin?.onSlot?.((slot) => {
+  const moveToSlot = useEvent((slot) => {
     const s = sizeRef.current;
     if (!dockRef.current || peekRef.current.open || !s) return;
     animateTo(boundsAt(slot, slot.width / s.width), DOCK_ANIM_MS);
-  }), []);
+  });
+  useEffect(() => window.electron?.pin?.onSlot?.(moveToSlot), [moveToSlot]);
 
   // Double-click: dock as a thumbnail, or return to where it was.
   const toggleDock = async () => {

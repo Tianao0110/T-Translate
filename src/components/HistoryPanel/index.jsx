@@ -1,6 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, useRef, memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import i18n from '../../i18n.js';
 import {
   Clock, Search, Trash2, Copy, Star,
   Calendar, ChevronDown, ChevronRight, LayoutGrid,
@@ -160,7 +159,7 @@ const HistoryCard = memo(({
 HistoryCard.displayName = 'HistoryCard';
 
 const HistoryPanel = ({ showNotification }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   // Month-group labels go through dayjs formats in the UI locale.
   useEffect(() => {
@@ -389,7 +388,7 @@ const HistoryPanel = ({ showNotification }) => {
       return lang === 'zh' ? date.format('YYYY年MM月') : date.format('MMM YYYY');
     }
     return key;
-  }, [t]);
+  }, [t, i18n.language]);
 
   const toggleGroup = useCallback((title) => {
     setExpandedGroups(prev => {
@@ -492,7 +491,7 @@ const HistoryPanel = ({ showNotification }) => {
     };
     reader.readAsText(file);
     e.target.value = null;
-  }, [importHistory, notify]);
+  }, [importHistory, notify, t]);
 
   const handleSort = useCallback((key) => {
     setSortConfig(prev => ({
@@ -635,7 +634,7 @@ const HistoryPanel = ({ showNotification }) => {
       )}
     </div>
   ), [expandedGroups, selectMode, sortConfig, selectedIds, debouncedSearch, favoriteIds,
-      toggleGroup, handleSort, toggleSelect, handleCopy, handleRestore, handleFavorite, removeFromHistory]);
+      toggleGroup, handleSort, toggleSelect, handleCopy, handleRestore, handleFavorite, removeFromHistory, getGroupTitle, t]);
 
   const renderContent = () => {
     if (filteredHistory.length === 0) {

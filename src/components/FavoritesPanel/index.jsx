@@ -388,7 +388,7 @@ const FavoriteCard = ({
 
 const FavoritesPanel = ({ showNotification }) => {
   const { t, i18n } = useTranslation();
-  const notify = showNotification || (() => {});
+  const notify = useCallback((msg, type) => showNotification?.(msg, type), [showNotification]);
 
   useEffect(() => {
     dayjs.locale(i18n.language === 'zh' ? 'zh-cn' : 'en');
@@ -719,7 +719,7 @@ const FavoritesPanel = ({ showNotification }) => {
       folderId: isStyleReference ? 'style_library' : null
     });
     notify(isStyleReference ? t('favorites.movedToStyle') : t('favorites.movedFromStyle'), 'success');
-  }, [updateFavoriteItem, notify]);
+  }, [updateFavoriteItem, notify, t]);
 
   const handleDelete = useCallback(async (itemId) => {
     if (!(await confirm(t('favorites.deleteConfirm')))) return;

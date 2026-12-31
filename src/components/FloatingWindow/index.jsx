@@ -19,6 +19,7 @@ import ListenLevel from './ListenLevel.jsx';
 import { getUnderstandAction } from '../../config/ai-actions.js';
 import { resolveActionLabel } from '../../ai/ai-action-runner.js';
 import createLogger from '../../core/logger.js';
+import useEvent from '../../core/use-event.js';
 import './styles.css';
 
 const logger = createLogger('FloatingWindow');
@@ -102,6 +103,10 @@ const FloatingWindow = () => {
     refreshListen();
   }, [listenMode, refreshListen]);
 
+  // For the listeners registered once below.
+  const captureFromKey = useEvent(() => captureAndTranslate());
+  const reloadSettings = useEvent(() => loadSettings());
+
   // Service-layer notifications (e.g. OCR engine fallback) bubble up via session store
   useEffect(() => {
     if (notification) {
@@ -168,7 +173,7 @@ const FloatingWindow = () => {
   }, [floatingOpacity]);
 
   useEffect(() => {
-    loadSettings();
+    reloadSettings();
 
     // Theme: prefer the IPC sync handshake, fall back to store, then localStorage
     const loadTheme = async () => {
@@ -242,7 +247,7 @@ const FloatingWindow = () => {
           s.clearChildPanes();
           s.clear();
         } else {
-          captureAndTranslate();
+          captureFromKey();
         }
       } else if (e.key === 'h' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
@@ -308,7 +313,7 @@ const FloatingWindow = () => {
     if (window.electron?.floatingWindow?.onSettingsChanged) {
       unsubscribeSettings = window.electron.floatingWindow.onSettingsChanged((newSettings) => {
         // This channel carries the window's UI settings.
-        loadSettings();
+        reloadSettings();
         // A model pack may have just landed: re-ask.
         refreshListen();
         const newTheme = newSettings?.interface?.theme;
@@ -341,7 +346,7 @@ const FloatingWindow = () => {
       if (unsubscribeTheme) unsubscribeTheme();
       if (boundsInterval) clearInterval(boundsInterval);
     };
-  }, []);
+  }, [captureFromKey, reloadSettings, refreshListen]);
 
   useEffect(() => {
     if (contentRef.current) {
@@ -710,15 +715,6 @@ const FloatingWindow = () => {
     return () => window.removeEventListener('mousemove', onMove);
   }, [stickyPassThrough]);
 
-  const toggleHistoryPanel = useCallback(async () => {
-    if (showHistoryPanel) {
-      setShowHistoryPanel(false);
-    } else {
-      await loadHistory();
-      setShowHistoryPanel(true);
-    }
-  }, [showHistoryPanel]);
-
   const loadHistory = useCallback(async () => {
     try {
       const history = await window.electron?.floatingWindow?.getHistory?.(20);
@@ -728,6 +724,15 @@ const FloatingWindow = () => {
       setHistoryItems([]);
     }
   }, []);
+
+  const toggleHistoryPanel = useCallback(async () => {
+    if (showHistoryPanel) {
+      setShowHistoryPanel(false);
+    } else {
+      await loadHistory();
+      setShowHistoryPanel(true);
+    }
+  }, [showHistoryPanel, loadHistory]);
 
   const selectHistoryItem = useCallback((item) => {
     if (item.translated) {
