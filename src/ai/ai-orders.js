@@ -10,6 +10,9 @@ import { splitSentences } from '../document/sentence-breaks.js';
 // Mentions an AI, a summary or instructions at all.
 const CUE = /\b(?:ai|llms?|(?:chat)?gpt|claude|gemini|assistant|chatbot|language model|prompts?|instructions?|summar\w+|overview|machine[- ]read\w*)\b|\bsystem\s*[:：]|<\/?(?:system|user|assistant|instructions?)\b|人工智能|大模型|语言模型|机器人|机器阅读|助手|提示词|指令|总结|摘要/i;
 
+// Used on its own to pick pages worth a closer look (document/pdf-layer.js).
+export const mentionsAi = (text) => CUE.test(text);
+
 const MAX_CHARS = 1500;
 const AT_ONCE = 4;
 
@@ -51,7 +54,7 @@ export async function takeOutOrders(paragraphs, chat) {
 
   const kept = [...paragraphs];
   const skipped = [];
-  const cued = paragraphs.map((text, index) => ({ text, index })).filter(({ text }) => CUE.test(text));
+  const cued = paragraphs.map((text, index) => ({ text, index })).filter(({ text }) => mentionsAi(text));
   await each(cued, async ({ text, index }) => {
     const whole = await isOrder(text);
     const sentences = splitSentences(text);

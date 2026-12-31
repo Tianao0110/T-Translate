@@ -242,6 +242,8 @@ const DocumentTranslator = ({
         // Scanned pages are read in the main-process stack.
         ocrRecognize: (image) => Promise.resolve(translationService.ocr.recognize(image))
           .catch(() => ({ success: false, error: 'OCR unavailable' })),
+        // Text layers are compared with their pages on this machine only.
+        readLocally: (image) => translationService.ocr.recognize(image, { engine: 'rapid-ocr' }),
         detectLanguages: (texts, lang) => translationService.detectLanguages(texts, lang),
         layoutAnalyze: layout?.usable ? (image) => window.electron.ocr.analyzeLayout(image) : undefined,
         onProgress: setParseProgress,

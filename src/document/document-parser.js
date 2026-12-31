@@ -9,6 +9,8 @@ import { splitSentences } from './sentence-breaks.js';
 import { htmlToParagraphs } from './html-blocks.js';
 import { markDocx, markHtml, markMarkdown, splitHidden } from './hidden-text.js';
 import { inspectPage } from './pdf-ink.js';
+import { compareLayer, pagesToRead } from './pdf-layer.js';
+import { mentionsAi } from '../ai/ai-orders.js';
 import { stripInvisible } from '../stack/model-input.js';
 import { packDocx, paragraph, run, table } from './docx-writer.js';
 import defaults from '../../electron/shared/settings-defaults.json';
@@ -567,8 +569,47 @@ function withHiddenPages(paragraphs, unseen) {
   return out;
 }
 
+// A page whose layer is most of its text is a scan; on any other page text
+// behind a picture is odd enough to be read every time.
+const SCAN_SHARE = 0.5;
+const MAX_LAYER_READS = 20;
+
+// Reads the pictures behind text layers and moves what they do not show from
+// the page's shown text to its hidden text. readLocally: OCR on this machine
+// only, nobody asked for these pages to be read. Returns whether OCR's text
+// replaced a page's own.
+async function checkLayers(pdf, { pages, seenByPage, unseen, readLocally, onProgress }) {
+  const layered = pages.filter((entry) => entry.layout && seenByPage.get(entry.page)?.layer.length)
+    .map((entry) => ({ entry, page: entry.page, seen: seenByPage.get(entry.page) }))
+    .map((p) => ({ ...p, text: p.seen.layer.map((item) => item.str).join(' ') }));
+  const odd = layered.filter(({ seen }) => seen.layer.length < seen.shown.length * SCAN_SHARE).map((p) => p.page);
+  const chosen = [...new Set([...odd, ...pagesToRead(layered, mentionsAi)])].slice(0, MAX_LAYER_READS);
+  let replacedAny = false;
+  for (const number of chosen) {
+    onProgress?.({ page: number, total: pdf.numPages, ocr: true });
+    const page = await pdf.getPage(number);
+    const read = await ocrPdfPage(page, readLocally);
+    const { entry, seen } = layered.find((p) => p.page === number);
+    const verdict = read && compareLayer(seen.layer, read);
+    if (!verdict?.foreign.length) continue;
+    const foreign = new Set(verdict.foreign);
+    const shown = seen.shown.filter((item) => !foreign.has(item));
+    const hidden = [...seen.hidden, ...verdict.foreign];
+    unseen.set(number, { layout: unseen.get(number)?.layout || entry.layout, hidden: readPageLayout(hidden, page.view) });
+    if (verdict.replaced) {
+      delete entry.layout;
+      delete entry.blocks;
+      entry.text = read;
+      replacedAny = true;
+    } else {
+      entry.layout = readPageLayout(shown, page.view);
+    }
+  }
+  return replacedAny;
+}
+
 async function parsePDF(file, options = {}) {
-  const { password, maxCharsPerSegment = DEFAULT_SEGMENT_CHARS, filters = {}, ocrRecognize, onProgress } = options;
+  const { password, maxCharsPerSegment = DEFAULT_SEGMENT_CHARS, filters = {}, ocrRecognize, readLocally, onProgress } = options;
   let { layoutAnalyze } = options;
 
   const pdf = await openPdf(file, password);
@@ -576,8 +617,9 @@ async function parsePDF(file, options = {}) {
 
   const pages = [];
   const viewports = new Map();
-  // page -> { text, hidden }: its whole text layer, and what the page does not show.
+  // page -> { layout, hidden }: its whole text layer, and what the page does not show.
   const unseen = new Map();
+  const seenByPage = new Map();
   let anyInk = false;
   let usedOcr = false;
   let usedLayout = false;
@@ -590,6 +632,7 @@ async function parsePDF(file, options = {}) {
     viewports.set(i, page.getViewport({ scale: 1 }));
     const seen = await inspectPage(page, textContent.items, { intent: PARSE_RENDER_INTENT, scaleFor: clampedPdfScale })
       .catch((e) => logger.warn(`Page ${i} could not be drawn, its text is taken as shown:`, e?.message));
+    if (seen) seenByPage.set(i, seen);
     if (seen?.shown.length) anyInk = true;
     if (seen?.hidden.length) unseen.set(i, { layout, hidden: readPageLayout(seen.hidden, page.view) });
     const shownLayout = seen?.hidden.length ? readPageLayout(seen.shown, page.view) : layout;
@@ -624,6 +667,8 @@ async function parsePDF(file, options = {}) {
   if (!anyInk) {
     for (const entry of pages) if (unseen.has(entry.page)) entry.layout = unseen.get(entry.page).layout;
     unseen.clear();
+  } else if (readLocally && await checkLayers(pdf, { pages, seenByPage, unseen, readLocally, onProgress })) {
+    usedOcr = true;
   }
   const paragraphs = withHiddenPages(buildParagraphs(pages), unseen);
 
