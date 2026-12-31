@@ -1136,7 +1136,15 @@ function pairCells(cells, translated) {
 
 // Bilingual Markdown: headings as #, table rows as a table (original over
 // translation in each cell), paragraphs as quoted original + translation.
-function exportMarkdown(segments, includeSkipped) {
+// Text for a Markdown file with nothing in it that a viewer loads by itself:
+// an image, or a tag that carries an address. A translation could hold one
+// made up on the way, with the document's own words in the address
+// (docs/design/renderer.md §5). Links stay, they wait for a click.
+const LOADS = /<(?=[a-z][\w:-]*[\s/]+[^>\s]|(?:style|script|link|svg|base|meta)\b)/gi;
+const inertMarkdown = (text) => (text || '').replace(/!\[/g, '!\\[').replace(LOADS, '&lt;');
+
+function exportMarkdown(source, includeSkipped) {
+  const segments = source.map((s) => ({ ...s, original: inertMarkdown(s.original), translated: inertMarkdown(s.translated) }));
   const out = [];
   const oneLine = (text) => (text || '').replace(/\s*\n\s*/g, ' ');
   for (const block of exportBlocks(segments, includeSkipped)) {
