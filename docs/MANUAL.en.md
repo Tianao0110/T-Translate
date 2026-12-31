@@ -7,7 +7,7 @@ This guide ships with the app and can be read offline under Settings → User Gu
 ### 0.1 Install and first launch
 
 - Double-click the installer. You can pick the install folder.
-- Uninstalling keeps your settings, history and downloaded models; they are back after a reinstall.
+- Uninstalling asks whether to keep your data (settings, history, downloaded models). Keep it and it is back after a reinstall; choose not to and all of it is deleted for good.
 - After installing, right-clicking a .pdf, .docx or .txt file shows "Translate with T-Translate", which opens the file for translation straight away.
 - The first launch shows a one-page tour. Click "Get started" to enter the main window.
 - Google Translate works right away and needs the internet. To translate without the internet, put the built-in model file into the models folder (chapter 5), or run LM Studio or Ollama on this computer. If the translation panel says no translation source is available, click "Set up".
@@ -540,7 +540,7 @@ The common items in `data`:
 
 ### 7.2 Backup and moving
 
-- **Uninstalling and upgrading keep your data**: both folders are preserved and picked up again after a reinstall.
+- **Upgrading keeps your data**. Uninstalling asks first: keep it and both folders stay, ready for a reinstall; choose not to and they are deleted too.
 - **Moving to another computer**: do not copy the `data` folder. History and API keys are encrypted with this computer's system key and cannot be opened elsewhere. Use the three exports instead:
 - Settings → Privacy → Data management: "Export Migration Pack" writes a JSON file with settings, glossary, favorites and custom languages; "Import Migration Pack" on the new computer. API keys are not included and must be entered again.
 - "Export" on the History page writes history to JSON; "Import" on the new computer.
