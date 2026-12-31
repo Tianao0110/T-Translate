@@ -24,6 +24,20 @@ describe('version_number filter', () => {
   });
 });
 
+describe('file_path filter', () => {
+  it('leaves everything else that has a slash alone', () => {
+    for (const text of ['</text>', '<br/>', 'and/or', '60 km/h', '5 mg/kg/day', '1/2 cup', '3/4.5mm', '12/31/2026', 'TCP/IP', 'he/she', '24/7', 'N/A', 'f(x)/g(x)', 'image/png', 'HTTP/1.1', '每秒5米/秒']) {
+      expect(matches('file_path', text), text).toEqual([]);
+    }
+  });
+
+  it('catches whole paths, without the full stop after them', () => {
+    expect(matches('file_path', 'Copy ~/notes/todo.md from /var/log/app. Then run ./build.sh')).toEqual(['~/notes/todo.md', '/var/log/app', './build.sh']);
+    expect(matches('file_path', 'see src/stack/service.js, (/etc/hosts), 打开/etc/hosts文件')).toEqual(['src/stack/service.js', '/etc/hosts', '/etc/hosts']);
+    expect(matches('file_path', 'in C:\\Program Files\\App\\today.txt every night, D:\\ is full')).toEqual(['C:\\Program Files\\App\\today.txt', 'D:\\']);
+  });
+});
+
 describe('the other default filters still fire', () => {
   it('url, email and hex colour', () => {
     expect(matches('url', 'see https://example.com/docs now')).toEqual(['https://example.com/docs']);

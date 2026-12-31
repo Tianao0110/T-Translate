@@ -123,6 +123,14 @@ function resolveSystemPrompt(provider, template, targetLang, custom = null) {
 const SKIP_AFTER_FAILURES = 3;
 const SKIP_FOR_MS = 60 * 1000;
 
+// A placeholder the model did not copy as it was: other brackets or none
+// ("[url_0]"), or its name translated ("【文件路径0】").
+function restoreAltered(text, placeholder, original) {
+  const [, name, index] = /^⟦(.+)_(\d+)⟧$/.exec(placeholder);
+  const altered = new RegExp(`[⟦【〖[［]\\s*${name}[_ ]?${index}\\s*[⟧】〗\\]］]|${name}_${index}(?!\\d)|[⟦【〖][^⟦⟧【】〖〗\\n\\d]{1,20}${index}\\s*[⟧】〗]`, 'gu');
+  return text.replace(altered, () => original);
+}
+
 export class TranslationService {
   /**
    * @param {object} deps
@@ -266,7 +274,8 @@ export class TranslationService {
     let result = text;
     for (const [placeholder, original] of protectedMap) {
       // split/join avoids re-interpreting regex special chars in placeholder
-      result = result.split(placeholder).join(original);
+      const restored = result.split(placeholder).join(original);
+      result = restored === result ? restoreAltered(result, placeholder, original) : restored;
     }
 
     return result;

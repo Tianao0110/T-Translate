@@ -5,6 +5,20 @@
 
 // No logger import here: this file is also bundled into the main-process stack.
 
+// Paths, and only those: "and/or", "km/h", "1/2", dates and "</b>" have
+// slashes too, and what is protected is not translated.
+const FILE_PATH = new RegExp([
+  // From the root or home, at the start of a word: /etc/hosts, ~/notes/a.md
+  String.raw`(?<![\p{L}\p{N}_<>/.~:)\]-])~?(?:/[\w.-]*[\w-])+/?`,
+  // The same right after a CJK character, from two steps on
+  String.raw`(?<=[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af])(?:/[\w.-]*[\w-]){2,}/?`,
+  // From here: ./build, ../lib/a, src/stack/service.js
+  String.raw`(?<![\w/.-])\.{1,2}(?:/[\w.-]*[\w-])+/?`,
+  String.raw`(?<![\w/.-])(?:[\w-][\w.-]*/)+[\w.-]*\.[A-Za-z]\w{0,7}(?![\w/])`,
+  // Windows: folders may have spaces, the last part may not
+  String.raw`(?<![A-Za-z])[A-Za-z]:\\(?:[^\\/:*?"<>|\r\n]{1,60}\\)*(?:[\w.-]*[\w-])?`,
+].join('|'), 'gu');
+
 // Each filter: { name, pattern (RegExp, MUST be /g), description, enabled }.
 const DEFAULT_FILTERS = [
   {
@@ -39,7 +53,7 @@ const DEFAULT_FILTERS = [
   },
   {
     name: 'file_path',
-    pattern: /(?:\/[\w.-]+)+\/?|[A-Z]:\\[\w\\.-]+/g,
+    pattern: FILE_PATH,
     description: '文件路径',
     enabled: true,
   },

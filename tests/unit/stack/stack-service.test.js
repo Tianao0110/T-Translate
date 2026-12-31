@@ -195,6 +195,15 @@ describe('stack TranslationService', () => {
     });
   });
 
+  it('puts protected text back where the model altered its marker', async () => {
+    const answers = { '1': '打开【网址 0】和[url_1]', '2': '版本 version_number_0 见图【图12】' };
+    configureRuntime({ fetch: vi.fn(async (_url, init) => reply(init, JSON.parse(init.body).messages.at(-1).content.includes('Open') ? answers['1'] : answers['2'])) });
+    const svc = makeService(makeFakeL2());
+    await svc.init(SETTINGS);
+    expect((await svc.translate('Open https://a.example/x and https://b.example/y', { targetLang: 'zh' })).text).toBe('打开https://a.example/x和https://b.example/y');
+    expect((await svc.translate('Version v1.2.3, see figure 12', { targetLang: 'zh' })).text).toBe('版本 v1.2.3 见图【图12】');
+  });
+
   it('a turn marker in the text never reaches the model and comes back in place', async () => {
     const fetchMock = vi.fn(async (_url, init) => {
       const sent = JSON.parse(init.body).messages.at(-1).content;
