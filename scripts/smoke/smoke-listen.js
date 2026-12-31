@@ -273,8 +273,8 @@ async function main() {
       hqRun.ev.partials.length > 0,
       `${hqRun.ev.partials.length} partials, load ${hqRun.loadMs}ms, finals ${median(hqRun.finalLatencies)}ms after the audio`
     );
-    // Three stalls mark the host unhealthy: its finals must come from SenseVoice.
-    for (let i = 0; i < 3; i++) host.tengine.emit({ engine: 'llm-asr', host: 'llm-asr', kind: 'request', at: Date.now(), stop: 'stall', genTokens: 0 });
+    // Three separate stalls mark the host unhealthy: its finals must come from SenseVoice.
+    for (let i = 0; i < 3; i++) host.tengine.emit({ engine: 'llm-asr', host: 'llm-asr', kind: 'request', at: Date.now() - (2 - i) * 5000, stop: 'stall', genTokens: 0 });
     const sick = await runSession('高精度定稿（语音宿主不可用）');
     const sickFell = hqFallbacks();
     step(
