@@ -507,21 +507,19 @@ async function generate({ packId = null, file = null, kind = 'generate', system 
   return { promise, cancel: g.cancel, reqId: g.reqId, trial: target.trial };
 }
 
-// Ghost-text compose (llm/compose.js) runs on the general text model only:
-// a translation-only pack cannot continue free text.
+// Ghost-text compose (llm/compose.js) runs on an installed general text
+// model only: a translation-only pack cannot continue free text.
 async function composeUsable() {
-  if (!deps) return { usable: false, reason: 'no-model' };
+  if (!deps) return false;
   if (!deps.packs.status()) await deps.packs.scan();
   const sel = selected();
-  if (!sel || sel.status !== 'ready') return { usable: false, reason: 'no-model' };
-  if (sel.role !== LLM_ROLE_GENERAL) return { usable: false, reason: 'mt-model' };
-  return { usable: true, reason: null };
+  return !!sel && sel.status === 'ready' && sel.role === LLM_ROLE_GENERAL;
 }
 
 // Resolves with { promise, cancel }; the promise gives the text to show
 // after `text`, '' when the model is not sure or cannot run.
 async function compose(text) {
-  const req = (await composeUsable()).usable ? composeRequest(text) : null;
+  const req = (await composeUsable()) ? composeRequest(text) : null;
   if (!req) return { promise: Promise.resolve(''), cancel: () => {} };
   const g = await generate({ kind: 'compose', prompt: req.prompt, compose: { fragment: req.fragment, minProb: COMPOSE_MIN_PROB }, maxTokens: COMPOSE_MAX_TOKENS });
   return {
@@ -533,10 +531,8 @@ async function compose(text) {
 // Loads the general model ahead of the first compose (the source box got
 // focus with compose on). Failures surface on the request itself.
 async function composeWarm() {
-  const u = await composeUsable();
-  if (!u.usable || policy.state().unhealthy) return u;
+  if (!(await composeUsable()) || policy.state().unhealthy) return;
   ensureLoaded({}).catch((e) => deps.logger?.warn?.(`compose warm-up failed: ${e.code || e.message}`));
-  return u;
 }
 
 async function unload(reason = 'manual') {
@@ -626,7 +622,6 @@ module.exports = {
   ensureLoaded,
   generate,
   compose,
-  composeUsable,
   composeWarm,
   unload,
   probe,

@@ -280,17 +280,6 @@ describe('llm manager', () => {
 describe('compose', () => {
   const mtDoor = () => ({ store: fakeStore({ 'settings.llm.pack': 'unlisted:Hy-MT-9B.gguf', 'settings.llm.allowUnlistedModels': true }), packs: fakePacks({ unlisted: ['Hy-MT-9B.gguf'], door: () => true }) });
 
-  it('is usable on the general model only', async () => {
-    boot();
-    expect(await manager.composeUsable()).toEqual({ usable: true, reason: null });
-    manager.reset();
-    boot(mtDoor());
-    expect(await manager.composeUsable()).toEqual({ usable: false, reason: 'mt-model' });
-    manager.reset();
-    boot({ packs: fakePacks({ ready: false }) });
-    expect((await manager.composeUsable()).reason).toBe('no-model');
-  });
-
   it('sends the text before the trailing space and shows the next whole word', async () => {
     const adapter = fakeAdapter();
     adapter.generate.mockImplementation(() => ({ reqId: 'c1', promise: Promise.resolve({ text: ' you have', stop: 'unsure', stopPiece: ' any' }), cancel: vi.fn() }));
@@ -303,14 +292,16 @@ describe('compose', () => {
     expect(req.prompt.endsWith('Let me know if')).toBe(true);
   });
 
-  it('never runs on a translation-only model or for text it cannot continue', async () => {
-    const { adapter } = boot(mtDoor());
+  it('never runs on a translation-only model, without a model, or for text it cannot continue', async () => {
+    const mt = boot(mtDoor());
     expect(await (await manager.compose('Let me know if ')).promise).toBe('');
     manager.reset();
-    const b = boot();
+    const none = boot({ packs: fakePacks({ ready: false }) });
+    expect(await (await manager.compose('Let me know if ')).promise).toBe('');
+    manager.reset();
+    const general = boot();
     expect(await (await manager.compose('这是中文')).promise).toBe('');
-    expect(adapter.generate).not.toHaveBeenCalled();
-    expect(b.adapter.generate).not.toHaveBeenCalled();
+    for (const b of [mt, none, general]) expect(b.adapter.generate).not.toHaveBeenCalled();
   });
 
   it('a cancelled request shows nothing', async () => {
@@ -322,7 +313,7 @@ describe('compose', () => {
 
   it('warm-up loads the general model ahead of typing', async () => {
     const { adapter } = boot();
-    expect((await manager.composeWarm()).usable).toBe(true);
+    await manager.composeWarm();
     await vi.waitFor(() => expect(adapter.load).toHaveBeenCalledTimes(1));
   });
 });
