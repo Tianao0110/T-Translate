@@ -98,11 +98,12 @@ export default function useAiActions(surface, attachResult) {
   // Surfaces that share one slot between the source text and a result.
   const collapse = useCallback(() => setExpandedId(null), []);
 
-  // First click runs the action, later clicks fold its result away and back.
+  // First click runs the action, later clicks fold its result away and back;
+  // context.keepOrders runs it again on the whole text.
   const toggle = useCallback(async (action, context) => {
     const cached = results[action.id];
     // Identity is the passage and the language it was answered in.
-    if (cached && cached.sourceText === context.sourceText
+    if (!context.keepOrders && cached && cached.sourceText === context.sourceText
         && cached.targetLanguage === context.targetLanguage) {
       setExpandedId(expandedId === action.id ? null : action.id);
       return { success: true, content: cached.content };
@@ -122,6 +123,7 @@ export default function useAiActions(surface, attachResult) {
             content: result.content,
             path: result.path,
             provider: result.provider || '',
+            skipped: result.skipped || [],
           },
         }));
         setExpandedId(action.id);

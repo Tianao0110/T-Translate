@@ -2,8 +2,9 @@
 
 import { useTranslation } from 'react-i18next';
 import { ClipboardList, Copy, X } from 'lucide-react';
+import SkippedOrders from '../shared/SkippedOrders.jsx';
 
-const DigestPage = ({ digest, wholeDoc, paragraphCount, noteCount, onCopy, onClose }) => {
+const DigestPage = ({ digest, wholeDoc, paragraphCount, noteCount, skipped, busy, onKeepSkipped, onCopy, onClose }) => {
   const { t } = useTranslation();
   return (
     <div className="dt-digest-page">
@@ -33,7 +34,10 @@ const DigestPage = ({ digest, wholeDoc, paragraphCount, noteCount, onCopy, onClo
           </button>
         </span>
       </div>
-      <div className="dt-digest-body">{digest}</div>
+      <div className="dt-digest-body">
+        {digest}
+        <SkippedOrders skipped={skipped} onKeep={onKeepSkipped} disabled={busy} />
+      </div>
     </div>
   );
 };

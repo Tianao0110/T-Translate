@@ -5,6 +5,8 @@
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
 import { digestNotes, sectionStartIds, LOCAL_BUDGET, ONLINE_BUDGET } from '../../document/digest-batches.js';
 import { runAiAction } from '../../ai/ai-action-runner.js';
+import { takeOutOrders } from '../../ai/ai-orders.js';
+import translationService from '../../translation/stack-client.js';
 import { getAiAction, DOCUMENT_SUMMARY } from '../../config/ai-actions.js';
 import { STATUS } from './segment-status.js';
 
@@ -18,6 +20,8 @@ export default function useDocumentDigest({
   // Whether it was built from every paragraph.
   const [wholeDoc, setWholeDoc] = useState(false);
   const [running, setRunning] = useState(false);
+  // What the summary on screen left out because it speaks to an AI.
+  const [skipped, setSkipped] = useState([]);
 
   // The tab, 'segments' or 'digest'; each keeps its own scroll position.
   const [tab, setTab] = useState('segments');
@@ -46,8 +50,8 @@ export default function useDocumentDigest({
   );
 
   // One summary over texts keyed by paragraph id, in document order. Resolves
-  // to whether there is one.
-  const run = async (action, textById, whole) => {
+  // to whether there is one. leftOut: shown under it.
+  const run = async (action, textById, whole, leftOut = []) => {
     if (!action || running) return false;
     const sectionStarts = sectionStartIds(outline);
     const items = segments
@@ -75,6 +79,7 @@ export default function useDocumentDigest({
       }
       setDigest(result.content);
       setWholeDoc(whole);
+      setSkipped(leftOut);
       switchTab('digest');
       scrollRef.current.digest = 0;
       return true;
@@ -87,28 +92,46 @@ export default function useDocumentDigest({
   const digestSoFar = () => run(getAiAction('digest'), notes, false);
 
   // A local model summarizes the original paragraphs directly; others explain
-  // every paragraph first, then summarize those explanations.
-  const summarizeAll = async () => {
+  // every paragraph first, then summarize those explanations. What speaks to
+  // an AI stays out unless keepOrders.
+  const summarizeAll = async ({ keepOrders = false } = {}) => {
+    if (running) return;
+    const docToken = docTokenRef.current;
+    let texts = explainable.map((s) => s.original);
+    let leftOut = [];
+    if (!keepOrders) {
+      setRunning(true);
+      try {
+        const checked = await takeOutOrders(texts, (messages, options) => translationService.chatCompletion(messages, options));
+        texts = checked.kept;
+        leftOut = checked.skipped.map((s) => s.text);
+      } finally {
+        setRunning(false);
+      }
+      if (docToken !== docTokenRef.current) return;
+    }
+
     if (capabilities.textLocal) {
-      const originals = Object.fromEntries(explainable.map((s) => [s.id, s.original]));
-      if (await run(DOCUMENT_SUMMARY, originals, true)) onDone();
+      const originals = Object.fromEntries(explainable.map((s, i) => [s.id, texts[i]]));
+      if (await run(DOCUMENT_SUMMARY, originals, true, leftOut)) onDone();
       return;
     }
 
-    const docToken = docTokenRef.current;
-    const todo = explainable.filter((s) => !notes[s.id]).length;
+    const wanted = explainable.map((s, i) => ({ ...s, original: texts[i] })).filter((s) => s.original);
+    const todo = wanted.filter((s) => !notes[s.id]).length;
     if (todo > 0) {
       const ok = await confirm(t('documentTranslator.summarizeAllConfirm', { count: todo }), { danger: false });
       if (!ok || docToken !== docTokenRef.current) return;
     }
 
-    const outcome = await explainAll(explainable, { concurrency });
+    const outcome = await explainAll(wanted, { concurrency });
     if (!outcome) return;
-    const total = explainable.length;
-    const covered = explainable.filter((s) => outcome.notes[s.id]).length;
+    const total = wanted.length;
+    const covered = wanted.filter((s) => outcome.notes[s.id]).length;
     if (!covered) return;
     if (covered < total) notify(t('documentTranslator.summarizeAllPartial', { done: covered, total }), 'warning');
-    if (await run(getAiAction('digest'), outcome.notes, covered === total)) onDone();
+    const wantedNotes = Object.fromEntries(wanted.map((s) => [s.id, outcome.notes[s.id]]));
+    if (await run(getAiAction('digest'), wantedNotes, covered === total, leftOut)) onDone();
   };
 
   // Seats a summary saved with the document, unless there is one already.
@@ -117,7 +140,10 @@ export default function useDocumentDigest({
     setDigest(saved);
     setWholeDoc(!!whole);
   };
-  const close = useCallback(() => setDigest(null), []);
+  const close = useCallback(() => {
+    setDigest(null);
+    setSkipped([]);
+  }, []);
 
-  return { digest, wholeDoc, running, explainable, showDigest, switchTab, digestSoFar, summarizeAll, restore, close };
+  return { digest, wholeDoc, skipped, running, explainable, showDigest, switchTab, digestSoFar, summarizeAll, restore, close };
 }

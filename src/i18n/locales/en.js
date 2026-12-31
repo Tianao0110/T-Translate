@@ -1247,6 +1247,8 @@ const en = {
     noUnderstandAction: "No understanding action available",
     failed: "AI action failed",
     emptyResult: "The model returned nothing",
+    skippedOrders: "Left out {{count}} places that seem written for an AI",
+    showSkipped: "Show", hideSkipped: "Hide", keepSkipped: "Summarize anyway",
     resultTitle: "AI Result",
     sendsCapture: "sends this screenshot to the vision model",
     readFromCapture: "Read from the screenshot by a vision model",

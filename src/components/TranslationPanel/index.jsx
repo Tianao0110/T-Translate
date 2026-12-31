@@ -22,9 +22,11 @@ import { PRIVACY_MODES, TRANSLATION_STATUS, LANGUAGES } from '../../config/const
 import { useTTS, useTermCheck, useStyleRewrite, useSaveModal, useInputCompletion, useProofread } from './hooks';
 import { canProofread } from './hooks/use-proofread.js';
 import useAiActions from '../../ai/use-ai-actions.js';
+import { getAiAction } from '../../config/ai-actions.js';
 import { resolveActionLabel } from '../../ai/ai-action-runner.js';
 import AiActionIcon from '../shared/AiActionIcon.jsx';
 import OneTimeHint from '../shared/OneTimeHint.jsx';
+import SkippedOrders from '../shared/SkippedOrders.jsx';
 import useOnboarding from '../../core/use-onboarding.js';
 import useEvent from '../../core/use-event.js';
 
@@ -152,7 +154,7 @@ const TranslationPanel = ({ showNotification, screenshotData, onScreenshotProces
 
   const aiResult = ai.expandedFor(currentTranslation.sourceText, currentTranslation.targetLanguage);
 
-  const runAiActionFromPanel = useCallback(async (action) => {
+  const runAiActionFromPanel = useCallback(async (action, keepOrders = false) => {
     const result = await ai.toggle(
       action,
       {
@@ -161,6 +163,7 @@ const TranslationPanel = ({ showNotification, screenshotData, onScreenshotProces
         sourceLanguage: currentTranslation.sourceLanguage,
         targetLanguage: currentTranslation.targetLanguage,
         imageData: captureImage,
+        keepOrders,
       }
     );
     if (!result.success) notify(result.error, 'error');
@@ -650,6 +653,11 @@ const TranslationPanel = ({ showNotification, screenshotData, onScreenshotProces
             <div className="panel-ai">
               <div className="panel-ai-label">{aiResult.label}</div>
               <div className="panel-ai-text">{aiResult.content}</div>
+              <SkippedOrders
+                skipped={aiResult.skipped}
+                disabled={!!ai.runningId}
+                onKeep={() => runAiActionFromPanel(getAiAction(aiResult.actionId), true)}
+              />
             </div>
           )}
 

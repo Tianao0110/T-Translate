@@ -12,11 +12,12 @@ import { resolveOverlaps } from '../../floating/pane-layout.js';
 import ChildPane from './ChildPane.jsx';
 import AiActionIcon from '../shared/AiActionIcon.jsx';
 import AiBadge from '../shared/AiBadge.jsx';
+import SkippedOrders from '../shared/SkippedOrders.jsx';
 import useAiActions from '../../ai/use-ai-actions.js';
 import useListenSession from './use-listen-session.js';
 import ListenPanel from './ListenPanel.jsx';
 import ListenLevel from './ListenLevel.jsx';
-import { getUnderstandAction } from '../../config/ai-actions.js';
+import { getAiAction, getUnderstandAction } from '../../config/ai-actions.js';
 import { resolveActionLabel } from '../../ai/ai-action-runner.js';
 import createLogger from '../../core/logger.js';
 import useEvent from '../../core/use-event.js';
@@ -134,7 +135,7 @@ const FloatingWindow = () => {
   }).filter(action => action.id !== autoRunId);
   const aiResult = ai.expandedFor(sourceText, targetLanguage);
 
-  const runAction = useCallback(async (action) => {
+  const runAction = useCallback(async (action, keepOrders = false) => {
     const result = await ai.toggle(
       action,
       {
@@ -143,6 +144,7 @@ const FloatingWindow = () => {
         sourceLanguage: 'auto',
         targetLanguage,
         imageData: pipeline.getLastCaptureImage(sourceText),
+        keepOrders,
       }
     );
     if (!result.success) {
@@ -1099,6 +1101,11 @@ const FloatingWindow = () => {
               <div className="floating-ai">
                 <div className="floating-ai-label">{aiResult.label}</div>
                 {aiResult.content}
+                <SkippedOrders
+                  skipped={aiResult.skipped}
+                  disabled={!!ai.runningId}
+                  onKeep={() => runAction(getAiAction(aiResult.actionId), true)}
+                />
               </div>
             )}
           </div>

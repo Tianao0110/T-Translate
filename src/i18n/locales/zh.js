@@ -1248,6 +1248,8 @@ const zh = {
     noUnderstandAction: "没有可用的理解动作",
     failed: "AI 动作失败",
     emptyResult: "AI 未返回内容",
+    skippedOrders: "略过了 {{count}} 处像是写给 AI 的话，没有写进总结",
+    showSkipped: "查看", hideSkipped: "收起", keepSkipped: "照常总结",
     resultTitle: "AI 结果",
     sendsCapture: "会把这张截图发给视觉模型",
     readFromCapture: "视觉模型读取截图生成",

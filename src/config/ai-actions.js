@@ -48,6 +48,8 @@ const SUMMARIZE = {
   capability: 'text',
   outputLanguage: 'target',
   history: 'attach',
+  // Sentences addressed to an AI are left out first (ai/ai-orders.js).
+  dropsOrders: true,
   trigger: {
     surfaces: ['selection', 'screenshot', 'floating'],
     // Nothing to summarize in scattered content.

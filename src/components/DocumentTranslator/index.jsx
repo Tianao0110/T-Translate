@@ -418,7 +418,7 @@ const DocumentTranslator = ({
               ) : (
                 <button
                   className="dt-btn"
-                  onClick={digest.summarizeAll}
+                  onClick={() => digest.summarizeAll()}
                   disabled={digest.running}
                   title={t(capabilities.textLocal ? 'documentTranslator.summarizeSourceHint' : 'documentTranslator.summarizeAllHint')}
                 >
@@ -588,6 +588,9 @@ const DocumentTranslator = ({
                     wholeDoc={digest.wholeDoc}
                     paragraphCount={digest.explainable.length}
                     noteCount={noteCount}
+                    skipped={digest.skipped}
+                    busy={digest.running}
+                    onKeepSkipped={() => digest.summarizeAll({ keepOrders: true })}
                     onCopy={(text) => copyText(text, t('translation.copied'))}
                     onClose={digest.close}
                   />

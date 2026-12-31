@@ -5,10 +5,11 @@ import { v4 as uuidv4 } from 'uuid';
 import translationService from '../../translation/stack-client.js';
 import ttsManager, { TTS_STATUS } from '../../tts/index.js';
 import AiActionIcon from '../shared/AiActionIcon.jsx';
+import SkippedOrders from '../shared/SkippedOrders.jsx';
 import useAiActions from '../../ai/use-ai-actions.js';
 import { resolveActionLabel, runAiAction } from '../../ai/ai-action-runner.js';
 import { classifyContent } from '../../ai/content-kind.js';
-import { getUnderstandAction } from '../../config/ai-actions.js';
+import { getAiAction, getUnderstandAction } from '../../config/ai-actions.js';
 import createLogger from '../../core/logger.js';
 import useEvent from '../../core/use-event.js';
 import { detectErrorType, ERROR_TYPES, getShortErrorMessage } from '../../core/error-handler.js';
@@ -714,8 +715,8 @@ const SelectionTranslator = () => {
     setShowSource(!showSource || !!aiResult);
   };
 
-  const runAiActionFromCard = async (e, action) => {
-    e.stopPropagation();
+  const runAiActionFromCard = async (e, action, keepOrders = false) => {
+    e?.stopPropagation();
     setShowSource(false);
     const result = await ai.toggle(
       action,
@@ -725,6 +726,7 @@ const SelectionTranslator = () => {
         sourceLanguage: lastResolvedLangsRef.current.sourceLanguage,
         // The configured target, not the resolved one.
         targetLanguage: aiTargetLanguage,
+        keepOrders,
       }
     );
     if (!result.success) setNotice(result.error);
@@ -906,6 +908,11 @@ const SelectionTranslator = () => {
                   <div className="sel-ai">
                     <div className="sel-ai-label">{aiResult.label}</div>
                     <div className="sel-ai-text">{aiResult.content}</div>
+                    <SkippedOrders
+                      skipped={aiResult.skipped}
+                      disabled={!!ai.runningId}
+                      onKeep={() => runAiActionFromCard(null, getAiAction(aiResult.actionId), true)}
+                    />
                   </div>
                 ) : showSource && sourceText ? (
                   <div className="sel-source">{sourceText}</div>

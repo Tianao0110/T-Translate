@@ -1,0 +1,31 @@
+.skipped-orders {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed color-mix(in srgb, currentColor 25%, transparent);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: normal;
+}
+
+.skipped-orders button {
+  margin-left: 8px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.skipped-orders button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.skipped-orders ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  opacity: 0.75;
+}

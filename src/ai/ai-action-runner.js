@@ -10,6 +10,7 @@ import { AI_ACTION_VARS } from '../config/ai-actions.js';
 import { LANGUAGES } from '../config/languages.js';
 import { detectLanguage } from '../core/text.js';
 import { classifyContent } from './content-kind.js';
+import { takeOutOrdersFrom } from './ai-orders.js';
 import createLogger from '../core/logger.js';
 import i18n, { _t } from '../i18n.js';
 
@@ -185,11 +186,16 @@ function normalizeReply(action, result, path) {
 }
 
 // requireChat keeps AI actions off the translate-the-prompt fallback.
+// context.keepOrders: the user asked for the whole text after all.
 async function runTextPath(action, context) {
-  const messages = buildActionMessages(action, context, i18n.language || 'zh', 'text');
+  const chat = (messages, options) => translationService.chatCompletion(messages, options, { requestId: context.requestId });
+  const { text, skipped } = action.dropsOrders && !context.keepOrders
+    ? await takeOutOrdersFrom(context.sourceText, chat)
+    : { text: context.sourceText, skipped: [] };
+  const messages = buildActionMessages(action, { ...context, sourceText: text }, i18n.language || 'zh', 'text');
   if (!messages) return { success: false, error: _t('aiActions.badConfig', '动作配置无效') };
-  const result = await translationService.chatCompletion(messages, { requireChat: true }, { requestId: context.requestId });
-  return normalizeReply(action, result, 'text');
+  const reply = normalizeReply(action, await chat(messages, { requireChat: true }), 'text');
+  return reply.success && skipped.length ? { ...reply, skipped } : reply;
 }
 
 async function runVisionPath(action, context) {
