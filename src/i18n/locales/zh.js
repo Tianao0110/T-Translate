@@ -117,6 +117,7 @@ const zh = {
     ocrProcessing: "正在识别图片中的文字...", dropFile: "释放文件以导入...",
     noTextToSpeak: "没有可朗读的文本", speakFailed: "朗读失败",
     ocrRecognizing: "正在识别文字...", ocrSuccess: "识别成功 ({{engine}})", ocrFailed: "未能识别到文字",
+    suspect: "译文可能不完整，原文里可能夹了写给 AI 的话，请对照原文",
     enterText: "请输入要翻译的内容", notConnected: "LM Studio 未连接，请检查连接或使用离线模式",
     translateFirst: "请先进行翻译", selectStylePrompt: "请选择一个参考风格",
     styleRewriteComplete: "风格改写完成", styleRewriteFailed: "风格改写失败",
@@ -972,7 +973,9 @@ const zh = {
       copy: "复制译文",
       save: "保存",
       cancel: "取消",
-      locate: "在原文页面中查看"
+      locate: "在原文页面中查看",
+      suspect: "译文可能不完整",
+      suspectHint: "译文比原文短很多，原文里可能夹了写给 AI 的话，请对照原文"
     },
     // Page preview (PDF)
     preview: {
@@ -989,6 +992,13 @@ const zh = {
       foundWithNotes: "发现上次的进度（{{count}} 条已译、{{notes}} 段讲解）",
       restore: "恢复进度",
       dismiss: "忽略"
+    },
+    // Text the document does not show
+    hidden: {
+      found: "发现 {{count}} 处页面上看不见的文字，没有翻译，也不会交给 AI",
+      show: "查看",
+      translate: "照常翻译",
+      close: "知道了"
     },
     // Display styles
     displayStyles: {
@@ -1266,6 +1276,7 @@ const zh = {
   },
   // Single block — a duplicate key here silently overrides the earlier one.
   docParser: {
+    hiddenText: "隐藏文字",
     emptySegment: "空段落", tooShort: "过短", numbersOnly: "纯数字",
     codeBlock: "代码块", alreadyTargetLang: "已是目标语言", containsKeyword: "包含关键词",
     epubNoContainer: "无效的 EPUB 文件：缺少 container.xml",

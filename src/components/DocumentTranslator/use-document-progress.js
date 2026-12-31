@@ -23,7 +23,7 @@ function progressBlob({ segments, sourceLang, targetLang, notes, digest, wholeDo
   const data = {
     v: PROGRESS_VERSION, ts: Date.now(), sLang: sourceLang, tLang: targetLang,
     segs: segments
-      .filter((s) => s.status === STATUS.COMPLETED)
+      .filter((s) => s.status === STATUS.COMPLETED && !s.suspect)
       .map((s) => ({ id: s.id, t: s.translated, h: segmentHash(s.original || '') })),
   };
   if (Object.keys(notes).length) {

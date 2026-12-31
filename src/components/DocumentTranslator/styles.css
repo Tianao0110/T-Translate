@@ -776,6 +776,14 @@
   color: var(--text-tertiary);
 }
 
+.suspect-reason {
+  font-size: 11px;
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+}
+
 .skip-reason,
 .timecode {
   font-size: 11px;

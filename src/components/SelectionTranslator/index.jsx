@@ -607,6 +607,7 @@ const SelectionTranslator = () => {
       if (!result.text) {
         throw new Error(t('selection.emptyResult', '翻译结果为空'));
       }
+      if (result.suspect) setNotice(t('documentTranslator.segment.suspect'));
 
       return result.text;
     } catch (err) {

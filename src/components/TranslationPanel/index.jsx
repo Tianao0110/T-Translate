@@ -290,6 +290,7 @@ const TranslationPanel = ({ showNotification, screenshotData, onScreenshotProces
     if (result.success) {
       const translatedText = result.translatedText || useTranslationStore.getState().currentTranslation.translatedText;
       termCheck.checkTermConsistency(currentTranslation.sourceText, translatedText);
+      if (result.suspect) notify(t('translation.suspect'), 'warning');
 
       // Push result back to screenshot flow so the selection overlay can display it
       if (isOcrSource && window.electron?.screenshot?.notifyTranslationComplete) {

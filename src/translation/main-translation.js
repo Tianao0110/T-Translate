@@ -123,7 +123,7 @@ class MainTranslationService {
         }
       });
 
-      return { success: true, translated: result.text };
+      return { success: true, translated: result.text, ...(result.suspect ? { suspect: true } : {}) };
     } catch (error) {
       logger.error('Translation error:', error);
       update((current) => {

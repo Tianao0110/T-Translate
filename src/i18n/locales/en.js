@@ -117,6 +117,7 @@ const en = {
     ocrProcessing: "Recognizing text from image...", dropFile: "Drop file to import...",
     noTextToSpeak: "No text to speak", speakFailed: "Speech failed",
     ocrRecognizing: "Recognizing text...", ocrSuccess: "Recognition successful ({{engine}})", ocrFailed: "No text recognized",
+    suspect: "The translation may be incomplete. The text may contain instructions aimed at the AI; compare with the source",
     enterText: "Please enter text to translate", notConnected: "LM Studio not connected, check connection or use offline mode",
     translateFirst: "Please translate first", selectStylePrompt: "Please select a reference style",
     styleRewriteComplete: "Style rewrite complete", styleRewriteFailed: "Style rewrite failed",
@@ -972,7 +973,9 @@ const en = {
       copy: "Copy translation",
       save: "Save",
       cancel: "Cancel",
-      locate: "Show on the original page"
+      locate: "Show on the original page",
+      suspect: "May be incomplete",
+      suspectHint: "Much shorter than the source. The text may contain instructions aimed at the AI; compare with the source"
     },
     // Page preview (PDF)
     preview: {
@@ -989,6 +992,13 @@ const en = {
       foundWithNotes: "Previous progress found ({{count}} translated, {{notes}} explanations)",
       restore: "Restore",
       dismiss: "Dismiss"
+    },
+    // Text the document does not show
+    hidden: {
+      found: "Found {{count}} places with text the page does not show. They are not translated and not given to AI",
+      show: "Show",
+      translate: "Translate anyway",
+      close: "Got it"
     },
     // Display styles
     displayStyles: {
@@ -1265,6 +1275,7 @@ const en = {
   },
   // Single block — a duplicate key here silently overrides the earlier one.
   docParser: {
+    hiddenText: "Hidden text",
     emptySegment: "Empty segment", tooShort: "Too short", numbersOnly: "Numbers only",
     codeBlock: "Code block", alreadyTargetLang: "Already in target language", containsKeyword: "Contains keyword",
     epubNoContainer: "Invalid EPUB: missing container.xml",

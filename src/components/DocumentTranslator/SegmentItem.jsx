@@ -3,17 +3,18 @@
 import React, { useState, useRef } from 'react';
 import {
   X, RotateCcw, AlertCircle, CheckCircle, Clock, Loader, SkipForward, RefreshCw,
-  Edit3, Check, Copy, Crosshair
+  Edit3, Check, Copy, Crosshair, EyeOff, Languages
 } from 'lucide-react';
 import HighlightText from '../shared/HighlightText.jsx';
 import AiBadge from '../shared/AiBadge.jsx';
+import { isWithheld } from '../../document/document-parser.js';
 import { STATUS } from './segment-status.js';
 
 // Placeholder bars shown while a segment translates, sized by its source.
 const skeletonLines = (text = '') => (text.length < 40 ? 1 : text.length < 160 ? 2 : 3);
 
 const SegmentItem = React.memo(({ segment, displayStyle, onRetry, onRetranslate, onEdit, onCopy, searchQuery, termMarks, onTermClick, t,
-  onExplain, aiNote, noteFolded, aiRunning, canExplain, onLocate }) => {
+  onExplain, aiNote, noteFolded, aiRunning, canExplain, onLocate, onShowHidden }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [editText, setEditText] = useState('');
   const editRef = useRef(null);
@@ -52,10 +53,21 @@ const SegmentItem = React.memo(({ segment, displayStyle, onRetry, onRetranslate,
         {segment.status === STATUS.SKIPPED && segment.filterReason && (
           <span className="skip-reason">{segment.filterReason}</span>
         )}
+        {segment.hidden && !isWithheld(segment) && (
+          <span className="skip-reason"><EyeOff size={11} /> {t('docParser.hiddenText')}</span>
+        )}
+        {segment.status === STATUS.COMPLETED && segment.suspect && !segment.edited && (
+          <span className="suspect-reason" title={t('documentTranslator.segment.suspectHint')}>{t('documentTranslator.segment.suspect')}</span>
+        )}
         {isSubtitle && <span className="timecode">{segment.timecode}</span>}
         
         {/* per-segment actions */}
         <div className="segment-actions">
+          {isWithheld(segment) && (
+            <button className="seg-btn" onClick={() => onShowHidden(segment.id)} title={t('documentTranslator.hidden.translate')}>
+              <Languages size={12} />
+            </button>
+          )}
           {segment.status === STATUS.ERROR && (
             <button className="seg-btn" onClick={() => onRetry(segment.id)} title={t('documentTranslator.actions.retry')}>
               <RotateCcw size={12} />

@@ -11,7 +11,7 @@ import {
 import createLogger from '../../core/logger.js';
 import { notifyTaskDone } from '../../core/system-notify.js';
 import useVisibleHotkey from '../../core/use-visible-hotkey.js';
-import { parseDocument } from '../../document/document-parser.js';
+import { parseDocument, showHidden, isWithheld } from '../../document/document-parser.js';
 import translationService from '../../translation/stack-client.js';
 import useTranslationStore from '../../stores/translation-store';
 import { LANGUAGES, PRIVACY_MODES } from '../../config/constants.js';
@@ -23,6 +23,7 @@ import { useConfirm } from '../shared/ConfirmDialog.jsx';
 import DigestPage from './DigestPage.jsx';
 import Dropzone from './Dropzone.jsx';
 import ExportMenu from './ExportMenu.jsx';
+import HiddenNotice from './HiddenNotice.jsx';
 import Outline from './Outline.jsx';
 import PagePreview from './PagePreview.jsx';
 import PasswordModal from './PasswordModal.jsx';
@@ -161,6 +162,11 @@ const DocumentTranslator = ({
       go();
     }
   };
+  // Hidden text joins the paragraphs to translate: one, or all of it.
+  const translateHidden = useCallback((segmentId = null) => {
+    setSegments((prev) => prev.map((s) => (isWithheld(s) && (segmentId === null || s.id === segmentId) ? showHidden(s) : s)));
+  }, []);
+
   const scrollToSegment = (segmentId) => revealInList(`[data-segment-id="${segmentId}"]`);
   const search = useDocumentSearch(segments, scrollToSegment);
   useVisibleHotkey(
@@ -488,6 +494,13 @@ const DocumentTranslator = ({
               </div>
             )}
 
+            <HiddenNotice
+              key={docTokenRef.current}
+              segments={segments}
+              onReveal={scrollToSegment}
+              onTranslate={translateHidden}
+            />
+
             {/* File info bar */}
             <div className="dt-file-info">
               <div className="file-details">
@@ -596,6 +609,7 @@ const DocumentTranslator = ({
                     aiRunning={notes.runningId === segment.id}
                     canExplain={canExplain}
                     onLocate={locateSegment}
+                    onShowHidden={translateHidden}
                     t={t}
                   />
                 ))}

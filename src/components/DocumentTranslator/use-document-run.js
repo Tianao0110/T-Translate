@@ -6,6 +6,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import translationService from '../../translation/stack-client.js';
 import defaults from '../../../electron/shared/settings-defaults.json';
 import { readDocumentSettings } from './document-settings.js';
+import { isWithheld } from '../../document/document-parser.js';
 import { STATUS } from './segment-status.js';
 
 export function formatElapsed(ms) {
@@ -50,10 +51,11 @@ export default function useDocumentRun({
     return true;
   };
 
-  // The paragraph before this one, as context for a model that reads it.
+  // The paragraph before this one that the page shows, as context for a model
+  // that reads it.
   const contextFor = (segment) => {
     const i = segments.findIndex((s) => s.id === segment.id);
-    const prev = i > 0 ? segments[i - 1].original : '';
+    const prev = segments.slice(0, Math.max(0, i)).findLast((s) => !isWithheld(s))?.original;
     return prev ? [prev] : [];
   };
 
@@ -72,14 +74,14 @@ export default function useDocumentRun({
       });
       const translated = result.success ? (result.text || result.translatedText || '') : '';
       if (!translated) throw new Error(result.error || 'Empty translation result');
-      outcome = { status: STATUS.COMPLETED, translated };
+      outcome = { status: STATUS.COMPLETED, translated, suspect: !!result.suspect };
       // An answer from the cache says nothing about the source.
       lanes = result.fromCache ? null : result.lanes || 0;
     } catch (error) {
       outcome = { status: STATUS.ERROR, error: error.message };
     }
     if (!patchSegment(docToken, segment.id, outcome)) return null;
-    if (outcome.translated) cacheRef.current.set(cacheKey(segment.original), outcome.translated);
+    if (outcome.translated && !outcome.suspect) cacheRef.current.set(cacheKey(segment.original), outcome.translated);
     return { ...outcome, lanes };
   };
 
@@ -214,7 +216,7 @@ export default function useDocumentRun({
   };
 
   const edit = (segmentId, translated) => {
-    patchSegment(docTokenRef.current, segmentId, { translated, edited: true });
+    patchSegment(docTokenRef.current, segmentId, { translated, edited: true, suspect: false });
     const segment = segments.find((s) => s.id === segmentId);
     if (segment) cacheRef.current.set(cacheKey(segment.original), translated);
   };

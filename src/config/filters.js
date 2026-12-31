@@ -20,6 +20,12 @@ const DEFAULT_FILTERS = [
     enabled: true,
   },
   {
+    name: 'model_marker',
+    pattern: /<[|｜][^|｜<>\n]{1,40}[|｜]>/g,
+    description: 'Chat turn marker (<|im_end|>)',
+    enabled: true,
+  },
+  {
     name: 'url',
     pattern: /https?:\/\/[^\s<>"'\]）》]+/g,
     description: 'URL 链接',

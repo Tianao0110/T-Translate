@@ -99,8 +99,10 @@ function flow(el, out) {
 }
 
 // One HTML document (or fragment) → [{ text, heading?, row? }] in order.
-export function htmlToParagraphs(html) {
+// prepare(doc) runs before the text is read (hidden-text.js marks it there).
+export function htmlToParagraphs(html, prepare = null) {
   const doc = new DOMParser().parseFromString(html || '', 'text/html');
+  prepare?.(doc);
   const out = [];
   if (doc.body) flow(doc.body, out);
   return out;

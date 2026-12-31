@@ -30,6 +30,8 @@ import { detectTemplateFromModel } from '../config/model-template-mapping.js';
 import { createStreamThrottle } from '../core/stream-throttle.js';
 import { getLocalLlm } from './runtime.js';
 import { isPromptEcho, stripInstructionLead } from './prompt-echo.js';
+import { cleanMessages, stripInvisible } from './model-input.js';
+import { instructionLast, isTooShort, textLength, withoutQuotes } from './short-answer.js';
 
 // An empty endpoint means the preset default (localhost for local presets).
 function endpointIsLocal(config) {
@@ -224,7 +226,8 @@ export class TranslationService {
 
   // ===== Pre/post processing (do-not-translate) =====
 
-  _preProcess(text) {
+  _preProcess(rawText) {
+    const text = stripInvisible(rawText);
     if (!this._filters || this._filters.length === 0) {
       return { processed: text, protectedMap: new Map() };
     }
@@ -553,8 +556,9 @@ export class TranslationService {
   }
 
   // A fresh answer: cached as the provider gave it, returned with its text fields.
-  _finalize(rawText, providerId, ctx) {
-    const { cacheKey, useCache, privacyMode, sourceLang, targetLang } = ctx;
+  _finalize({ text: rawText, suspect = false }, providerId, ctx) {
+    const { cacheKey, privacyMode, sourceLang, targetLang } = ctx;
+    const useCache = ctx.useCache && !suspect;
 
     this._saveCache(cacheKey, {
       text: rawText,
@@ -567,6 +571,7 @@ export class TranslationService {
       ...this._textFields(rawText, ctx),
       provider: providerId,
       fromCache: false,
+      ...(suspect ? { suspect } : {}),
     };
   }
 
@@ -630,11 +635,11 @@ export class TranslationService {
         logger.debug(`Trying provider: ${id}`);
 
         const systemPrompt = resolveSystemPrompt(provider, template, targetLang, options.systemPrompt);
-        const result = await this._askPastEcho(id, provider, request, systemPrompt);
+        const result = await this._askForAll(id, provider, request, systemPrompt);
 
         if (result.success) {
           this._recordSuccess(id);
-          const finalized = this._finalize(result.text, id, finalizeCtx);
+          const finalized = this._finalize(result, id, finalizeCtx);
           // How many texts this source answers side by side, when it says so.
           if (result.lanes) finalized.lanes = result.lanes;
           if (onChunk && !canStream(provider)) onChunk(finalized.text);
@@ -708,6 +713,30 @@ export class TranslationService {
     return second.success ? { ...second, text: stripInstructionLead(second.text, processed) } : second;
   }
 
+  // Whether a sentence in the text could pass for an instruction: models that
+  // chat, not translation engines or translation-only models.
+  _takesOrders(provider) {
+    return typeof provider.chat === 'function'
+      && !(typeof provider.canChat === 'function' && !provider.canChat())
+      && !isMTActiveModel(provider.config?.model);
+  }
+
+  // An answer far shorter than the text is asked for once more with the
+  // instruction last. Still short: the longer one, marked suspect.
+  async _askForAll(id, provider, request, systemPrompt) {
+    const { processed, targetLang, signal } = request;
+    const first = await this._askPastEcho(id, provider, request, systemPrompt);
+    if (!first.success || !this._takesOrders(provider) || !isTooShort(first.text, processed)) return first;
+
+    logger.warn(`Provider ${id} answered far shorter than the text, asking again`);
+    const again = instructionLast(processed, targetLang);
+    const second = await this._ask(provider, { ...request, processed: again.text }, again.systemPrompt);
+    if (signal?.aborted) return second;
+    const text = second.success ? withoutQuotes(second.text) : '';
+    if (text && !isTooShort(text, processed)) return { ...second, text };
+    return { ...first, text: textLength(text) > textLength(first.text) ? text : first.text, suspect: true };
+  }
+
   // ===== Misc =====
 
   // Which provider, if any, can run a real chat completion right now
@@ -742,7 +771,7 @@ export class TranslationService {
 
     const capability = this.getChatCapability(options);
     if (capability.available) {
-      return getProvider(capability.providerId).chat(messages, options);
+      return getProvider(capability.providerId).chat(cleanMessages(messages), options);
     }
     if (options.requireChat) {
       return {

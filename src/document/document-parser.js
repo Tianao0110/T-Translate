@@ -7,6 +7,9 @@ import { judgeLanguage, mainLanguage, unsure } from '../stack/language-detect.js
 import { readPageLayout, isGarbledPage, buildParagraphs } from './pdf-text.js';
 import { splitSentences } from './sentence-breaks.js';
 import { htmlToParagraphs } from './html-blocks.js';
+import { markDocx, markHtml, markMarkdown, splitHidden } from './hidden-text.js';
+import { inspectPage } from './pdf-ink.js';
+import { stripInvisible } from '../stack/model-input.js';
 import { packDocx, paragraph, run, table } from './docx-writer.js';
 import defaults from '../../electron/shared/settings-defaults.json';
 
@@ -93,6 +96,7 @@ export function detectHeadings(segments) {
 
   for (const segment of segments) {
     const text = segment.original?.trim() || '';
+    if (segment.hidden) continue;
     if (!text || text.length > 200) continue;  // headings shouldn't be paragraphs
 
     for (const pattern of HEADING_PATTERNS) {
@@ -183,6 +187,31 @@ export function shouldSkipSegment(text, filters = {}) {
   return { skip: false };
 }
 
+// Text the document does not show: listed, but neither translated nor given
+// to a model until the user asks for it (showHidden).
+function hiddenSegment(id, text, extra = {}) {
+  return {
+    id,
+    original: text,
+    translated: '',
+    status: 'skipped',
+    tokens: 0,
+    isFiltered: true,
+    hidden: true,
+    filterReason: _t('docParser.hiddenText', 'Hidden text'),
+    ...extra,
+  };
+}
+
+// The hidden paragraph as one to translate like any other.
+export function showHidden(segment) {
+  const { isFiltered: _filtered, filterReason: _reason, ...rest } = segment;
+  return { ...rest, status: 'pending', tokens: estimateTokens(segment.original) };
+}
+
+// Hidden and still left out.
+export const isWithheld = (segment) => !!segment.hidden && segment.status === 'skipped';
+
 // Formats split by splitIntoSegments, so under the paragraph filters.
 const SEGMENTED_PARSERS = new Set(['text', 'pdf', 'docx', 'epub']);
 
@@ -219,10 +248,15 @@ export function splitIntoSegments(text, options = {}) {
   const segments = [];
   let segmentId = 0;
 
-  const paragraphs = text.split(/\n\s*\n/).filter(p => p.trim());
+  const paragraphs = splitHidden(text.split(/\n\s*\n/).filter(p => p.trim()).map((para) => ({ text: para })));
 
-  for (const para of paragraphs) {
+  for (const { text: para, hidden } of paragraphs) {
     const trimmedPara = para.trim();
+
+    if (hidden) {
+      segments.push(hiddenSegment(segmentId++, trimmedPara));
+      continue;
+    }
 
     const skipCheck = shouldSkipSegment(trimmedPara, filters);
 
@@ -426,6 +460,10 @@ export function segmentsFromParagraphs(paragraphs, viewports, { maxCharsPerSegme
         return box ? { page: part.page, box } : { page: part.page };
       });
     }
+    if (para.hidden) {
+      segments.push(hiddenSegment(id++, para.text, extra));
+      continue;
+    }
     if (para.heading) extra.heading = para.heading;
     if (para.row) extra.row = true;
     // Short headings ("Methods") still get translated.
@@ -516,6 +554,19 @@ async function layoutPdfPage(page, layoutAnalyze) {
   });
 }
 
+// Puts each page's hidden text after the last paragraph that starts on or
+// before that page.
+function withHiddenPages(paragraphs, unseen) {
+  const out = [...paragraphs];
+  for (const [page, { hidden }] of unseen) {
+    const found = buildParagraphs([{ page, layout: hidden }]).map(({ text, parts }) => ({ text, parts, hidden: true }));
+    let at = out.length;
+    while (at > 0 && out[at - 1].parts[0].page > page) at--;
+    out.splice(at, 0, ...found);
+  }
+  return out;
+}
+
 async function parsePDF(file, options = {}) {
   const { password, maxCharsPerSegment = DEFAULT_SEGMENT_CHARS, filters = {}, ocrRecognize, onProgress } = options;
   let { layoutAnalyze } = options;
@@ -525,6 +576,9 @@ async function parsePDF(file, options = {}) {
 
   const pages = [];
   const viewports = new Map();
+  // page -> { text, hidden }: its whole text layer, and what the page does not show.
+  const unseen = new Map();
+  let anyInk = false;
   let usedOcr = false;
   let usedLayout = false;
 
@@ -534,6 +588,11 @@ async function parsePDF(file, options = {}) {
     const textContent = await page.getTextContent();
     const layout = readPageLayout(textContent.items, page.view);
     viewports.set(i, page.getViewport({ scale: 1 }));
+    const seen = await inspectPage(page, textContent.items, { intent: PARSE_RENDER_INTENT, scaleFor: clampedPdfScale })
+      .catch((e) => logger.warn(`Page ${i} could not be drawn, its text is taken as shown:`, e?.message));
+    if (seen?.shown.length) anyInk = true;
+    if (seen?.hidden.length) unseen.set(i, { layout, hidden: readPageLayout(seen.hidden, page.view) });
+    const shownLayout = seen?.hidden.length ? readPageLayout(seen.shown, page.view) : layout;
 
     // Image-only or garbled text layer — render it and run the OCR chain.
     if ((layout.chars < SCANNED_PAGE_MAX_CHARS || isGarbledPage(layout)) && ocrRecognize) {
@@ -557,10 +616,18 @@ async function parsePDF(file, options = {}) {
       }
     }
     if (blocks) usedLayout = true;
-    pages.push(blocks ? { page: i, layout, blocks } : { page: i, layout });
+    pages.push(blocks ? { page: i, layout: shownLayout, blocks } : { page: i, layout: shownLayout });
   }
 
-  const segments = segmentsFromParagraphs(buildParagraphs(pages), viewports, {
+  // Not one word visible in the whole file says more about the drawing than
+  // about the text.
+  if (!anyInk) {
+    for (const entry of pages) if (unseen.has(entry.page)) entry.layout = unseen.get(entry.page).layout;
+    unseen.clear();
+  }
+  const paragraphs = withHiddenPages(buildParagraphs(pages), unseen);
+
+  const segments = segmentsFromParagraphs(paragraphs, viewports, {
     maxCharsPerSegment,
     filters,
   });
@@ -586,11 +653,13 @@ async function parseDOCX(file, options = {}) {
   const { maxCharsPerSegment = DEFAULT_SEGMENT_CHARS, filters = {} } = options;
 
   const mammoth = await import('mammoth');
-  const arrayBuffer = await file.arrayBuffer();
+  let arrayBuffer = await file.arrayBuffer();
 
   // Pre-check the zip's declared sizes before mammoth runs.
   const JSZip = (await import('jszip')).default;
-  assertZipWithinDecompressedCap(await JSZip.loadAsync(arrayBuffer));
+  const zip = await JSZip.loadAsync(arrayBuffer);
+  assertZipWithinDecompressedCap(zip);
+  if (await markDocx(zip)) arrayBuffer = await zip.generateAsync({ type: 'arraybuffer' });
 
   // HTML keeps headings, lists and tables; images are dropped instead of
   // inlined as base64.
@@ -599,7 +668,7 @@ async function parseDOCX(file, options = {}) {
   const result = await mammoth.convertToHtml({ arrayBuffer, buffer: arrayBuffer }, {
     convertImage: mammoth.images.imgElement(async () => ({ src: '' })),
   });
-  const segments = segmentsFromParagraphs(htmlToParagraphs(result.value), null, {
+  const segments = segmentsFromParagraphs(splitHidden(htmlToParagraphs(result.value)), null, {
     maxCharsPerSegment,
     filters,
   });
@@ -708,6 +777,18 @@ async function parseJSON(file, options = {}) {
   return { segments };
 }
 
+// The style sheets an EPUB page links to, as one text.
+async function linkedStyles(zip, pagePath, content) {
+  const sheets = [];
+  for (const [tag] of content.matchAll(/<link\b[^>]*>/gi)) {
+    const href = /stylesheet/i.test(tag) && tag.match(/\bhref=["']([^"']+)["']/i)?.[1];
+    if (!href) continue;
+    const { pathname } = new URL(href, `file:///${pagePath}`);
+    sheets.push(await zip.file(decodeURIComponent(pathname.slice(1)))?.async('text') || '');
+  }
+  return sheets.join('\n');
+}
+
 // EPUB is a ZIP of (X)HTML — we follow container.xml → OPF → spine.
 async function parseEPUB(file, options = {}) {
   const { maxCharsPerSegment = DEFAULT_SEGMENT_CHARS, filters = {} } = options;
@@ -774,7 +855,8 @@ async function parseEPUB(file, options = {}) {
         throw new Error(_t('docParser.tooLargeDecompressed',
           'File content is too large after decompression'));
       }
-      paragraphs.push(...htmlToParagraphs(content));
+      const css = await linkedStyles(zip, filePath, content);
+      paragraphs.push(...splitHidden(htmlToParagraphs(content, (doc) => markHtml(doc, css))));
     }
   }
 
@@ -821,7 +903,7 @@ export async function parseDocument(file, options = {}) {
     switch (format.parser) {
       case 'text':
         content = await readAsText(file);
-        segments = splitIntoSegments(content, options);
+        segments = splitIntoSegments(/^(md|markdown)$/.test(ext) ? markMarkdown(content) : content, options);
         break;
 
       case 'srt':
@@ -880,6 +962,9 @@ export async function parseDocument(file, options = {}) {
       default:
         throw new Error(_t('docParser.unimplementedParser', 'Unimplemented parser') + ': ' + format.parser);
     }
+
+    for (const segment of segments) segment.original = stripInvisible(segment.original);
+    segments = segments.filter((segment) => segment.original.trim());
 
     if (SEGMENTED_PARSERS.has(format.parser)) {
       await settleTargetLanguage(segments, options);
